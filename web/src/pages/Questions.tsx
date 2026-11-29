@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
-import { Download, Pencil, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react';
+import { Download, EyeOff, Eye, Pencil, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react';
+import { isBranded } from '../lib/markdown';
 import { api, useApi } from '../lib/api';
 import { href } from '../lib/router';
 import { pct } from '../lib/format';
 import { Table, type Col } from '../components/Table';
 import { Button, Check, Field, Input, LinkButton, Modal, Pill, Textarea, useAction, useToast } from '../components/ui';
 
-type Row = { id: string; q: any; mentioned: number; cells: number; rate: number | null };
+type Row = { id: string; q: any; mentioned: number; cells: number; rate: number | null; branded: boolean };
 
 export function Questions({ id, project, onChange }: { id: number; project: any; onChange: () => void }) {
   const { data: s, reload } = useApi<any>(`/projects/${id}/summary?persona=`);
@@ -24,8 +25,9 @@ export function Questions({ id, project, onChange }: { id: number; project: any;
   const rows: Row[] = useMemo(() => (s?.questions || []).map((q: any) => {
     const cs = s.models.map((m: any) => s.cells[`${q.id}|${m.id}`]).filter(Boolean);
     const rate = cs.length ? cs.reduce((a: number, c: any) => a + c.rate, 0) / cs.length : null;
-    return { id: String(q.id), q, cells: cs.length, mentioned: cs.filter((c: any) => c.mentions).length, rate };
-  }), [s]);
+    return { id: String(q.id), q, cells: cs.length, mentioned: cs.filter((c: any) => c.mentions).length, rate, branded: isBranded(q.text, project.brand_terms) };
+  }), [s, project.brand_terms]);
+  const brandedActive = rows.filter((r) => r.branded && !r.q.ignored);
 
   const columns: Col<Row>[] = [
     { key: 'active', header: 'On', width: 52, render: (_v, r) => (
@@ -35,13 +37,16 @@ export function Questions({ id, project, onChange }: { id: number; project: any;
     { key: 'q.text', header: 'Question', sortable: true, sortValue: (r) => r.q.text, render: (_v, r) => (
       <div className={r.q.parent_id ? 'pl-4 text-muted-foreground' : ''}>
         <a href={href('p', id, 'q', r.q.id)} className="no-underline hover:underline" onClick={(e) => e.stopPropagation()}>{r.q.parent_id ? '↳ ' : ''}{r.q.text}</a>
+        {(r.q.ignored || r.branded) && <div className="mt-0.5 flex gap-1">{r.q.ignored ? <Pill tone="default" title="Still runs, but excluded from visibility, share of voice and other reports">ignored in reports</Pill> : null}{r.branded && !r.q.ignored ? <Pill tone="warn" title="Names your brand, so every answer will mention you">branded</Pill> : null}</div>}
         {r.q.target_url && <div className="truncate text-[11.5px] text-muted-foreground">→ {r.q.target_url}</div>}
       </div>
     ) },
     { key: 'q.tags', header: 'Tags', sortable: true, sortValue: (r) => r.q.tags, render: (_v, r) => <div className="flex flex-wrap gap-1">{r.q.tags.split(',').map((t: string) => t.trim()).filter(Boolean).map((t: string) => <Pill key={t}>{t}</Pill>)}</div> },
-    { key: 'rate', header: 'Visibility', sortable: true, sortValue: (r) => r.rate ?? -1, className: 'text-right tabular-nums', render: (_v, r) => r.cells ? <span>{pct(r.rate)} <span className="text-muted-foreground">({r.mentioned}/{r.cells})</span></span> : <span className="text-muted-foreground">not run</span> },
-    { key: 'actions', header: '', width: 150, className: 'text-right', render: (_v, r) => (
+    { key: 'rate', header: 'Visibility', sortable: true, sortValue: (r) => (r.q.ignored ? -2 : r.rate ?? -1), className: 'text-right tabular-nums', render: (_v, r) => r.q.ignored ? <span className="text-muted-foreground">ignored</span> : r.cells ? <span>{pct(r.rate)} <span className="text-muted-foreground">({r.mentioned}/{r.cells})</span></span> : <span className="text-muted-foreground">not run</span> },
+    { key: 'actions', header: '', width: 190, className: 'text-right', render: (_v, r) => (
       <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+        <Button size="sm" variant="ghost" title={r.q.ignored ? 'Include in reports' : 'Ignore in reports (still runs)'} icon={r.q.ignored ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+          onClick={() => run('ig', () => api(`/questions/${r.q.id}`, { method: 'PUT', body: { ignored: !r.q.ignored } }), r.q.ignored ? 'Included in reports' : 'Ignored in reports').then(refresh)} />
         <Button size="sm" variant="ghost" title="AI: add 3 rephrasings" loading={busy === `v${r.q.id}`} icon={<Wand2 className="size-3.5" />}
           onClick={() => run(`v${r.q.id}`, () => api(`/questions/${r.q.id}/ai/variants`, { body: { count: 3 } }), (x: any) => `Added ${x.added} rephrasings`).then(refresh)}>Vary</Button>
         <Button size="sm" variant="ghost" title="Edit" icon={<Pencil className="size-3.5" />} onClick={() => setEdit(r.q)} />
@@ -82,18 +87,26 @@ export function Questions({ id, project, onChange }: { id: number; project: any;
         </div>
       </div>
 
+      {brandedActive.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-[#efd4a5] bg-comp-soft px-3 py-2 text-[13px] text-[#6b3f05]">
+          <span>{brandedActive.length} question{brandedActive.length > 1 ? 's name' : ' names'} {project.name} directly, so every answer mentions you and visibility is inflated.</span>
+          <Button size="sm" onClick={() => run('bulk', () => api('/questions/bulk', { body: { action: 'ignore', ids: brandedActive.map((r) => r.q.id) } }), `Ignoring ${brandedActive.length} branded question${brandedActive.length > 1 ? 's' : ''} in reports`).then(refresh)}>Ignore branded questions</Button>
+        </div>
+      )}
       {selected.length > 0 && (
         <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent px-3 py-2 text-[13px]">
           <strong>{selected.length} selected</strong>
           <Button size="sm" onClick={() => bulk('activate')}>Turn on</Button>
           <Button size="sm" onClick={() => bulk('deactivate')}>Turn off</Button>
+          <Button size="sm" onClick={() => bulk('ignore')}>Ignore in reports</Button>
+          <Button size="sm" onClick={() => bulk('unignore')}>Include in reports</Button>
           <Button size="sm" onClick={() => { const tag = prompt('Add tag(s), comma-separated'); if (tag) bulk('tag', { tag }); }}>Add tag</Button>
           <Button size="sm" variant="danger" icon={<Trash2 className="size-3.5" />} onClick={() => confirm(`Delete ${selected.length} questions and their answers?`) && bulk('delete')}>Delete</Button>
           <Button size="sm" variant="ghost" onClick={() => setSelected([])}>Clear</Button>
         </div>
       )}
       <Table<Row> label="Questions" rows={rows} columns={columns} selectable selected={selected} onSelectedChange={setSelected}
-        rowClassName={(r) => (r.q.active ? '' : 'opacity-55')} onRowClick={(r) => (location.hash = href('p', id, 'q', r.q.id))}
+        rowClassName={(r) => (r.q.active && !r.q.ignored ? '' : 'opacity-55')} onRowClick={(r) => (location.hash = href('p', id, 'q', r.q.id))}
         empty={<div className="py-8 text-center text-muted-foreground">No questions yet — add some above or let AI suggest a set.</div>} />
 
       <EditModal q={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); refresh(); }} toast={toast} />
@@ -107,7 +120,7 @@ function EditModal({ q, onClose, onSaved, toast }: any) {
   if (q && (!v || v.id !== q.id)) setV({ ...q });
   if (!q) return null;
   const save = async () => {
-    try { await api(`/questions/${q.id}`, { method: 'PUT', body: { text: v.text, tags: v.tags, target_url: v.target_url } }); onSaved(); }
+    try { await api(`/questions/${q.id}`, { method: 'PUT', body: { text: v.text, tags: v.tags, target_url: v.target_url, ignored: !!v.ignored } }); onSaved(); }
     catch (e: any) { toast({ title: e.message, variant: 'destructive' }); }
   };
   const del = async () => { if (confirm('Delete this question and all its stored answers?')) { await api(`/questions/${q.id}`, { method: 'DELETE' }); onSaved(); } };
@@ -117,6 +130,7 @@ function EditModal({ q, onClose, onSaved, toast }: any) {
         <Field label="Question"><Textarea rows={3} value={v.text} onChange={(e) => setV({ ...v, text: e.target.value })} /></Field>
         <Field label="Tags"><Input value={v.tags} onChange={(e) => setV({ ...v, tags: e.target.value })} /></Field>
         <Field label="Target page" hint="the page you want AI to cite for this question"><Input value={v.target_url || ''} onChange={(e) => setV({ ...v, target_url: e.target.value })} placeholder="https://…" /></Field>
+        <Check className="mb-3" label={<>Ignore in reports <span className="text-muted-foreground">— keeps running (and fact-checking), but excluded from visibility, share of voice and other metrics</span></>} checked={!!v.ignored} onChange={(e) => setV({ ...v, ignored: e.target.checked })} />
         <p className="text-[12.5px] text-muted-foreground">Editing keeps previous answers. For a materially different question, add a new one instead.</p>
       </>}
     </Modal>

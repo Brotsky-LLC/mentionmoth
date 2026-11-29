@@ -60,7 +60,8 @@ export function Overview({ id, route, onRun }: { id: number; route: Route; onRun
 
   const trend = s.trend.filter((t: any) => t.visibility != null);
   const sovMax = Math.max(1, ...s.shareOfVoice.map((x: any) => x.cells));
-  const questions = s.questions.filter((q: any) => q.active && (!f.tag || q.tags.split(',').map((t: string) => t.trim()).includes(f.tag)));
+  const questions = s.questions.filter((q: any) => q.active && !q.ignored && (!f.tag || q.tags.split(',').map((t: string) => t.trim()).includes(f.tag)));
+  const ignoredCount = s.questions.filter((q: any) => q.ignored).length;
 
   return (
     <>
@@ -107,6 +108,7 @@ export function Overview({ id, route, onRun }: { id: number; route: Route; onRun
         <div className="flex flex-wrap gap-3.5 text-[12px] text-muted-foreground">
           <Legend c="bg-hit-soft border-hit" t="Mentioned (#position)" /><Legend c="bg-comp-soft border-comp" t="Only competitors" />
           <Legend c="bg-miss-soft border-[#b9bfb9]" t="Not mentioned" /><span>★ cited · ⚠ inaccurate · n/m = samples</span>
+          {ignoredCount > 0 && <a href={href('p', id, 'questions')}>{ignoredCount} ignored question{ignoredCount > 1 ? 's' : ''} hidden</a>}
         </div>
       </div>
       <div className="overflow-auto rounded-lg border border-border bg-card">

@@ -12,7 +12,7 @@ export function renderMarkdown(md: string): string {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Mirrors the server's flexible matching: "PRLane" also matches "PR Lane", "pr-lane".
-function termPattern(term: string) {
+export function termPattern(term: string) {
   const t = term.trim();
   const parts = t.split(/[\s\-_]+/).flatMap((p) => p.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/)).filter(Boolean);
   const body = parts.length > 1 && !/[./]/.test(t) ? parts.map(esc).join('[\\s\\-_.]?') : esc(t);
@@ -50,6 +50,11 @@ export function highlightIn(root: HTMLElement, brand: string[], competitors: str
     frag.append(text.slice(last));
     node.replaceWith(frag);
   }
+}
+
+/** True when the text names the brand — e.g. "What is PRLane?" — such questions inflate visibility. */
+export function isBranded(text: string, brand: string[]) {
+  return brand.some((t) => t && t.trim().length > 1 && new RegExp(termPattern(t), 'i').test(text));
 }
 
 /** Word-level diff (LCS) for answer change view (#11). Returns HTML with <ins>/<del>. */

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ExternalLink, FileText, HelpCircle, Play, Wand2 } from 'lucide-react';
+import { ExternalLink, Eye, EyeOff, FileText, HelpCircle, Play, Wand2 } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { href } from '../lib/router';
 import { copy, fmtDate, pct, shortModel } from '../lib/format';
@@ -48,9 +48,14 @@ export function QuestionPage({ id, qid, project }: { id: number; qid: number; pr
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {q.tags.split(',').map((t: string) => t.trim()).filter(Boolean).map((t: string) => <Pill key={t}>{t}</Pill>)}
           {!q.active && <Pill tone="warn">inactive</Pill>}
+          {q.ignored ? <Pill title="Still runs, but excluded from visibility, share of voice and other reports">ignored in reports</Pill> : null}
           {q.target_url && <a href={q.target_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12.5px]">target: {q.target_url} <ExternalLink className="size-3" /></a>}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
+          <Button icon={q.ignored ? <Eye className="size-4" /> : <EyeOff className="size-4" />} loading={busy === 'ig'}
+            onClick={() => run('ig', () => api(`/questions/${q.id}`, { method: 'PUT', body: { ignored: !q.ignored } }), q.ignored ? 'Included in reports' : 'Ignored in reports — still runs and is fact-checked').then(() => reload(true))}>
+            {q.ignored ? 'Include in reports' : 'Ignore in reports'}
+          </Button>
           <Button icon={<Play className="size-4" />} loading={busy === 'run'} onClick={() => run('run', () => api(`/projects/${id}/runs`, { body: { question_ids: [q.id] } }), (r: any) => `Run #${r.run_id} started`)}>Run just this question</Button>
           <Button variant="ai" icon={<FileText className="size-4" />} loading={busy === 'brief'} onClick={() => run('brief', () => api(`/questions/${q.id}/ai/brief`, { body: {} }), 'Brief ready').then(() => reload(true))}>{d.brief ? 'Regenerate content brief' : 'Content brief'}</Button>
           <Button variant="ai" icon={<HelpCircle className="size-4" />} loading={busy === 'why'} onClick={() => run('why', () => api(`/projects/${id}/ai/why-not-us`, { body: { question_id: q.id } }), 'Analysis ready').then(() => reload(true))}>Why not us?</Button>

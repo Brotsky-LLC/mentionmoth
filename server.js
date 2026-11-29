@@ -192,13 +192,13 @@ route('POST', '/api/projects/:id/duplicate', async (req, { id }) => {
   const newId = db.prepare(`INSERT INTO projects (${PCOLS.join(',')}) SELECT ${PCOLS.map((k) => (k === 'name' ? '?' : k)).join(',')} FROM projects WHERE id=?`)
     .run(b.name || `${p.name} (copy)`, id).lastInsertRowid;
   if (b.include_questions !== false) {
-    db.prepare(`INSERT INTO questions (project_id, text, tags, active, target_url) SELECT ?, text, tags, active, target_url FROM questions WHERE project_id=? AND parent_id IS NULL`).run(newId, id);
+    db.prepare(`INSERT INTO questions (project_id, text, tags, active, target_url, ignored) SELECT ?, text, tags, active, target_url, ignored FROM questions WHERE project_id=? AND parent_id IS NULL`).run(newId, id);
   }
   return R.projectOut(getProject(newId));
 });
 route('GET', '/api/projects/:id/export.json', (req, { id }) => {
   const p = R.projectOut(getProject(id));
-  const questions = db.prepare('SELECT text, tags, active, target_url FROM questions WHERE project_id=? AND parent_id IS NULL ORDER BY id').all(id);
+  const questions = db.prepare('SELECT text, tags, active, target_url, ignored FROM questions WHERE project_id=? AND parent_id IS NULL ORDER BY id').all(id);
   const { id: _i, created_at, last_scheduled_at, ...rest } = p;
   return { __raw: JSON.stringify({ format: 'ai-question-tracker/project@1', project: rest, questions }, null, 2), __type: 'application/json', __file: `${p.name}.project.json` };
 });
@@ -208,8 +208,8 @@ route('POST', '/api/projects/import', async (req) => {
   if (!src?.name) throw err(400, 'Not a project export');
   const v = writeProject({ ...src, name: b.name || src.name });
   const id = db.prepare(`INSERT INTO projects (${PCOLS.join(',')}) VALUES (${PCOLS.map(() => '?').join(',')})`).run(...PCOLS.map((k) => v[k])).lastInsertRowid;
-  const ins = db.prepare('INSERT INTO questions (project_id, text, tags, active, target_url) VALUES (?,?,?,?,?)');
-  for (const q of b.questions || []) if (q.text) ins.run(id, q.text, q.tags || '', q.active === 0 ? 0 : 1, q.target_url || '');
+  const ins = db.prepare('INSERT INTO questions (project_id, text, tags, active, target_url, ignored) VALUES (?,?,?,?,?,?)');
+  for (const q of b.questions || []) if (q.text) ins.run(id, q.text, q.tags || '', q.active === 0 ? 0 : 1, q.target_url || '', q.ignored ? 1 : 0);
   return R.projectOut(getProject(id));
 });
 
@@ -248,8 +248,8 @@ route('PUT', '/api/questions/:id', async (req, { id }) => {
   const b = await readBody(req);
   const q = db.prepare('SELECT * FROM questions WHERE id=?').get(id);
   if (!q) throw err(404, 'Not found');
-  db.prepare('UPDATE questions SET text=?, tags=?, active=?, target_url=? WHERE id=?').run(b.text ?? q.text, b.tags ?? q.tags,
-    b.active === undefined ? q.active : (b.active ? 1 : 0), b.target_url ?? q.target_url, id);
+  db.prepare('UPDATE questions SET text=?, tags=?, active=?, target_url=?, ignored=? WHERE id=?').run(b.text ?? q.text, b.tags ?? q.tags,
+    b.active === undefined ? q.active : (b.active ? 1 : 0), b.target_url ?? q.target_url, b.ignored === undefined ? q.ignored : (b.ignored ? 1 : 0), id);
   return db.prepare('SELECT * FROM questions WHERE id=?').get(id);
 });
 route('POST', '/api/questions/bulk', async (req) => {
@@ -257,6 +257,7 @@ route('POST', '/api/questions/bulk', async (req) => {
   const ids = (b.ids || []).map(Number);
   if (b.action === 'delete') { for (const i of ids) db.prepare('DELETE FROM questions WHERE id=?').run(i); }
   else if (b.action === 'activate' || b.action === 'deactivate') { for (const i of ids) db.prepare('UPDATE questions SET active=? WHERE id=?').run(b.action === 'activate' ? 1 : 0, i); }
+  else if (b.action === 'ignore' || b.action === 'unignore') { for (const i of ids) db.prepare('UPDATE questions SET ignored=? WHERE id=?').run(b.action === 'ignore' ? 1 : 0, i); }
   else if (b.action === 'tag') { for (const i of ids) { const q = db.prepare('SELECT tags FROM questions WHERE id=?').get(i); if (q) db.prepare('UPDATE questions SET tags=? WHERE id=?').run(cleanTerms([...q.tags.split(','), ...String(b.tag || '').split(',')]).join(', '), i); } }
   else throw err(400, 'Unknown action');
   return { ok: true, count: ids.length };
@@ -264,8 +265,8 @@ route('POST', '/api/questions/bulk', async (req) => {
 route('DELETE', '/api/questions/:id', (req, { id }) => { db.prepare('DELETE FROM questions WHERE id=?').run(id); return { ok: true }; });
 route('GET', '/api/questions/:id', (req, { id }) => R.questionDetail(Number(id)));
 route('GET', '/api/projects/:id/questions.csv', (req, { id }) => {
-  const rows = db.prepare('SELECT text, tags, target_url, active FROM questions WHERE project_id=? AND parent_id IS NULL ORDER BY id').all(id);
-  return { __raw: ['text,tags,target_url,active', ...rows.map((r) => [r.text, r.tags, r.target_url, r.active].map(csvCell).join(','))].join('\n'), __type: 'text/csv; charset=utf-8', __file: 'questions.csv' };
+  const rows = db.prepare('SELECT text, tags, target_url, active, ignored FROM questions WHERE project_id=? AND parent_id IS NULL ORDER BY id').all(id);
+  return { __raw: ['text,tags,target_url,active,ignored', ...rows.map((r) => [r.text, r.tags, r.target_url, r.active, r.ignored].map(csvCell).join(','))].join('\n'), __type: 'text/csv; charset=utf-8', __file: 'questions.csv' };
 });
 route('POST', '/api/projects/:id/questions/import', async (req, { id }) => {
   const b = await readBody(req);
@@ -274,14 +275,14 @@ route('POST', '/api/projects/:id/questions/import', async (req, { id }) => {
   const header = rows[0].map((h) => h.trim().toLowerCase());
   const hasHeader = header.includes('text') || header.includes('question');
   const col = (name, fallback) => { const i = header.indexOf(name); return hasHeader ? i : fallback; };
-  const ti = hasHeader ? (col('text') >= 0 ? col('text') : col('question')) : 0, gi = col('tags', 1), ui = col('target_url', 2), ai_ = col('active', -1);
+  const ti = hasHeader ? (col('text') >= 0 ? col('text') : col('question')) : 0, gi = col('tags', 1), ui = col('target_url', 2), ai_ = col('active', -1), ii = col('ignored', -1);
   const existing = new Set(db.prepare('SELECT text FROM questions WHERE project_id=?').all(id).map((q) => q.text.trim().toLowerCase()));
-  const ins = db.prepare('INSERT INTO questions (project_id, text, tags, target_url, active) VALUES (?,?,?,?,?)');
+  const ins = db.prepare('INSERT INTO questions (project_id, text, tags, target_url, active, ignored) VALUES (?,?,?,?,?,?)');
   let added = 0, skipped = 0;
   for (const r of rows.slice(hasHeader ? 1 : 0)) {
     const text = (r[ti] || '').trim();
     if (!text || existing.has(text.toLowerCase())) { skipped++; continue; }
-    ins.run(id, text, (r[gi] || '').trim(), (r[ui] || '').trim(), ai_ >= 0 && r[ai_] === '0' ? 0 : 1);
+    ins.run(id, text, (r[gi] || '').trim(), (r[ui] || '').trim(), ai_ >= 0 && r[ai_] === '0' ? 0 : 1, ii >= 0 && r[ii] === '1' ? 1 : 0);
     existing.add(text.toLowerCase()); added++;
   }
   return { added, skipped };
