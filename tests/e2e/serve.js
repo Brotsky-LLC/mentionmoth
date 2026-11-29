@@ -21,6 +21,7 @@ const env = {
   OPENROUTER_BASE_URL: `http://127.0.0.1:${MOCK_PORT}/api/v1`,
   OPENROUTER_API_KEY: 'test-key',
   DISABLE_SCHEDULER: '1',
+  SITE_FETCH_BASE: `http://127.0.0.1:${MOCK_PORT}/site`,
 };
 const kids = [
   spawn(process.execPath, [path.join(root, 'tests', 'mock-openrouter.js')], { env, stdio: 'inherit' }),

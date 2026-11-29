@@ -27,6 +27,13 @@ const models = [
 let n=0;
 http.createServer(async (req,res)=>{
   const send=(code,o)=>{res.writeHead(code,{'content-type':'application/json'});res.end(JSON.stringify(o));};
+  // Fake websites for project auto-fill (SITE_FETCH_BASE=http://127.0.0.1:<port>/site): /site/<domain>
+  if(req.url.startsWith('/site/')){
+    const d=decodeURIComponent(req.url.slice(6));
+    if(d.startsWith('down.')) { res.writeHead(503); return res.end('down'); }
+    res.writeHead(200,{'content-type':'text/html'});
+    return res.end(`<html><head><title>Shipyard — merge queues for busy teams</title><meta name="description" content="Shipyard keeps main green with a fast merge queue for GitHub."><style>.x{}</style></head><body><h1>Ship every PR without breaking main</h1><h2>Works with GitHub Actions</h2><p>Free for open source. $12/user/month for teams.</p><script>var secret=1</script></body></html>`);
+  }
   if(!['Bearer test-key','Bearer proj-key'].includes(req.headers.authorization)) return send(401,{error:{message:'bad key'}});
   if(req.url==='/api/v1/chat/completions') if (process.env.MOCK_KEY_LOG) require('fs').appendFileSync(process.env.MOCK_KEY_LOG, req.headers.authorization.slice(7)+'\n');
   if(req.url==='/api/v1/models') return send(200,{data:models});
@@ -43,6 +50,14 @@ http.createServer(async (req,res)=>{
       if(/brand-visibility tracker/.test(sys)){
         const ment=/MyGuardForce|myguardforce/i.test(q.split('<<<')[1]||'');
         content=JSON.stringify({mentioned:ment,recommended:ment,rank:ment?2:null,sentiment:ment?'positive':null,description:ment?'Modern multi-tenant ops platform for growing security firms':null,features:ment?['multi-tenant ops','scheduling']:[],inaccuracies:ment&&n%5===0?[{claim:'Only supports California',correction:'Supports all US states'}]:[],tools_mentioned:['TrackTik','Silvertrac','Deputy','When I Work','Connecteam'].filter((t,i)=>(q.split('<<<')[1]||'').includes(t.split(' ')[0])),competitors_recommended:['TrackTik']});
+      } else if(/"brand_terms"/.test(q)){
+        const dom=(/Domain: (\S+)/.exec(q)||[])[1]||'';
+        const fetched=/Fetched: /.test(q);
+        content=JSON.stringify(fetched
+          ? {name:'Shipyard',description:'A merge queue for GitHub that keeps main green for busy engineering teams.',brand_terms:['Shipyard','shipyard.dev','ShipYard'],
+             competitors:[{name:'Graphite',aliases:['graphite.dev']},{name:'Mergify',aliases:['mergify.com']},{name:'Aviator',aliases:['aviator.co']},{name:'Shipyard'}],
+             facts:['Free for open source','$12/user/month for teams','Works with GitHub Actions']}
+          : {name:dom.split('.')[0],description:'',brand_terms:[],competitors:[{name:'Graphite'}],facts:[]});
       } else if(/"questions"/.test(q)) content=JSON.stringify({questions:[{text:'What software do small security companies use for guard scheduling?',tags:'discovery',why:'High-intent buyer query'},{text:'TrackTik vs MyGuardForce for a 50-guard company?',tags:'comparison',why:'Direct comparison'}]});
       else if(/"variants"/.test(q)) content=JSON.stringify({variants:['Which guard management app is best?','Recommend software to run a security guard company','Top tools for managing security officers']});
       else if(/"actions"/.test(q)) content=JSON.stringify({actions:[{title:'Publish a guard scheduling comparison page',detail:'Three gap questions name TrackTik and Deputy instead of us.',kind:'content',impact:'high',question_id:3},{title:'Get listed on capterra.com security category',detail:'Most cited domain in answers without us.',kind:'outreach',impact:'medium',question_id:null}]});

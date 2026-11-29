@@ -16,6 +16,7 @@ const judge = require('./lib/judge');
 const auto = require('./lib/automation');
 const spot = require('./lib/spot');
 const actions = require('./lib/actions');
+const autofill = require('./lib/autofill');
 const { parseJSON } = require('./lib/analyze');
 
 const PORT = Number(process.env.PORT || 3737);
@@ -195,6 +196,8 @@ function writeProject(b, p = {}) {
   };
 }
 const PCOLS = ['name', 'description', 'brand_terms', 'competitor_terms', 'system_prompt', 'target_domain', 'facts', 'exclude_terms', 'personas', 'schedule', 'alerts', 'budget_run', 'budget_month'];
+// New-project form: draft name, description, brand terms, competitors and facts from a domain.
+route('POST', '/api/ai/project-autofill', async (req) => autofill.autofillProject((await readBody(req)).domain));
 route('POST', '/api/projects', async (req) => {
   const b = await readBody(req);
   if (!b.name?.trim()) throw err(400, 'Name is required');

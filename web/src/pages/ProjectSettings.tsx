@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Download, Plus, Trash2, Upload } from 'lucide-react';
+import { Copy, Download, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { cn } from '../lib/cn';
 import { api, useApi } from '../lib/api';
 import { href } from '../lib/router';
 import { fmtDate, money } from '../lib/format';
@@ -157,27 +158,66 @@ function ProjectKeys({ id }: { id: number }) {
   );
 }
 
+type NewProject = { name: string; description: string; target_domain: string; brand: string; comps: string; facts: string };
+const EMPTY: NewProject = { name: '', description: '', target_domain: '', brand: '', comps: '', facts: '' };
+export const competitorsText = (cs: { name: string; terms?: string[] }[]) => cs.map((c) => (c.terms?.length ? `${c.name}: ${c.terms.join(', ')}` : c.name)).join('\n');
+
 export function NewProjectModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
-  const [v, setV] = useState({ name: '', description: '', target_domain: '', brand: '', comps: '' });
+  const [v, setV] = useState<NewProject>(EMPTY);
+  // what the last auto-fill wrote, so a second auto-fill can replace it without clobbering your own edits
+  const [auto, setAuto] = useState<Partial<NewProject>>({});
+  const [filled, setFilled] = useState<{ source: string | null; fetch_error: string | null } | null>(null);
   const toast = useToast();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'' | 'create' | 'fill'>('');
+  const reset = () => { setV(EMPTY); setAuto({}); setFilled(null); };
+  const fill = async () => {
+    if (!v.target_domain.trim()) return;
+    setBusy('fill');
+    try {
+      const r: any = await api('/ai/project-autofill', { body: { domain: v.target_domain } });
+      const next: Partial<NewProject> = { name: r.name, description: r.description, target_domain: r.target_domain,
+        brand: r.brand_terms.join(', '), comps: competitorsText(r.competitors), facts: r.facts.map((f: string) => `- ${f}`).join('\n') };
+      setV((cur) => {
+        const out = { ...cur };
+        for (const k of Object.keys(next) as (keyof NewProject)[]) if (k === 'target_domain' || !cur[k].trim() || cur[k] === auto[k]) out[k] = next[k] ?? '';
+        return out;
+      });
+      setAuto(next);
+      setFilled({ source: r.source, fetch_error: r.fetch_error });
+    } catch (e: any) { toast({ title: e.message, variant: 'destructive' }); }
+    finally { setBusy(''); }
+  };
   const create = async () => {
-    setBusy(true);
+    setBusy('create');
     try {
       const p: any = await api('/projects', { body: { name: v.name, description: v.description, target_domain: v.target_domain,
-        brand_terms: v.brand ? v.brand.split(',') : [], competitor_terms: parseCompetitors(v.comps) } });
-      onCreated(); onClose(); setV({ name: '', description: '', target_domain: '', brand: '', comps: '' });
+        brand_terms: v.brand ? v.brand.split(',') : [], competitor_terms: parseCompetitors(v.comps), ...(v.facts.trim() ? { facts: v.facts } : {}) } });
+      onCreated(); onClose(); reset();
       location.hash = href('p', p.id, 'questions');
     } catch (e: any) { toast({ title: e.message, variant: 'destructive' }); }
-    finally { setBusy(false); }
+    finally { setBusy(''); }
   };
   return (
-    <Modal open={open} onClose={onClose} title="New project" footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={create} loading={busy} disabled={!v.name.trim()}>Create</Button></>}>
-      <Field label="Name"><Input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="e.g. PRLane.com" autoFocus /></Field>
-      <Field label="Description" hint="optional"><Input value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} /></Field>
-      <Field label="Your domain" hint="optional"><Input value={v.target_domain} onChange={(e) => setV({ ...v, target_domain: e.target.value })} placeholder="prlane.com" /></Field>
-      <Field label="Brand terms" hint="comma-separated; defaults to the name"><Input value={v.brand} onChange={(e) => setV({ ...v, brand: e.target.value })} placeholder="PRLane, prlane.com" /></Field>
-      <Field label="Competitors" hint="one per line, aliases after a colon"><Textarea rows={4} value={v.comps} onChange={(e) => setV({ ...v, comps: e.target.value })} placeholder={'Graphite: graphite.dev\nMergify'} /></Field>
+    <Modal open={open} onClose={onClose} title="New project" footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={create} loading={busy === 'create'} disabled={!v.name.trim() || busy === 'fill'}>Create</Button></>}>
+      <Field label="Your domain" hint="type it and let AI fill in the rest">
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); fill(); }}>
+          <Input className="flex-1" value={v.target_domain} onChange={(e) => setV({ ...v, target_domain: e.target.value })} placeholder="prlane.com" aria-label="Your domain" autoFocus />
+          <Button type="submit" variant="ai" icon={<Sparkles className="size-4" />} loading={busy === 'fill'} disabled={!v.target_domain.trim()}>Auto-fill</Button>
+        </form>
+      </Field>
+      {filled && (
+        <p data-testid="autofill-note" className={cn('-mt-2 mb-4 text-xs', filled.source ? 'text-muted-foreground' : 'text-warning')}>
+          {filled.source ? <>Drafted from <a href={filled.source} target="_blank" rel="noreferrer">{filled.source.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a>. Review before creating.</>
+            : <>Couldn't read the site ({filled.fetch_error}); these come from the model's own knowledge. Double-check them.</>}
+        </p>
+      )}
+      <Field label="Name"><Input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="e.g. PRLane.com" aria-label="Name" /></Field>
+      <Field label="Description" hint="optional"><Input value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} aria-label="Description" /></Field>
+      <Field label="Brand terms" hint="comma-separated; defaults to the name"><Input value={v.brand} onChange={(e) => setV({ ...v, brand: e.target.value })} placeholder="PRLane, prlane.com" aria-label="Brand terms" /></Field>
+      <Field label="Competitors" hint="one per line, aliases after a colon"><Textarea rows={5} value={v.comps} onChange={(e) => setV({ ...v, comps: e.target.value })} placeholder={'Graphite: graphite.dev\nMergify'} aria-label="Competitors" /></Field>
+      {(v.facts || auto.facts !== undefined) && (
+        <Field label="Product facts" hint="used to flag inaccurate answers; editable later in Settings"><Textarea rows={4} value={v.facts} onChange={(e) => setV({ ...v, facts: e.target.value })} aria-label="Product facts" /></Field>
+      )}
       <p className="text-xs text-muted-foreground">Tip: you can also import a project exported from another tracker under project Settings.</p>
     </Modal>
   );
