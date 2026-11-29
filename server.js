@@ -17,6 +17,7 @@ const auto = require('./lib/automation');
 const spot = require('./lib/spot');
 const actions = require('./lib/actions');
 const autofill = require('./lib/autofill');
+const MO = require('./lib/modelOptions');
 const { parseJSON } = require('./lib/analyze');
 
 const PORT = Number(process.env.PORT || 3737);
@@ -131,6 +132,11 @@ route('GET', '/api/settings', () => {
 });
 route('PUT', '/api/settings', async (req) => {
   const b = await readBody(req);
+  if ('judge_model' in b || 'assistant_model' in b) {
+    let catalog = [];
+    try { catalog = await or.getCatalog(); } catch {} // offline: accept as-is
+    for (const k of ['judge_model', 'assistant_model']) if (k in b) b[k] = MO.assertKnownModel(b[k], catalog);
+  }
   for (const k of SETTING_KEYS) if (k in b) {
     if (k === 'linear_api_key' && typeof b[k] === 'string' && b[k].includes('…')) continue; // masked echo
     db.setSetting(k, b[k] === null ? null : String(b[k]));
@@ -324,6 +330,13 @@ route('GET', '/api/catalog', async (req, params, url) => {
   return { models, popular: or.pickPopular(models).map((m) => m.id), latest: or.latestSet(models), new_models: or.newModels(models).slice(0, 40) };
 });
 route('POST', '/api/catalog/ack', () => { or.acknowledgeNew(); return { ok: true }; });
+// Settings → AI features model pickers
+route('GET', '/api/ai-model-options', async () => {
+  const current = [or.aiModel('judge'), or.aiModel('assistant')];
+  let catalog = [], error = null;
+  try { catalog = await or.getCatalog(); } catch (e) { error = e.message; }
+  return { groups: MO.modelOptions(catalog, { current }), judge_model: current[0], assistant_model: current[1], error };
+});
 route('GET', '/api/models', () => db.prepare('SELECT * FROM tracked_models ORDER BY id').all());
 route('PUT', '/api/models', async (req) => {
   const b = await readBody(req);

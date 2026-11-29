@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, useApi } from '../lib/api';
 import { useApp } from '../lib/app';
 import { money } from '../lib/format';
+import { ModelPicker } from '../components/ModelPicker';
 import { Button, Card, CardHead, Check, Field, Input, PageHead, Pill, useAction, useToast } from '../components/ui';
 
 export function AppSettings({ firstRun }: { firstRun?: boolean }) {
@@ -35,21 +36,25 @@ export function AppSettings({ firstRun }: { firstRun?: boolean }) {
 
 function MoreSettings({ toast }: { toast: ReturnType<typeof useToast> }) {
   const { data, reload } = useApi<any>('/settings');
+  const opts = useApi<any>('/ai-model-options');
   const [v, setV] = useState<any>(null);
   const { busy, run } = useAction();
   useEffect(() => { if (data) setV({ ...data, linear_api_key: data.linear_api_key || '' }); }, [data]);
   if (!v) return null;
-  const save = (patch: any) => run('s', () => api('/settings', { method: 'PUT', body: patch }), 'Saved').then(() => reload(true));
+  const save = (patch: any, msg = 'Saved') => run('s', () => api('/settings', { method: 'PUT', body: patch }), msg).then(() => reload(true));
   return (
     <>
       <Card>
         <CardHead title="AI features" />
         <Check className="mb-2" label="Score every new answer with AI (recommended)" checked={v.judge_enabled !== '0'} onChange={(e) => { setV({ ...v, judge_enabled: e.target.checked ? '1' : '0' }); save({ judge_enabled: e.target.checked ? '1' : '0' }); }} />
         <Check className="mb-3" label="Write an AI summary after each run" checked={v.auto_summary !== '0'} onChange={(e) => { setV({ ...v, auto_summary: e.target.checked ? '1' : '0' }); save({ auto_summary: e.target.checked ? '1' : '0' }); }} />
-        <Field label="Scoring model" hint="cheap & fast; reads every answer"><Input value={v.judge_model} onChange={(e) => setV({ ...v, judge_model: e.target.value })} className="font-mono" /></Field>
-        <Field label="Assistant model" hint="briefs, chat, summaries, plans"><Input value={v.assistant_model} onChange={(e) => setV({ ...v, assistant_model: e.target.value })} className="font-mono" /></Field>
-        <Button onClick={() => save({ judge_model: v.judge_model, assistant_model: v.assistant_model })} loading={busy === 's'}>Save models</Button>
-        <p className="mt-2 text-xs text-muted-foreground">Any OpenRouter model ID works; “~…-latest” IDs follow the newest version.</p>
+        <Field label="Scoring model" hint="cheap & fast; reads every answer">
+          <ModelPicker label="Scoring model" groups={opts.data?.groups || []} disabled={!opts.data} value={v.judge_model} onChange={(id) => { setV({ ...v, judge_model: id }); save({ judge_model: id }, 'Scoring model saved'); }} />
+        </Field>
+        <Field label="Assistant model" hint="briefs, chat, summaries, plans">
+          <ModelPicker label="Assistant model" groups={opts.data?.groups || []} disabled={!opts.data} value={v.assistant_model} onChange={(id) => { setV({ ...v, assistant_model: id }); save({ assistant_model: id }, 'Assistant model saved'); }} />
+        </Field>
+        <p className="text-xs text-muted-foreground">{opts.data?.error ? `Couldn't load the OpenRouter catalog (${opts.data.error}).` : '“Always newest” models follow each provider’s latest release automatically.'}</p>
       </Card>
       <Card>
         <CardHead title="Alerts delivery" sub="rules live in each project's Settings" />
