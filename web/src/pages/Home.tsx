@@ -1,0 +1,43 @@
+import { CalendarClock, ListTodo, Plus } from 'lucide-react';
+import { useApi } from '../lib/api';
+import { href } from '../lib/router';
+import { ago, pct } from '../lib/format';
+import { Sparkline } from '../components/charts';
+import { Button, Card, Empty, Loading, PageHead, Pill } from '../components/ui';
+
+// Multi-project home (#49)
+export function Home({ onNew }: { onNew: () => void }) {
+  const { data, loading } = useApi<{ projects: any[] }>('/home');
+  if (loading && !data) return <Loading />;
+  const projects = data?.projects || [];
+  if (!projects.length) return <Empty title="Track what AI says about your projects" action={<Button variant="primary" onClick={onNew} icon={<Plus className="size-4" />}>Create your first project</Button>}>Create a project, add the questions your customers ask AI assistants, pick the models to watch, and run.</Empty>;
+  return (
+    <>
+      <PageHead title="All projects" sub="Headline numbers from the latest answer to each question × model." actions={<Button onClick={onNew} icon={<Plus className="size-4" />}>New project</Button>} />
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-3.5">
+        {projects.map((p) => (
+          <a key={p.id} href={href('p', p.id)} className="block rounded-lg border border-border bg-card p-4 no-underline hover:border-ring">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0"><div className="truncate text-[16px] font-semibold">{p.name}</div><div className="truncate text-[12.5px] text-muted-foreground">{p.description || `${p.questions} questions`}</div></div>
+              <Sparkline values={p.trend.map((t: any) => t.visibility)} />
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <Stat label="Visibility" value={pct(p.kpis.visibility)} />
+              <Stat label="Recommended" value={pct(p.kpis.recommended_rate)} />
+              <Stat label="Avg position" value={p.kpis.avg_position ? `#${p.kpis.avg_position.toFixed(1)}` : '—'} />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
+              {p.last_run ? <Pill tone={p.last_run.status === 'running' ? 'info' : 'default'}>Last run {ago(p.last_run.created_at)}</Pill> : <Pill>Never run</Pill>}
+              {p.schedule?.freq && p.schedule.freq !== 'off' && <Pill tone="ok"><CalendarClock className="size-3" /> {p.schedule.freq}</Pill>}
+              {p.open_actions > 0 && <Pill tone="warn"><ListTodo className="size-3" /> {p.open_actions} actions</Pill>}
+              {p.kpis.inaccurate_cells > 0 && <Pill tone="err">{p.kpis.inaccurate_cells} inaccurate</Pill>}
+            </div>
+          </a>
+        ))}
+      </div>
+    </>
+  );
+}
+const Stat = ({ label, value }: { label: string; value: string }) => (
+  <div><div className="text-[11.5px] text-muted-foreground">{label}</div><div className="text-[19px] font-semibold tabular-nums">{value}</div></div>
+);

@@ -1,0 +1,104 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Let Tailwind see the classes used inside the two Brotsky packages */
+@source "../../node_modules/@brotskyllc/prompt-this-spot/src";
+@source "../../node_modules/@brotskyllc/react-data-table/src";
+
+/* shadcn/ui-style semantic tokens, used by both packages and this app */
+:root {
+  --background: #f6f5f1;
+  --foreground: #1d2320;
+  --card: #ffffff;
+  --card-foreground: #1d2320;
+  --popover: #ffffff;
+  --popover-foreground: #1d2320;
+  --primary: #224f45;
+  --primary-foreground: #ffffff;
+  --secondary: #eeece6;
+  --secondary-foreground: #1d2320;
+  --muted: #f1f0eb;
+  --muted-foreground: #6f7872;
+  --accent: #e3efe9;
+  --accent-foreground: #173a32;
+  --destructive: #b43c32;
+  --border: #e4e2da;
+  --input: #dcd9cf;
+  --ring: #6fa592;
+  --hit: #2f7d5b;
+  --hit-soft: #dcf0e4;
+  --comp: #a5671a;
+  --comp-soft: #f8ead4;
+  --miss-soft: #f1f1ee;
+  --err-soft: #f8e1de;
+  --sidebar: #1b2420;
+  --radius: 0.625rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-hit: var(--hit);
+  --color-hit-soft: var(--hit-soft);
+  --color-comp: var(--comp);
+  --color-comp-soft: var(--comp-soft);
+  --color-miss-soft: var(--miss-soft);
+  --color-err-soft: var(--err-soft);
+  --color-sidebar: var(--sidebar);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+@layer base {
+  * { @apply border-border; }
+  html, body { @apply bg-background text-foreground; font-feature-settings: "cv11", "ss01"; }
+  body { @apply text-[14px] leading-normal antialiased; }
+  a { @apply text-inherit; }
+}
+
+/* Rendered Markdown (answers, briefs, chat) */
+.prose-answer { @apply text-[14px] leading-relaxed text-foreground; }
+.prose-answer h1, .prose-answer h2, .prose-answer h3, .prose-answer h4 { @apply mt-4 mb-1.5 text-[15px] font-semibold; }
+.prose-answer p { @apply mb-2.5; }
+.prose-answer ul { @apply mb-2.5 list-disc pl-5; }
+.prose-answer ol { @apply mb-2.5 list-decimal pl-5; }
+.prose-answer li { @apply mb-1; }
+.prose-answer code { @apply rounded bg-muted px-1 py-0.5 font-mono text-[12.5px]; }
+.prose-answer pre { @apply mb-3 overflow-auto rounded-md bg-muted p-3 text-[12.5px]; }
+.prose-answer a { @apply text-primary underline decoration-primary/30 underline-offset-2; }
+.prose-answer table { @apply my-2 w-full border-collapse text-[13px]; }
+.prose-answer th, .prose-answer td { @apply border border-border px-2 py-1 text-left align-top; }
+.prose-answer th { @apply bg-muted font-semibold; }
+.prose-answer blockquote { @apply border-l-2 border-border pl-3 text-muted-foreground; }
+mark.b { @apply rounded-sm bg-[#c8ecd6] px-0.5 text-[#134b31]; }
+mark.c { @apply rounded-sm bg-[#f6dfb8] px-0.5 text-[#6b3f05]; }
+
+/* Word diff */
+.diff ins { @apply bg-[#d5f0dc] text-[#134b31] no-underline; }
+.diff del { @apply bg-[#f7d9d5] text-[#7c1f17]; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .print-page { padding: 0 !important; }
+}

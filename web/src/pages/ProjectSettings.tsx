@@ -1,0 +1,148 @@
+import { useEffect, useRef, useState } from 'react';
+import { Copy, Download, Plus, Trash2, Upload } from 'lucide-react';
+import { api, useApi } from '../lib/api';
+import { href } from '../lib/router';
+import { fmtDate } from '../lib/format';
+import { useApp } from '../lib/app';
+import { Button, Card, CardHead, Check, Field, Input, LinkButton, Loading, Modal, Select, Textarea, useAction, useToast } from '../components/ui';
+
+const parseCompetitors = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+  const [name, rest] = l.split(/:(.*)/s);
+  return { name: name.trim(), terms: [name.trim(), ...(rest ? rest.split(',').map((t) => t.trim()).filter(Boolean) : [])] };
+});
+const formatCompetitors = (cs: any[]) => cs.map((c) => (c.terms.length <= 1 && c.terms[0] === c.name ? c.name : `${c.name}: ${c.terms.filter((t: string) => t !== c.name).join(', ')}`)).join('\n');
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => void }) {
+  const { data } = useApi<any>(`/projects/${id}/summary?persona=`);
+  const [v, setV] = useState<any>(null);
+  const { busy, run } = useAction();
+  const { reloadProjects } = useApp();
+  const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!data) return;
+    const p = data.project;
+    setV({ ...p, brand: p.brand_terms.join(', '), comps: formatCompetitors(p.competitor_terms), exclude: p.exclude_terms.join(', '),
+      schedule: { freq: 'off', hour: 9, dow: 1, web: false, samples: 1, ...p.schedule }, alerts: { drop_pts: 10, new_competitor: true, inaccuracy: true, run_complete: false, ...p.alerts } });
+  }, [data]);
+  if (!v) return <Loading />;
+  const up = (patch: any) => setV({ ...v, ...patch });
+
+  const save = () => run('save', () => api<any>(`/projects/${id}`, { method: 'PUT', body: {
+    name: v.name, description: v.description, target_domain: v.target_domain, system_prompt: v.system_prompt, facts: v.facts,
+    brand_terms: v.brand.split(','), competitor_terms: parseCompetitors(v.comps), exclude_terms: v.exclude.split(','),
+    personas: v.personas, schedule: v.schedule, alerts: v.alerts, budget_run: v.budget_run, budget_month: v.budget_month,
+  } }), (r: any) => (r.rescored ? `Saved · re-scored ${r.rescored} stored answers` : 'Saved')).then((r) => { if (r) { onSaved(); reloadProjects(); } });
+
+  return (
+    <div className="grid max-w-[1100px] gap-4 xl:grid-cols-2">
+      <Card>
+        <CardHead title="Brand & competitors" />
+        <Field label="Project name"><Input value={v.name} onChange={(e) => up({ name: e.target.value })} /></Field>
+        <Field label="Description"><Input value={v.description} onChange={(e) => up({ description: e.target.value })} /></Field>
+        <Field label="Your domain" hint="for 'your page' citations, e.g. prlane.com"><Input value={v.target_domain} onChange={(e) => up({ target_domain: e.target.value })} placeholder="example.com" /></Field>
+        <Field label="Brand terms" hint="comma-separated; spacing/hyphen variants match automatically"><Input value={v.brand} onChange={(e) => up({ brand: e.target.value })} /></Field>
+        <Field label="Exclude phrases" hint="text that should NOT count as a mention"><Input value={v.exclude} onChange={(e) => up({ exclude: e.target.value })} placeholder="e.g. pr lane change, fast lane" /></Field>
+        <Field label="Competitors" hint="one per line; aliases after a colon — Acme: Acme Corp, acme.com"><Textarea rows={7} value={v.comps} onChange={(e) => up({ comps: e.target.value })} /></Field>
+        <Field label="System prompt" hint="optional — leave blank to measure default behavior"><Textarea rows={2} value={v.system_prompt} onChange={(e) => up({ system_prompt: e.target.value })} /></Field>
+      </Card>
+
+      <div className="flex flex-col gap-4">
+        <Card>
+          <CardHead title="Product fact sheet" sub="ground truth for AI fact-checking" />
+          <Textarea rows={8} value={v.facts} onChange={(e) => up({ facts: e.target.value })} placeholder={'- Pricing: free for open source; $X/user/month for teams\n- Works with GitHub (not GitLab)\n- Formerly called TaskVoice\n- Key features: …'} />
+        </Card>
+
+        <Card>
+          <CardHead title="Personas" sub="ask the same questions as different people" right={<Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => up({ personas: [...v.personas, { name: '', prompt: '' }] })}>Add</Button>} />
+          {!v.personas.length && <p className="text-[13px] text-muted-foreground">e.g. “OSS maintainer — I maintain a popular open-source repo with 200 open PRs.”</p>}
+          {v.personas.map((p: any, i: number) => (
+            <div key={i} className="mb-2 flex gap-2">
+              <Input className="w-40" value={p.name} placeholder="Name" onChange={(e) => up({ personas: v.personas.map((x: any, j: number) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+              <Input value={p.prompt} placeholder="About me: …" onChange={(e) => up({ personas: v.personas.map((x: any, j: number) => (j === i ? { ...x, prompt: e.target.value } : x)) })} />
+              <Button size="sm" variant="ghost" onClick={() => up({ personas: v.personas.filter((_: any, j: number) => j !== i) })}><Trash2 className="size-3.5" /></Button>
+            </div>
+          ))}
+        </Card>
+
+        <Card>
+          <CardHead title="Schedule" sub={data.next_run_at ? `next: ${fmtDate(data.next_run_at)}` : ''} />
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label="Frequency" className="mb-0"><Select value={v.schedule.freq} onChange={(e) => up({ schedule: { ...v.schedule, freq: e.target.value } })}><option value="off">Off</option><option value="daily">Daily</option><option value="weekly">Weekly</option></Select></Field>
+            {v.schedule.freq === 'weekly' && <Field label="Day" className="mb-0"><Select value={v.schedule.dow} onChange={(e) => up({ schedule: { ...v.schedule, dow: Number(e.target.value) } })}>{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</Select></Field>}
+            {v.schedule.freq !== 'off' && <>
+              <Field label="Hour" className="mb-0"><Select value={v.schedule.hour} onChange={(e) => up({ schedule: { ...v.schedule, hour: Number(e.target.value) } })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' })}</option>)}</Select></Field>
+              <Field label="Samples" className="mb-0"><Select value={v.schedule.samples} onChange={(e) => up({ schedule: { ...v.schedule, samples: Number(e.target.value) } })}>{[1, 2, 3].map((n) => <option key={n}>{n}</option>)}</Select></Field>
+            </>}
+          </div>
+          {v.schedule.freq !== 'off' && <Check className="mt-3" label="Use web search" checked={!!v.schedule.web} onChange={(e) => up({ schedule: { ...v.schedule, web: e.target.checked } })} />}
+          <p className="mt-2 text-[12px] text-muted-foreground">Runs while the app is running (turn on Start at login in app Settings to keep it running).</p>
+        </Card>
+
+        <Card>
+          <CardHead title="Alerts" sub={<a href="#/settings">Slack / webhook setup</a>} />
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2 text-[13.5px]">Alert when visibility drops by at least <Input type="number" className="w-16" value={v.alerts.drop_pts} onChange={(e) => up({ alerts: { ...v.alerts, drop_pts: Number(e.target.value) } })} /> points</div>
+            <Check label="A competitor appears that wasn't in the previous run" checked={v.alerts.new_competitor} onChange={(e) => up({ alerts: { ...v.alerts, new_competitor: e.target.checked } })} />
+            <Check label="An answer makes an inaccurate claim" checked={v.alerts.inaccuracy} onChange={(e) => up({ alerts: { ...v.alerts, inaccuracy: e.target.checked } })} />
+            <Check label="Every run finishes (with AI summary)" checked={v.alerts.run_complete} onChange={(e) => up({ alerts: { ...v.alerts, run_complete: e.target.checked } })} />
+          </div>
+        </Card>
+
+        <Card>
+          <CardHead title="Budgets" sub="USD; 0 = no cap" />
+          <div className="flex gap-3">
+            <Field label="Per run" className="mb-0"><Input type="number" step="0.5" min={0} value={v.budget_run} onChange={(e) => up({ budget_run: e.target.value })} className="w-28" /></Field>
+            <Field label="Per month" className="mb-0"><Input type="number" step="1" min={0} value={v.budget_month} onChange={(e) => up({ budget_month: e.target.value })} className="w-28" /></Field>
+          </div>
+          <p className="mt-2 text-[12px] text-muted-foreground">Runs that would exceed a cap need an explicit override; a run stops itself if it passes the per-run cap.</p>
+        </Card>
+      </div>
+
+      <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card/95 p-3 shadow-sm backdrop-blur xl:col-span-2">
+        <Button variant="primary" onClick={save} loading={busy === 'save'}>Save settings</Button>
+        <span className="mx-2 h-5 w-px bg-border" />
+        <Button icon={<Copy className="size-4" />} loading={busy === 'dup'} onClick={() => { const name = prompt('Name for the copy', `${v.name} (copy)`); if (name) run('dup', () => api<any>(`/projects/${id}/duplicate`, { body: { name } }), 'Project duplicated').then((p) => { if (p) { reloadProjects(); location.hash = href('p', p.id, 'settings'); } }); }}>Duplicate as template</Button>
+        <LinkButton href={`/api/projects/${id}/export.json`}><Download className="size-4" /> Export project</LinkButton>
+        <Button icon={<Upload className="size-4" />} onClick={() => fileRef.current?.click()}>Import project</Button>
+        <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={async (e) => {
+          const f = e.target.files?.[0]; e.target.value = '';
+          if (!f) return;
+          const body = JSON.parse(await f.text());
+          const p = await run('imp', () => api<any>('/projects/import', { body }), 'Project imported');
+          if (p) { reloadProjects(); location.hash = href('p', p.id); }
+        }} />
+        <Button variant="danger" className="ml-auto" icon={<Trash2 className="size-4" />} onClick={async () => {
+          if (!confirm(`Delete "${v.name}" and all its questions and answers? This can't be undone.`)) return;
+          await api(`/projects/${id}`, { method: 'DELETE' }); reloadProjects(); location.hash = '#/';
+        }}>Delete project</Button>
+      </div>
+    </div>
+  );
+}
+
+export function NewProjectModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
+  const [v, setV] = useState({ name: '', description: '', target_domain: '', brand: '', comps: '' });
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    setBusy(true);
+    try {
+      const p: any = await api('/projects', { body: { name: v.name, description: v.description, target_domain: v.target_domain,
+        brand_terms: v.brand ? v.brand.split(',') : [], competitor_terms: parseCompetitors(v.comps) } });
+      onCreated(); onClose(); setV({ name: '', description: '', target_domain: '', brand: '', comps: '' });
+      location.hash = href('p', p.id, 'questions');
+    } catch (e: any) { toast({ title: e.message, variant: 'destructive' }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Modal open={open} onClose={onClose} title="New project" footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={create} loading={busy} disabled={!v.name.trim()}>Create</Button></>}>
+      <Field label="Name"><Input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="e.g. PRLane.com" autoFocus /></Field>
+      <Field label="Description" hint="optional"><Input value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} /></Field>
+      <Field label="Your domain" hint="optional"><Input value={v.target_domain} onChange={(e) => setV({ ...v, target_domain: e.target.value })} placeholder="prlane.com" /></Field>
+      <Field label="Brand terms" hint="comma-separated; defaults to the name"><Input value={v.brand} onChange={(e) => setV({ ...v, brand: e.target.value })} placeholder="PRLane, prlane.com" /></Field>
+      <Field label="Competitors" hint="one per line, aliases after a colon"><Textarea rows={4} value={v.comps} onChange={(e) => setV({ ...v, comps: e.target.value })} placeholder={'Graphite: graphite.dev\nMergify'} /></Field>
+      <p className="text-[12.5px] text-muted-foreground">Tip: you can also import a project exported from another tracker under project Settings.</p>
+    </Modal>
+  );
+}

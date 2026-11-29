@@ -1,0 +1,78 @@
+import { useEffect, useRef, useState } from 'react';
+import { Download, Play, Printer } from 'lucide-react';
+import { api, useApi, usePoll } from '../lib/api';
+import { href, type Route } from '../lib/router';
+import { money } from '../lib/format';
+import { Button, ErrorBox, LinkButton, Loading, PageHead, Tabs, useToast } from '../components/ui';
+import { Overview } from './Overview';
+import { Questions } from './Questions';
+import { QuestionPage } from './QuestionPage';
+import { AnswerPage } from './AnswerPage';
+import { Runs, RunDetail } from './Runs';
+import { RunModal } from './RunModal';
+import { Reports } from './Reports';
+import { CompetitorPage } from './CompetitorPage';
+import { AIPage } from './AIPage';
+import { Actions } from './Actions';
+import { ProjectSettings } from './ProjectSettings';
+import { ShareReport } from './ShareReport';
+
+export function ProjectPage({ id, route }: { id: number; route: Route }) {
+  const sub = route.path[2] || 'overview';
+  const { data: project, error, reload } = useApi<any>(`/projects/${id}/summary?persona=`, []);
+  const runs = useApi<any[]>(`/projects/${id}/runs`);
+  const [runOpen, setRunOpen] = useState(false);
+  const toast = useToast();
+  const active = runs.data?.find((r) => r.status === 'running');
+  usePoll(() => { runs.reload(true); }, 2000, !!active);
+  const wasActive = useRef<number | null>(null);
+  useEffect(() => {
+    if (active) { wasActive.current = active.id; return; }
+    if (wasActive.current) { toast({ title: `Run #${wasActive.current} finished` }); wasActive.current = null; reload(true); }
+  }, [active?.id, runs.data]);
+
+  if (error) return <ErrorBox error={error} />;
+  if (!project) return <Loading />;
+  const p = project.project;
+  if (sub === 'share') return <ShareReport id={id} />;
+
+  const tabs = [
+    ['overview', 'Overview'], ['questions', `Questions`], ['reports', 'Reports'], ['runs', 'Runs'], ['ai', 'AI insights'], ['actions', 'Actions'], ['settings', 'Settings'],
+  ].map(([k, l]) => ({ key: k, label: l, href: href('p', id, k === 'overview' ? '' : k).replace(/\/$/, '') }));
+  const tabKey = ({ q: 'questions', a: 'questions', c: 'reports' } as any)[sub] || sub;
+
+  return (
+    <>
+      <PageHead
+        crumbs={[{ label: 'All projects', href: '#/' }, { label: p.name }]}
+        title={p.name}
+        sub={p.description}
+        actions={<>
+          <LinkButton href={href('p', id, 'share')} variant="ghost"><Printer className="size-4" /> Report</LinkButton>
+          <LinkButton href={`/api/projects/${id}/export.csv`}><Download className="size-4" /> Export CSV</LinkButton>
+          <Button variant="primary" icon={<Play className="size-4" />} onClick={() => setRunOpen(true)} disabled={!!active}>Run questions</Button>
+        </>}
+      />
+      {active && (
+        <div className="mb-4 flex items-center gap-3.5 rounded-lg border border-[#d6e3f3] bg-[#eef4fb] px-4 py-2.5 text-[#234e86]">
+          <a href={href('p', id, 'runs', active.id)} className="font-semibold no-underline">Run #{active.id}</a>
+          <div className="h-1.5 flex-1 overflow-hidden rounded bg-[#d3e1f2]"><div className="h-full bg-[#3b72b8] transition-all" style={{ width: `${(active.completed / active.total) * 100}%` }} /></div>
+          <span className="tabular-nums">{active.completed}/{active.total}{active.failed ? ` · ${active.failed} failed` : ''} · {money(active.cost)}</span>
+          <Button size="sm" onClick={() => api(`/runs/${active.id}/cancel`, { method: 'POST' }).then(() => toast({ title: 'Cancelling…' }))}>Cancel</Button>
+        </div>
+      )}
+      <Tabs items={tabs} active={tabKey} />
+      {sub === 'overview' && <Overview id={id} route={route} onRun={() => setRunOpen(true)} />}
+      {sub === 'questions' && <Questions id={id} project={p} onChange={() => reload(true)} />}
+      {sub === 'q' && <QuestionPage id={id} qid={Number(route.path[3])} project={p} />}
+      {sub === 'a' && <AnswerPage id={id} rid={Number(route.path[3])} />}
+      {sub === 'runs' && (route.path[3] ? <RunDetail id={id} runId={Number(route.path[3])} onChange={() => runs.reload(true)} /> : <Runs id={id} runs={runs.data || []} />)}
+      {sub === 'reports' && <Reports id={id} project={p} report={route.path[3] || 'digest'} route={route} />}
+      {sub === 'c' && <CompetitorPage id={id} name={route.path[3]} />}
+      {sub === 'ai' && <AIPage id={id} project={p} />}
+      {sub === 'actions' && <Actions id={id} />}
+      {sub === 'settings' && <ProjectSettings id={id} onSaved={() => reload(true)} />}
+      <RunModal open={runOpen} onClose={() => setRunOpen(false)} project={project} onStarted={() => { setRunOpen(false); runs.reload(true); }} />
+    </>
+  );
+}

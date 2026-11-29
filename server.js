@@ -1,0 +1,456 @@
+// AI Question Tracker — internal tool. Requires Node >= 22.13. Runtime has no npm dependencies;
+// the React frontend in web/ is built into dist/ by `npm run build`.
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const crypto = require('node:crypto');
+
+if (fs.existsSync(path.join(__dirname, '.env'))) process.loadEnvFile(path.join(__dirname, '.env'));
+
+const db = require('./lib/db');
+const or = require('./lib/openrouter');
+const runner = require('./lib/runner');
+const R = require('./lib/reports');
+const ai = require('./lib/ai');
+const judge = require('./lib/judge');
+const auto = require('./lib/automation');
+const spot = require('./lib/spot');
+const { parseJSON } = require('./lib/analyze');
+
+const PORT = Number(process.env.PORT || 3737);
+const HOST = process.env.HOST || '127.0.0.1';
+const DIST = path.join(__dirname, 'dist');
+const J = (s, f) => parseJSON(s, f);
+const err = (status, message) => Object.assign(new Error(message), { status });
+
+// ---------- helpers ----------
+function send(res, code, data, type = 'application/json') {
+  const body = type === 'application/json' ? JSON.stringify(data) : data;
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+  res.end(body);
+}
+async function readBody(req, limit = 25 * 1024 * 1024) {
+  const chunks = []; let size = 0;
+  for await (const c of req) { size += c.length; if (size > limit) throw err(413, 'Request too large'); chunks.push(c); }
+  if (!chunks.length) return {};
+  const raw = Buffer.concat(chunks).toString('utf8');
+  if ((req.headers['content-type'] || '').startsWith('text/')) return { __text: raw };
+  try { return JSON.parse(raw); } catch { throw err(400, 'Invalid JSON'); }
+}
+const cleanTerms = (arr) => [...new Set((arr || []).map((s) => String(s).trim()).filter(Boolean))];
+function cleanCompetitors(arr) {
+  return (arr || []).map((c) => {
+    if (typeof c === 'string') c = { name: c };
+    const name = String(c.name || '').trim();
+    return name ? { name, terms: cleanTerms(c.terms?.length ? c.terms : [name]) } : null;
+  }).filter(Boolean);
+}
+function authorized(req) {
+  const pw = process.env.APP_PASSWORD;
+  if (!pw) return true;
+  const h = req.headers.authorization || '';
+  if (!h.startsWith('Basic ')) return false;
+  const [, pass = ''] = Buffer.from(h.slice(6), 'base64').toString().split(/:(.*)/s);
+  const a = Buffer.from(pass), b = Buffer.from(pw);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const csvCell = (v) => { if (v == null) return ''; const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+function parseCsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((c) => c.trim()));
+}
+function filters(url) {
+  const sp = url.searchParams;
+  const f = { persona: sp.has('persona') ? sp.get('persona') : '' };
+  if (sp.get('web')) f.web = sp.get('web');
+  if (sp.get('tag')) f.tag = sp.get('tag');
+  if (sp.get('models')) f.models = sp.get('models').split(',').filter(Boolean);
+  return f;
+}
+const baseUrl = (req) => `http://${req.headers.host || `${HOST}:${PORT}`}`;
+const keyHint = (k) => (k ? `${k.slice(0, 8)}…${k.slice(-4)}` : null);
+const getProject = (id) => { const p = db.prepare('SELECT * FROM projects WHERE id=?').get(id); if (!p) throw err(404, 'Project not found'); return p; };
+
+// After every run: AI summary (#32) then alerts (#44)
+runner.onRunFinished(async (runId) => {
+  const run = db.prepare('SELECT * FROM runs WHERE id=?').get(runId);
+  if (run && run.completed - run.failed > 0 && or.getKey().key && db.getSetting('auto_summary') !== '0') {
+    try { await ai.runSummary(runId); } catch (e) { console.warn('run summary:', e.message); }
+  }
+  try { await auto.evaluateAlerts(runId); } catch (e) { console.warn('alerts:', e.message); }
+});
+
+// ---------- routes ----------
+const routes = [];
+const route = (method, pattern, handler) => {
+  const keys = [];
+  const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
+  routes.push({ method, re, keys, handler });
+};
+
+// --- status & settings ---
+route('GET', '/api/status', async () => {
+  const { key, source } = or.getKey();
+  return {
+    key_configured: !!key, key_source: source, key_hint: keyHint(key), key: key ? await or.keyInfo() : null,
+    concurrency: Number(process.env.MAX_CONCURRENCY || 4),
+    unread: db.prepare('SELECT COUNT(*) n FROM notifications WHERE read=0').get().n,
+  };
+});
+route('PUT', '/api/settings/key', async (req) => {
+  const b = await readBody(req);
+  const key = String(b.openrouter_api_key || '').trim();
+  const previous = db.getSetting('openrouter_api_key');
+  db.setSetting('openrouter_api_key', key || null);
+  or.clearCatalogCache();
+  if (!key) return { saved: true, cleared: true };
+  const info = await or.keyInfo();
+  if (info?.error && /401|403/.test(info.error)) { db.setSetting('openrouter_api_key', previous); throw err(400, 'OpenRouter rejected that key — check it and try again'); }
+  return { saved: true, key_hint: keyHint(key), key: info };
+});
+const SETTING_KEYS = ['judge_enabled', 'judge_model', 'assistant_model', 'auto_summary', 'slack_webhook_url', 'webhook_url', 'app_url', 'linear_team', 'linear_api_key'];
+route('GET', '/api/settings', () => {
+  const out = {};
+  for (const k of SETTING_KEYS) out[k] = db.getSetting(k);
+  out.linear_api_key = out.linear_api_key ? keyHint(out.linear_api_key) : null;
+  out.judge_model ||= or.aiModel('judge');
+  out.assistant_model ||= or.aiModel('assistant');
+  out.autostart = auto.autostartStatus();
+  return out;
+});
+route('PUT', '/api/settings', async (req) => {
+  const b = await readBody(req);
+  for (const k of SETTING_KEYS) if (k in b) {
+    if (k === 'linear_api_key' && typeof b[k] === 'string' && b[k].includes('…')) continue; // masked echo
+    db.setSetting(k, b[k] === null ? null : String(b[k]));
+  }
+  return { ok: true };
+});
+route('POST', '/api/settings/test-webhook', async () => {
+  await auto.postWebhook(db.getSetting('slack_webhook_url'), { text: '*AI Question Tracker* — test alert ✅' });
+  await auto.postWebhook(db.getSetting('webhook_url'), { test: true, title: 'AI Question Tracker test alert' });
+  return { ok: true };
+});
+route('PUT', '/api/settings/autostart', async (req) => auto.setAutostart(!!(await readBody(req)).enabled));
+
+// --- notifications ---
+route('GET', '/api/notifications', () => db.prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT 100').all());
+route('POST', '/api/notifications/read', () => { db.prepare('UPDATE notifications SET read=1 WHERE read=0').run(); return { ok: true }; });
+
+// --- home ---
+route('GET', '/api/home', () => ({ projects: R.home(), unread: db.prepare('SELECT COUNT(*) n FROM notifications WHERE read=0').get().n }));
+
+// --- projects ---
+route('GET', '/api/projects', () => db.prepare(`SELECT p.*, (SELECT COUNT(*) FROM questions q WHERE q.project_id=p.id) question_count
+  FROM projects p ORDER BY p.name COLLATE NOCASE`).all().map(R.projectOut));
+function writeProject(b, p = {}) {
+  const val = (k, f) => (k in b ? f(b[k]) : p[k]);
+  return {
+    name: String(val('name', (x) => x) || '').trim(), description: val('description', String) ?? '',
+    brand_terms: 'brand_terms' in b ? JSON.stringify(cleanTerms(b.brand_terms)) : p.brand_terms ?? '[]',
+    competitor_terms: 'competitor_terms' in b ? JSON.stringify(cleanCompetitors(b.competitor_terms)) : p.competitor_terms ?? '[]',
+    system_prompt: val('system_prompt', String) ?? '', target_domain: (val('target_domain', String) ?? '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, ''),
+    facts: val('facts', String) ?? '', exclude_terms: 'exclude_terms' in b ? JSON.stringify(cleanTerms(b.exclude_terms)) : p.exclude_terms ?? '[]',
+    personas: 'personas' in b ? JSON.stringify((b.personas || []).filter((x) => x?.name?.trim()).map((x) => ({ name: x.name.trim(), prompt: String(x.prompt || '').trim() }))) : p.personas ?? '[]',
+    schedule: 'schedule' in b ? JSON.stringify(b.schedule || {}) : p.schedule ?? '{}',
+    alerts: 'alerts' in b ? JSON.stringify(b.alerts || {}) : p.alerts ?? '{}',
+    budget_run: 'budget_run' in b ? Number(b.budget_run) || 0 : p.budget_run ?? 0,
+    budget_month: 'budget_month' in b ? Number(b.budget_month) || 0 : p.budget_month ?? 0,
+  };
+}
+const PCOLS = ['name', 'description', 'brand_terms', 'competitor_terms', 'system_prompt', 'target_domain', 'facts', 'exclude_terms', 'personas', 'schedule', 'alerts', 'budget_run', 'budget_month'];
+route('POST', '/api/projects', async (req) => {
+  const b = await readBody(req);
+  if (!b.name?.trim()) throw err(400, 'Name is required');
+  if (!b.brand_terms?.length) b.brand_terms = [b.name];
+  const v = writeProject(b);
+  const id = db.prepare(`INSERT INTO projects (${PCOLS.join(',')}) VALUES (${PCOLS.map(() => '?').join(',')})`).run(...PCOLS.map((k) => v[k])).lastInsertRowid;
+  return R.projectOut(getProject(id));
+});
+route('PUT', '/api/projects/:id', async (req, { id }) => {
+  const b = await readBody(req);
+  const p = getProject(id);
+  const v = writeProject(b, p);
+  db.prepare(`UPDATE projects SET ${PCOLS.map((k) => `${k}=?`).join(',')} WHERE id=?`).run(...PCOLS.map((k) => v[k]), id);
+  const rescored = ['brand_terms', 'competitor_terms', 'exclude_terms', 'target_domain'].some((k) => k in b) ? runner.reanalyzeProject(id) : 0;
+  return { ...R.projectOut(getProject(id)), rescored, next_run_at: auto.nextRunAt(J(getProject(id).schedule, {})) };
+});
+route('DELETE', '/api/projects/:id', (req, { id }) => { db.prepare('DELETE FROM projects WHERE id=?').run(id); return { ok: true }; });
+// Templates (#48): duplicate, export, import
+route('POST', '/api/projects/:id/duplicate', async (req, { id }) => {
+  const b = await readBody(req);
+  const p = getProject(id);
+  const newId = db.prepare(`INSERT INTO projects (${PCOLS.join(',')}) SELECT ${PCOLS.map((k) => (k === 'name' ? '?' : k)).join(',')} FROM projects WHERE id=?`)
+    .run(b.name || `${p.name} (copy)`, id).lastInsertRowid;
+  if (b.include_questions !== false) {
+    db.prepare(`INSERT INTO questions (project_id, text, tags, active, target_url) SELECT ?, text, tags, active, target_url FROM questions WHERE project_id=? AND parent_id IS NULL`).run(newId, id);
+  }
+  return R.projectOut(getProject(newId));
+});
+route('GET', '/api/projects/:id/export.json', (req, { id }) => {
+  const p = R.projectOut(getProject(id));
+  const questions = db.prepare('SELECT text, tags, active, target_url FROM questions WHERE project_id=? AND parent_id IS NULL ORDER BY id').all(id);
+  const { id: _i, created_at, last_scheduled_at, ...rest } = p;
+  return { __raw: JSON.stringify({ format: 'ai-question-tracker/project@1', project: rest, questions }, null, 2), __type: 'application/json', __file: `${p.name}.project.json` };
+});
+route('POST', '/api/projects/import', async (req) => {
+  const b = await readBody(req);
+  const src = b.project || b;
+  if (!src?.name) throw err(400, 'Not a project export');
+  const v = writeProject({ ...src, name: b.name || src.name });
+  const id = db.prepare(`INSERT INTO projects (${PCOLS.join(',')}) VALUES (${PCOLS.map(() => '?').join(',')})`).run(...PCOLS.map((k) => v[k])).lastInsertRowid;
+  const ins = db.prepare('INSERT INTO questions (project_id, text, tags, active, target_url) VALUES (?,?,?,?,?)');
+  for (const q of b.questions || []) if (q.text) ins.run(id, q.text, q.tags || '', q.active === 0 ? 0 : 1, q.target_url || '');
+  return R.projectOut(getProject(id));
+});
+
+// --- reports (#1–#15) ---
+route('GET', '/api/projects/:id/summary', (req, { id }, url) => {
+  const s = R.summary(Number(id), filters(url));
+  return { ...s, next_run_at: auto.nextRunAt(s.project.schedule), month_spend: runner.monthSpend(Number(id)) };
+});
+route('GET', '/api/projects/:id/reports/diff', (req, { id }, url) => {
+  const runs = db.prepare(`SELECT id FROM runs WHERE project_id=? AND status IN ('done','cancelled','interrupted') ORDER BY id DESC`).all(id).map((r) => r.id);
+  const b = Number(url.searchParams.get('b')) || runs[0];
+  const a = Number(url.searchParams.get('a')) || runs.find((r) => r < b);
+  if (!a || !b) return { empty: true };
+  return R.diff(Number(id), a, b, { ...filters(url), persona: url.searchParams.get('persona') ?? '*' });
+});
+const simple = { gaps: R.gaps, 'by-tag': R.byTag, positions: R.positions, 'web-compare': R.webCompare, citations: R.citations, framing: R.framing,
+  accuracy: R.accuracy, discovery: R.discovery, 'competitor-trend': R.competitorTrend, heatmap: R.heatmap };
+for (const [name, fn] of Object.entries(simple)) route('GET', `/api/projects/:id/reports/${name}`, (req, { id }, url) => fn(Number(id), filters(url)));
+route('GET', '/api/projects/:id/reports/cost', (req, { id }) => ({ ...R.cost(Number(id)), month_spend: runner.monthSpend(Number(id)), budget: { run: getProject(id).budget_run, month: getProject(id).budget_month } }));
+route('GET', '/api/projects/:id/reports/head-to-head', (req, { id }, url) => R.headToHead(Number(id), url.searchParams.get('competitor') || '', filters(url)));
+route('GET', '/api/projects/:id/reports/digest', (req, { id }, url) => R.digest(Number(id), Number(url.searchParams.get('days') || 7)));
+route('GET', '/api/projects/:id/competitors/:name', (req, { id, name }, url) => R.competitorProfile(Number(id), name, filters(url)));
+
+// --- questions ---
+route('GET', '/api/projects/:id/questions', (req, { id }) => db.prepare('SELECT * FROM questions WHERE project_id=? ORDER BY COALESCE(parent_id, id), id').all(id));
+route('POST', '/api/projects/:id/questions', async (req, { id }) => {
+  const b = await readBody(req);
+  const items = b.items || (b.texts || [b.text]).map((text) => ({ text, tags: b.tags, target_url: b.target_url }));
+  const ins = db.prepare('INSERT INTO questions (project_id, text, tags, target_url) VALUES (?,?,?,?)');
+  let added = 0;
+  for (const it of items) { const t = String(it?.text || '').trim(); if (t) { ins.run(id, t, it.tags || '', it.target_url || ''); added++; } }
+  if (!added) throw err(400, 'Question text is required');
+  return { added };
+});
+route('PUT', '/api/questions/:id', async (req, { id }) => {
+  const b = await readBody(req);
+  const q = db.prepare('SELECT * FROM questions WHERE id=?').get(id);
+  if (!q) throw err(404, 'Not found');
+  db.prepare('UPDATE questions SET text=?, tags=?, active=?, target_url=? WHERE id=?').run(b.text ?? q.text, b.tags ?? q.tags,
+    b.active === undefined ? q.active : (b.active ? 1 : 0), b.target_url ?? q.target_url, id);
+  return db.prepare('SELECT * FROM questions WHERE id=?').get(id);
+});
+route('POST', '/api/questions/bulk', async (req) => {
+  const b = await readBody(req);
+  const ids = (b.ids || []).map(Number);
+  if (b.action === 'delete') { for (const i of ids) db.prepare('DELETE FROM questions WHERE id=?').run(i); }
+  else if (b.action === 'activate' || b.action === 'deactivate') { for (const i of ids) db.prepare('UPDATE questions SET active=? WHERE id=?').run(b.action === 'activate' ? 1 : 0, i); }
+  else if (b.action === 'tag') { for (const i of ids) { const q = db.prepare('SELECT tags FROM questions WHERE id=?').get(i); if (q) db.prepare('UPDATE questions SET tags=? WHERE id=?').run(cleanTerms([...q.tags.split(','), ...String(b.tag || '').split(',')]).join(', '), i); } }
+  else throw err(400, 'Unknown action');
+  return { ok: true, count: ids.length };
+});
+route('DELETE', '/api/questions/:id', (req, { id }) => { db.prepare('DELETE FROM questions WHERE id=?').run(id); return { ok: true }; });
+route('GET', '/api/questions/:id', (req, { id }) => R.questionDetail(Number(id)));
+route('GET', '/api/projects/:id/questions.csv', (req, { id }) => {
+  const rows = db.prepare('SELECT text, tags, target_url, active FROM questions WHERE project_id=? AND parent_id IS NULL ORDER BY id').all(id);
+  return { __raw: ['text,tags,target_url,active', ...rows.map((r) => [r.text, r.tags, r.target_url, r.active].map(csvCell).join(','))].join('\n'), __type: 'text/csv; charset=utf-8', __file: 'questions.csv' };
+});
+route('POST', '/api/projects/:id/questions/import', async (req, { id }) => {
+  const b = await readBody(req);
+  const rows = parseCsv(b.csv || b.__text || '');
+  if (!rows.length) throw err(400, 'Empty CSV');
+  const header = rows[0].map((h) => h.trim().toLowerCase());
+  const hasHeader = header.includes('text') || header.includes('question');
+  const col = (name, fallback) => { const i = header.indexOf(name); return hasHeader ? i : fallback; };
+  const ti = hasHeader ? (col('text') >= 0 ? col('text') : col('question')) : 0, gi = col('tags', 1), ui = col('target_url', 2), ai_ = col('active', -1);
+  const existing = new Set(db.prepare('SELECT text FROM questions WHERE project_id=?').all(id).map((q) => q.text.trim().toLowerCase()));
+  const ins = db.prepare('INSERT INTO questions (project_id, text, tags, target_url, active) VALUES (?,?,?,?,?)');
+  let added = 0, skipped = 0;
+  for (const r of rows.slice(hasHeader ? 1 : 0)) {
+    const text = (r[ti] || '').trim();
+    if (!text || existing.has(text.toLowerCase())) { skipped++; continue; }
+    ins.run(id, text, (r[gi] || '').trim(), (r[ui] || '').trim(), ai_ >= 0 && r[ai_] === '0' ? 0 : 1);
+    existing.add(text.toLowerCase()); added++;
+  }
+  return { added, skipped };
+});
+
+// --- models ---
+route('GET', '/api/catalog', async (req, params, url) => {
+  const models = await or.getCatalog(url.searchParams.get('refresh') === '1');
+  return { models, popular: or.pickPopular(models).map((m) => m.id), latest: or.latestSet(models), new_models: or.newModels(models).slice(0, 40) };
+});
+route('POST', '/api/catalog/ack', () => { or.acknowledgeNew(); return { ok: true }; });
+route('GET', '/api/models', () => db.prepare('SELECT * FROM tracked_models ORDER BY id').all());
+route('PUT', '/api/models', async (req) => {
+  const b = await readBody(req);
+  const list = (b.models || []).filter((m) => m.id);
+  const prevModes = Object.fromEntries(db.prepare('SELECT id, web_mode FROM tracked_models').all().map((m) => [m.id, m.web_mode]));
+  db.exec('BEGIN');
+  db.prepare('DELETE FROM tracked_models').run();
+  const ins = db.prepare('INSERT INTO tracked_models (id, name, prompt_price, completion_price, enabled, web_mode) VALUES (?,?,?,?,?,?)');
+  for (const m of list) {
+    const mode = m.web_mode || prevModes[m.id] || (/^~?perplexity\//.test(m.id) || m.id === 'auto:perplexity' ? 'native' : 'tool');
+    ins.run(m.id, m.name || m.id, Number(m.prompt_price || 0), Number(m.completion_price || 0), m.enabled === false ? 0 : 1, mode);
+  }
+  db.exec('COMMIT');
+  return db.prepare('SELECT * FROM tracked_models ORDER BY id').all();
+});
+route('PATCH', '/api/models/:id', async (req, { id }) => {
+  const b = await readBody(req);
+  const m = db.prepare('SELECT * FROM tracked_models WHERE id=?').get(id);
+  if (!m) throw err(404, 'Not tracked');
+  db.prepare('UPDATE tracked_models SET web_mode=?, enabled=? WHERE id=?').run(b.web_mode ?? m.web_mode, b.enabled === undefined ? m.enabled : (b.enabled ? 1 : 0), id);
+  return db.prepare('SELECT * FROM tracked_models WHERE id=?').get(id);
+});
+
+// --- runs ---
+const runOpts = (b) => ({
+  questionIds: b.question_ids?.map(Number), modelIds: b.model_ids, tags: b.tags, gapsOnly: !!b.gaps_only, personas: b.personas,
+  samples: b.samples, temperature: b.temperature === '' ? null : b.temperature, maxTokens: b.max_tokens, webSearch: !!b.web_search, force: !!b.force,
+});
+route('POST', '/api/projects/:id/runs/estimate', async (req, { id }) => {
+  const b = await readBody(req);
+  const est = runner.estimate(Number(id), runOpts(b));
+  const p = getProject(id);
+  return { ...est, month_spend: runner.monthSpend(Number(id)), budget_run: p.budget_run, budget_month: p.budget_month };
+});
+route('POST', '/api/projects/:id/runs', async (req, { id }) => {
+  const b = await readBody(req);
+  const { runId, total } = await runner.startRun(Number(id), { ...runOpts(b), trigger: 'manual' });
+  return { run_id: runId, total };
+});
+route('GET', '/api/projects/:id/runs', (req, { id }) => db.prepare('SELECT * FROM runs WHERE project_id=? ORDER BY id DESC LIMIT 300').all(id).map((r) => ({ ...r, settings: J(r.settings, {}) })));
+route('GET', '/api/runs/:id', (req, { id }) => {
+  const run = db.prepare('SELECT * FROM runs WHERE id=?').get(id);
+  if (!run) throw err(404, 'Not found');
+  const names = Object.fromEntries(db.prepare('SELECT id, name FROM tracked_models').all().map((m) => [m.id, m.name]));
+  const responses = db.prepare(`SELECT r.id, r.question_id, q.text question, r.model_id, r.status, r.error, r.brand_mentioned, r.brand_position,
+    r.competitors, r.cost, r.judge_cost, r.latency_ms, r.persona, r.sample_idx, r.resolved_model, r.sentiment, r.recommended, r.inaccurate, r.brand_cited
+    FROM responses r JOIN questions q ON q.id=r.question_id WHERE r.run_id=? ORDER BY r.id`).all(id)
+    .map((r) => ({ ...r, competitors: J(r.competitors, []), model: names[r.model_id] || r.model_id }));
+  return { run: { ...run, settings: J(run.settings, {}) }, responses };
+});
+route('POST', '/api/runs/:id/cancel', (req, { id }) => { runner.cancelRun(id); return { ok: true }; });
+route('POST', '/api/runs/:id/retry', (req, { id }) => { const r = runner.retryFailed(Number(id)); return { run_id: r.runId, retrying: r.retrying }; });
+route('POST', '/api/runs/:id/summary', async (req, { id }) => ({ summary: await ai.runSummary(Number(id)) }));
+
+// --- responses ---
+route('GET', '/api/responses/:id', (req, { id }) => {
+  const r = db.prepare(`SELECT r.*, q.text question, q.target_url, ru.web_search FROM responses r JOIN questions q ON q.id=r.question_id JOIN runs ru ON ru.id=r.run_id WHERE r.id=?`).get(id);
+  if (!r) throw err(404, 'Not found');
+  const siblings = db.prepare(`SELECT id, sample_idx, persona, brand_mentioned FROM responses WHERE run_id=? AND question_id=? AND model_id=? ORDER BY sample_idx`).all(r.run_id, r.question_id, r.model_id);
+  const previous = db.prepare(`SELECT id, run_id, created_at FROM responses WHERE question_id=? AND model_id=? AND status='ok' AND id<? AND persona=? ORDER BY id DESC LIMIT 20`).all(r.question_id, r.model_id, r.id, r.persona);
+  const name = db.prepare('SELECT name FROM tracked_models WHERE id=?').get(r.model_id)?.name;
+  return { ...r, model: name || r.model_id, competitors: J(r.competitors, []), citations: J(r.citations, []), judge: J(r.judge, null), answer_urls: J(r.answer_urls, []),
+    tools_mentioned: J(r.tools_mentioned, []), project: R.projectOut(getProject(r.project_id)), siblings, previous };
+});
+route('POST', '/api/responses/:id/judge', async (req, { id }) => ({ judge: await judge.judgeResponse(Number(id)) }));
+
+// --- AI scoring jobs (#25) ---
+route('POST', '/api/projects/:id/judge', async (req, { id }) => judge.rejudgeProject(Number(id), { onlyUnjudged: !(await readBody(req)).all }));
+route('GET', '/api/projects/:id/judge', (req, { id }) => judge.judgeStatus(Number(id)));
+
+// --- AI features (#26–#35) ---
+route('POST', '/api/projects/:id/ai/suggest-questions', async (req, { id }) => { const b = await readBody(req); return ai.suggestQuestions(Number(id), Math.min(30, Number(b.count) || 15), b.focus || ''); });
+route('POST', '/api/questions/:id/ai/variants', async (req, { id }) => ai.variants(Number(id), Math.min(5, Number((await readBody(req)).count) || 3)));
+route('POST', '/api/questions/:id/ai/brief', async (req, { id }) => ai.brief(Number(id)));
+route('POST', '/api/projects/:id/ai/why-not-us', async (req, { id }) => ai.whyNotUs(Number(id), (await readBody(req)).question_id || null));
+route('GET', '/api/projects/:id/insights', (req, { id }, url) => db.prepare(`SELECT * FROM insights WHERE project_id=? ${url.searchParams.get('kind') ? 'AND kind=?' : ''} ORDER BY id DESC LIMIT 50`)
+  .all(...[id, url.searchParams.get('kind')].filter((x) => x != null)));
+route('POST', '/api/projects/:id/ai/chat', async (req, { id }) => ai.chat(Number(id), (await readBody(req)).messages || []));
+route('POST', '/api/projects/:id/ai/actions', async (req, { id }) => ai.generateActions(Number(id)));
+route('GET', '/api/projects/:id/actions', (req, { id }) => db.prepare(`SELECT * FROM actions WHERE project_id=? ORDER BY status='done', CASE impact WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, id`).all(id));
+route('POST', '/api/projects/:id/actions', async (req, { id }) => {
+  const b = await readBody(req);
+  if (!b.title?.trim()) throw err(400, 'Title required');
+  db.prepare('INSERT INTO actions (project_id, title, detail, kind, impact, question_id) VALUES (?,?,?,?,?,?)').run(id, b.title.trim(), b.detail || '', b.kind || 'manual', b.impact || 'medium', b.question_id || null);
+  return { ok: true };
+});
+route('PUT', '/api/actions/:id', async (req, { id }) => { const b = await readBody(req); db.prepare('UPDATE actions SET status=? WHERE id=?').run(b.status === 'done' ? 'done' : 'open', id); return { ok: true }; });
+route('DELETE', '/api/actions/:id', (req, { id }) => { db.prepare('DELETE FROM actions WHERE id=?').run(id); return { ok: true }; });
+
+// --- exports ---
+route('GET', '/api/projects/:id/export.csv', (req, { id }) => {
+  const rows = db.prepare(`SELECT r.created_at, r.run_id, q.text question, q.tags, r.model_id, r.resolved_model, r.persona, r.sample_idx, r.status, r.brand_mentioned,
+    r.brand_position, r.recommended, r.sentiment, r.brand_cited, r.inaccurate, r.competitors, r.prompt_tokens, r.completion_tokens, r.cost, r.judge_cost,
+    r.latency_ms, r.generation_id, r.content, r.error FROM responses r JOIN questions q ON q.id=r.question_id WHERE r.project_id=? ORDER BY r.id`).all(id);
+  const cols = Object.keys(rows[0] || { created_at: 1 });
+  return { __raw: [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\n'), __type: 'text/csv; charset=utf-8', __file: 'answers.csv' };
+});
+
+// --- prompt-this-spot backend ---
+route('POST', '/api/spot/screenshot', async (req) => spot.saveScreenshot((await readBody(req)).dataUrl, baseUrl(req)));
+route('POST', '/api/spot/feedback', async (req) => spot.saveFeedback(await readBody(req)));
+route('POST', '/api/spot/linear-issue', async (req) => spot.createLinearIssue(await readBody(req), baseUrl(req)));
+route('GET', '/api/feedback', () => db.prepare('SELECT id, category, message, pathname, prompt_text, status, created_at, payload FROM feedback ORDER BY id DESC LIMIT 200').all()
+  .map((f) => ({ ...f, screenshots: (J(f.payload, {}).screenshots || []).map((s) => s.url || s).filter((u) => typeof u === 'string'), payload: undefined })));
+route('PUT', '/api/feedback/:id', async (req, { id }) => { db.prepare('UPDATE feedback SET status=? WHERE id=?').run((await readBody(req)).status || 'open', id); return { ok: true }; });
+
+// ---------- server ----------
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json', '.map': 'application/json' };
+
+const server = http.createServer(async (req, res) => {
+  if (!authorized(req)) { res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="AI Question Tracker"' }); return res.end('Auth required'); }
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname.startsWith('/spot/screenshots/')) {
+    const p = spot.screenshotPath(url.pathname.split('/').pop());
+    if (!p) return send(res, 404, 'Not found', 'text/plain');
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' });
+    return fs.createReadStream(p).pipe(res);
+  }
+  if (url.pathname.startsWith('/api/')) {
+    for (const r of routes) {
+      if (r.method !== req.method) continue;
+      const m = r.re.exec(url.pathname);
+      if (!m) continue;
+      const params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])]));
+      try {
+        const out = await r.handler(req, params, url);
+        if (out && out.__raw !== undefined) {
+          res.writeHead(200, { 'Content-Type': out.__type, 'Cache-Control': 'no-store',
+            ...(out.__file && url.searchParams.get('download') !== '0' ? { 'Content-Disposition': `attachment; filename="${out.__file.replace(/[^\w.\- ]/g, '_')}"` } : {}) });
+          return res.end(out.__raw);
+        }
+        return send(res, 200, out ?? { ok: true });
+      } catch (e) {
+        if (!e.status || (e.status >= 500 && e.status !== 503)) console.error(e);
+        return send(res, e.status && e.status < 600 ? e.status : 500, { error: e.message || String(e), budget: e.budget || undefined });
+      }
+    }
+    return send(res, 404, { error: 'Not found' });
+  }
+  // static (built React app)
+  if (!fs.existsSync(path.join(DIST, 'index.html'))) {
+    return send(res, 503, '<h2>Frontend not built</h2><p>Run <code>npm install && npm run build</code> in the app folder, then reload.</p>', 'text/html; charset=utf-8');
+  }
+  let file = path.normalize(path.join(DIST, decodeURIComponent(url.pathname)));
+  if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
+  const cache = file.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache';
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': cache });
+  fs.createReadStream(file).pipe(res);
+});
+
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') { console.error(`Port ${PORT} is already in use — is the tracker already running? Open http://${HOST}:${PORT}`); process.exit(1); }
+  throw e;
+});
+server.listen(PORT, HOST, () => {
+  console.log(`AI Question Tracker → http://${HOST}:${PORT}`);
+  if (!or.getKey().key) console.log('→ Open the app and add your OpenRouter key under Settings.');
+  auto.startScheduler(runner.startRun);
+  spot.pruneScreenshots();
+});

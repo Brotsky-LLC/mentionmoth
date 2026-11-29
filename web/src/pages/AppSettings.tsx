@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react';
+import { api, useApi } from '../lib/api';
+import { useApp } from '../lib/app';
+import { money } from '../lib/format';
+import { Button, Card, CardHead, Check, Field, Input, PageHead, Pill, useAction, useToast } from '../components/ui';
+
+export function AppSettings({ firstRun }: { firstRun?: boolean }) {
+  const { status, reloadStatus } = useApp();
+  const [key, setKey] = useState('');
+  const toast = useToast();
+  const { busy, run } = useAction();
+  const saveKey = (value: string) => run('key', () => api('/settings/key', { method: 'PUT', body: { openrouter_api_key: value } }), value ? 'Key saved' : 'Key removed')
+    .then((r) => { if (r) { setKey(''); reloadStatus(); if (value && firstRun) location.hash = '#/models'; } });
+
+  return (
+    <>
+      <PageHead title={firstRun ? 'Connect OpenRouter' : 'Settings'} sub={<>One OpenRouter key gives the tracker every model on OpenRouter. Create one at <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">openrouter.ai/keys</a>.</>} />
+      <div className="grid max-w-[1100px] gap-4 xl:grid-cols-2">
+        <Card>
+          <CardHead title="OpenRouter API key" sub={status?.key_configured ? <Pill tone={status.key?.error ? 'err' : 'ok'}>{status.key?.error ? 'error' : 'connected'}</Pill> : null} />
+          <p className="mb-2 text-[13px] text-muted-foreground">{status?.key_configured ? <>Current key: <span className="font-mono">{status.key_hint}</span>{status.key_source === 'env' ? ' (from .env)' : ''}. Paste a new one to replace it.</> : 'Stored in this app’s local database. It’s never shown again in full.'}</p>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) saveKey(key.trim()); }}>
+            <Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-or-v1-…" autoComplete="off" autoFocus={firstRun} />
+            <Button variant="primary" type="submit" loading={busy === 'key'}>Save</Button>
+            {status?.key_source === 'app' && <Button variant="danger" type="button" onClick={() => confirm('Remove the saved key?') && saveKey('')}>Remove</Button>}
+          </form>
+          {status?.key?.usage != null && <p className="mt-3 text-[12.5px] text-muted-foreground">Usage on this key: {money(status.key.usage)}{status.key.limit ? ` of ${money(status.key.limit)}` : ''}</p>}
+        </Card>
+        {!firstRun && <MoreSettings toast={toast} />}
+      </div>
+    </>
+  );
+}
+
+function MoreSettings({ toast }: { toast: ReturnType<typeof useToast> }) {
+  const { data, reload } = useApi<any>('/settings');
+  const [v, setV] = useState<any>(null);
+  const { busy, run } = useAction();
+  useEffect(() => { if (data) setV({ ...data, linear_api_key: data.linear_api_key || '' }); }, [data]);
+  if (!v) return null;
+  const save = (patch: any) => run('s', () => api('/settings', { method: 'PUT', body: patch }), 'Saved').then(() => reload(true));
+  return (
+    <>
+      <Card>
+        <CardHead title="AI features" />
+        <Check className="mb-2" label="Score every new answer with AI (recommended)" checked={v.judge_enabled !== '0'} onChange={(e) => { setV({ ...v, judge_enabled: e.target.checked ? '1' : '0' }); save({ judge_enabled: e.target.checked ? '1' : '0' }); }} />
+        <Check className="mb-3" label="Write an AI summary after each run" checked={v.auto_summary !== '0'} onChange={(e) => { setV({ ...v, auto_summary: e.target.checked ? '1' : '0' }); save({ auto_summary: e.target.checked ? '1' : '0' }); }} />
+        <Field label="Scoring model" hint="cheap & fast; reads every answer"><Input value={v.judge_model} onChange={(e) => setV({ ...v, judge_model: e.target.value })} className="font-mono" /></Field>
+        <Field label="Assistant model" hint="briefs, chat, summaries, plans"><Input value={v.assistant_model} onChange={(e) => setV({ ...v, assistant_model: e.target.value })} className="font-mono" /></Field>
+        <Button onClick={() => save({ judge_model: v.judge_model, assistant_model: v.assistant_model })} loading={busy === 's'}>Save models</Button>
+        <p className="mt-2 text-[12px] text-muted-foreground">Any OpenRouter model ID works; “~…-latest” IDs follow the newest version.</p>
+      </Card>
+      <Card>
+        <CardHead title="Alerts delivery" sub="rules live in each project's Settings" />
+        <Field label="Slack incoming webhook URL"><Input value={v.slack_webhook_url || ''} onChange={(e) => setV({ ...v, slack_webhook_url: e.target.value })} placeholder="https://hooks.slack.com/services/…" /></Field>
+        <Field label="Generic webhook URL" hint="JSON POST"><Input value={v.webhook_url || ''} onChange={(e) => setV({ ...v, webhook_url: e.target.value })} placeholder="https://…" /></Field>
+        <Field label="App URL in alerts" hint="defaults to this machine"><Input value={v.app_url || ''} onChange={(e) => setV({ ...v, app_url: e.target.value })} placeholder="http://127.0.0.1:3737/" /></Field>
+        <div className="flex gap-2">
+          <Button onClick={() => save({ slack_webhook_url: v.slack_webhook_url || null, webhook_url: v.webhook_url || null, app_url: v.app_url || null })} loading={busy === 's'}>Save</Button>
+          <Button variant="ghost" onClick={() => api('/settings/test-webhook', { body: {} }).then(() => toast({ title: 'Test alert sent' }))}>Send test</Button>
+        </div>
+      </Card>
+      <Card>
+        <CardHead title="Linear" sub="for “Prompt this spot” → Create Linear ticket" />
+        <Field label="Linear API key"><Input type="password" value={v.linear_api_key} onChange={(e) => setV({ ...v, linear_api_key: e.target.value })} placeholder="lin_api_…" autoComplete="off" /></Field>
+        <Field label="Team key" hint="e.g. ENG"><Input value={v.linear_team || ''} onChange={(e) => setV({ ...v, linear_team: e.target.value })} /></Field>
+        <Button onClick={() => save({ linear_api_key: v.linear_api_key || null, linear_team: v.linear_team || null })} loading={busy === 's'}>Save</Button>
+      </Card>
+      <Card>
+        <CardHead title="Start at login" sub={v.autostart.supported ? (v.autostart.enabled ? <Pill tone="ok">on</Pill> : <Pill>off</Pill>) : <Pill>macOS only</Pill>} />
+        <p className="mb-3 text-[13px] text-muted-foreground">Runs the tracker in the background whenever you log in (macOS launchd), so scheduled runs happen without a Terminal window. Logs go to <span className="font-mono">data/server.log</span>.</p>
+        {v.autostart.supported && (
+          <Button loading={busy === 'auto'} onClick={() => run('auto', () => api('/settings/autostart', { method: 'PUT', body: { enabled: !v.autostart.enabled } }),
+            v.autostart.enabled ? 'Start at login turned off' : 'Start at login turned on — you can close the Terminal window; the background copy takes over').then(() => reload(true))}>
+            {v.autostart.enabled ? 'Turn off' : 'Turn on'}
+          </Button>
+        )}
+      </Card>
+    </>
+  );
+}

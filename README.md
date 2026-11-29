@@ -1,0 +1,80 @@
+# AI Question Tracker
+
+Internal tool for tracking how the popular AI assistants answer the questions that matter to your products.
+It asks every question to every model you track through one OpenRouter key, stores every answer, scores each one
+with AI, and turns the results into reports, briefs and an action plan.
+
+## Quick start
+
+Requires **Node 22.13+**.
+
+```bash
+npm install
+npm run build     # builds the React app into dist/ and bundles the Linear helper
+npm start         # → http://127.0.0.1:3737
+```
+
+On macOS you can double-click **Start AI Question Tracker.command** instead. It builds the app the first time it runs.
+The first screen asks for your OpenRouter key and saves it in the local database (`data/tracker.db`). You don't need a `.env` file.
+
+Development: run `npm run dev` for the API with auto-restart, and `npm run dev:web` for Vite on :5173, which proxies `/api` to the API.
+
+## Features
+
+**Tracking**
+- Questions × models × personas × samples, with web search on or off per run. Partial runs can target tags,
+  gap questions only, or a subset of models. Runs record their temperature and max-tokens settings.
+- **Always-latest models.** The app tracks OpenRouter's `~…-latest` aliases where they exist and resolves `auto:<provider>`
+  entries at the start of each run. It also saves the exact model version behind every answer, and charts mark the points where a version changed.
+- Per-model web search modes (`tool`, `native` or `skip`). Models that search on their own, like Perplexity, are detected automatically.
+- **AI scoring.** A cheap model reads each answer and records whether you're mentioned, whether you're recommended, your rank, sentiment, how you're described,
+  the features credited to you, inaccurate claims compared with your fact sheet, and every tool the answer names.
+- **Flexible brand matching.** "PRLane" also matches "PR Lane" and "pr-lane". Exclude phrases filter out false positives.
+- **Link checking.** URLs that models write into answers are checked, so made-up links get flagged.
+- **Automation.** A built-in scheduler (daily or weekly), per-run and monthly budget caps, retrying only the failed calls, and a start-at-login option (macOS launchd).
+- **Alerts** for visibility drops, new competitor appearances, inaccurate claims and new flagship models. They show in the app and can go to Slack or any webhook.
+
+**Reports:** weekly digest, run diff, gaps, head-to-head, competitor trends, model × run heatmap, visibility by tag, position
+distribution, training data vs. live web, citations and outreach targets, how you're described, accuracy and broken links, competitor
+discovery, and cost. There's also a printable report you can save as PDF.
+
+**AI features:** question suggestions, rephrasings, content briefs, "why not us?" analysis, AI run summaries, chat with your data,
+and a prioritized action plan.
+
+**Navigation:** every project, question, answer, run, competitor and report has a permalink. Filters are stored in the URL, and pages have breadcrumbs.
+
+**Built with:**
+- [`@brotskyllc/react-data-table`](https://www.npmjs.com/package/@brotskyllc/react-data-table) for every table.
+- [`@brotskyllc/prompt-this-spot`](https://www.npmjs.com/package/@brotskyllc/prompt-this-spot):
+  - **Prompt this spot** (⌘/Ctrl+Shift+P): point at any part of the UI to get a prompt for an AI coding agent, or a Linear ticket.
+  - **Send feedback:** reports land in the Feedback inbox.
+  - Screenshots are stored in `data/screenshots` and kept for 30 days.
+
+## CLI
+
+```bash
+npm run track                         # every project
+node track.js --project PRLane --web  # one project, with web search
+node track.js --samples 3 --tag discovery --gaps
+```
+
+The exit code is `2` if any call failed. Runs started from the CLI also get AI summaries and alerts.
+
+## Layout
+
+```
+server.js            HTTP API + static server (no runtime npm dependencies)
+track.js             headless runner
+lib/db.js            SQLite schema and additive migrations
+lib/openrouter.js    catalog, aliases, chat and AI completions
+lib/runner.js        runs: samples, personas, budgets, retries
+lib/judge.js         AI scoring
+lib/ai.js            briefs, chat, summaries, action plans, question ideas
+lib/reports.js       all reports
+lib/automation.js    scheduler, alerts, start-at-login
+lib/spot.js          prompt-this-spot backend (screenshots, feedback, Linear)
+lib/urls.js          link checker
+web/                 React 19 + Vite + Tailwind v4 frontend → dist/
+```
+
+Data lives in `data/`, which is ignored by git. Back up `data/tracker.db`.

@@ -1,0 +1,76 @@
+import { useMemo } from 'react';
+import { RotateCcw, Sparkles } from 'lucide-react';
+import { api, useApi, usePoll } from '../lib/api';
+import { href } from '../lib/router';
+import { fmtDate, money } from '../lib/format';
+import { Markdown } from '../components/Markdown';
+import { Table, type Col } from '../components/Table';
+import { Button, Card, CardHead, Empty, ErrorBox, Loading, Pill, useAction } from '../components/ui';
+
+const statusTone = (s: string) => (s === 'done' ? 'ok' : s === 'running' ? 'info' : s === 'error' ? 'err' : s === 'ok' ? 'ok' : 'err') as any;
+
+export function Runs({ id, runs }: { id: number; runs: any[] }) {
+  const rows = useMemo(() => runs.map((r) => ({ ...r, id: String(r.id), rid: r.id })), [runs]);
+  if (!runs.length) return <Empty title="No runs yet">Each run asks every selected question to every selected model and stores the answers.</Empty>;
+  const columns: Col<any>[] = [
+    { key: 'rid', header: 'Run', sortable: true, width: 70, render: (v) => `#${v}` },
+    { key: 'created_at', header: 'Started', sortable: true, render: (v) => fmtDate(v) },
+    { key: 'status', header: 'Status', sortable: true, render: (v, r) => <><Pill tone={statusTone(v)}>{v}</Pill>{r.budget_stopped ? <Pill tone="warn" className="ml-1">budget cap</Pill> : null}</> },
+    { key: 'trigger', header: 'Source', sortable: true, render: (v) => <span className="text-muted-foreground">{v}</span> },
+    { key: 'settings', header: 'Settings', render: (s: any, r) => (
+      <div className="flex flex-wrap gap-1 text-[11.5px]">
+        {r.web_search ? <Pill tone="info">web</Pill> : null}
+        {s.samples > 1 && <Pill>{s.samples}× samples</Pill>}
+        {s.personas?.filter(Boolean).length > 0 && <Pill>{s.personas.filter(Boolean).length} persona</Pill>}
+        {s.tags?.length > 0 && <Pill>tags: {s.tags.join(', ')}</Pill>}
+        {s.gapsOnly && <Pill>gaps only</Pill>}
+        {s.temperature != null && <Pill>t={s.temperature}</Pill>}
+      </div>
+    ) },
+    { key: 'completed', header: 'Answered', className: 'text-right tabular-nums', render: (_v, r) => `${r.completed - r.failed}/${r.total}` },
+    { key: 'failed', header: 'Failed', sortable: true, className: 'text-right tabular-nums', render: (v) => v || '' },
+    { key: 'cost', header: 'Cost', sortable: true, className: 'text-right tabular-nums', render: (v) => money(v) },
+  ];
+  return <Table label="Runs" rows={rows} columns={columns} onRowClick={(r) => (location.hash = href('p', id, 'runs', r.rid))}
+    expand={(r) => r.summary ? <div className="px-4 py-3"><Markdown md={r.summary} /></div> : <div className="px-4 py-3 text-muted-foreground">No AI summary for this run.</div>} />;
+}
+
+export function RunDetail({ id, runId, onChange }: { id: number; runId: number; onChange: () => void }) {
+  const { data, error, reload } = useApi<any>(`/runs/${runId}`);
+  const { busy, run } = useAction();
+  usePoll(() => reload(true), 2000, data?.run.status === 'running');
+  const rows = useMemo(() => (data?.responses || []).map((r: any) => ({ ...r, id: String(r.id) })), [data]);
+  if (error) return <ErrorBox error={error} />;
+  if (!data) return <Loading />;
+  const r = data.run;
+  const failed = data.responses.filter((x: any) => x.status === 'error').length;
+  const columns: Col<any>[] = [
+    { key: 'question', header: 'Question', sortable: true, render: (v) => <span className="line-clamp-2">{v}</span> },
+    { key: 'model', header: 'Model', sortable: true, render: (v, x) => <span title={x.resolved_model || x.model_id}>{v}</span> },
+    { key: 'persona', header: 'Persona / sample', render: (v, x) => <span className="text-muted-foreground">{v || 'default'}{r.settings.samples > 1 ? ` · #${x.sample_idx + 1}` : ''}</span> },
+    { key: 'status', header: 'Status', sortable: true, render: (v, x) => <Pill tone={statusTone(v)} title={x.error || ''}>{v}</Pill> },
+    { key: 'brand_mentioned', header: 'You', sortable: true, render: (v, x) => (x.status !== 'ok' ? '' : v ? <Pill tone="ok">#{x.brand_position ?? '?'}{x.brand_cited ? ' ★' : ''}</Pill> : <span className="text-muted-foreground">—</span>) },
+    { key: 'competitors', header: 'Competitors', render: (v: string[]) => <div className="flex flex-wrap gap-1">{v.map((c) => <Pill key={c} tone="warn">{c}</Pill>)}</div> },
+    { key: 'latency_ms', header: 'Latency', sortable: true, className: 'text-right tabular-nums', render: (v) => (v ? `${(v / 1000).toFixed(1)}s` : '') },
+    { key: 'cost', header: 'Cost', sortable: true, className: 'text-right tabular-nums', render: (v, x) => (v != null ? money(v + (x.judge_cost || 0)) : '') },
+  ];
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="text-[12.5px] text-muted-foreground"><a href={href('p', id, 'runs')} className="no-underline hover:text-foreground">Runs</a> / #{r.id}</div>
+          <h2 className="text-[18px] font-semibold">Run #{r.id} <Pill tone={statusTone(r.status)}>{r.status}</Pill></h2>
+          <div className="text-[12.5px] text-muted-foreground">{fmtDate(r.created_at)} · {r.web_search ? 'web search on · ' : ''}{r.trigger} · {money(r.cost)}
+            {r.settings.resolved && Object.keys(r.settings.resolved).length > 0 && <> · auto models: {Object.entries(r.settings.resolved).map(([k, v]) => `${k} → ${v}`).join(', ')}</>}</div>
+        </div>
+        <div className="flex gap-2">
+          {failed > 0 && r.status !== 'running' && <Button icon={<RotateCcw className="size-4" />} loading={busy === 'retry'} onClick={() => run('retry', () => api(`/runs/${r.id}/retry`, { body: {} }), (x: any) => `Retrying ${x.retrying} failed`).then(() => { reload(true); onChange(); })}>Retry {failed} failed</Button>}
+          {r.status !== 'running' && <Button variant="ai" icon={<Sparkles className="size-4" />} loading={busy === 'sum'} onClick={() => run('sum', () => api(`/runs/${r.id}/summary`, { body: {} }), 'Summary updated').then(() => reload(true))}>{r.summary ? 'Re-summarize' : 'Summarize'}</Button>}
+          {r.status === 'running' && <Button onClick={() => api(`/runs/${r.id}/cancel`, { body: {} })}>Cancel</Button>}
+        </div>
+      </div>
+      {r.summary && <Card className="mb-4 border-[#dcd3fb] bg-[#faf8ff]"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-[#6b54c9]" /> Summary</span>} /><Markdown md={r.summary} /></Card>}
+      <Table label="Run answers" rows={rows} columns={columns} onRowClick={(x) => (location.hash = href('p', id, 'a', x.id))} />
+    </>
+  );
+}
