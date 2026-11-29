@@ -6,6 +6,8 @@ services:
     image: postgres:17-alpine
     container_name: mentionmoth-db
     restart: unless-stopped
+    # Use Docker's default bridge network instead of creating one (avoids "address pools fully subnetted").
+    network_mode: bridge
     environment:
       POSTGRES_USER: mentionmoth
       POSTGRES_PASSWORD: mentionmoth
