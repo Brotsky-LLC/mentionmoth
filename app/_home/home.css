@@ -1,5 +1,10 @@
-/* MentionMoth marketing site. Tokens from the brand kit (design-tokens/mentionmoth.css). */
-:root {
+/* MentionMoth home page. Scoped to .mm-site so it never leaks into the dashboard.
+   Brand tokens from the brand kit; motion from transitions.dev (Texts reveal + shared motion tokens). */
+html:has(.mm-site) { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html:has(.mm-site) { scroll-behavior: auto; } }
+
+.mm-site {
+& {
   --night: #151220;
   --ink: #1b1729;
   --paper: #f7f4ff;
@@ -22,19 +27,17 @@
   --t-hero: clamp(2.3rem, 1.2rem + 3.9vw, 4.1rem);
 }
 
-*, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0; font-family: var(--font); font-size: var(--t-base); line-height: 1.6; color: var(--ink);
+& {
+  font-family: var(--font); font-size: var(--t-base); line-height: 1.6; color: var(--ink);
   background: #fff; -webkit-font-smoothing: antialiased;
 }
-img { display: block; max-width: 100%; height: auto; }
-h1, h2, h3 { font-weight: 600; line-height: 1.12; letter-spacing: -0.015em; margin: 0; text-wrap: balance; }
-h2 { font-size: var(--t-2xl); }
-h3 { font-size: var(--t-lg); letter-spacing: -0.01em; }
-p { margin: 0; text-wrap: pretty; }
-a { color: inherit; }
-:focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; border-radius: 4px; }
+& img, & svg { display: block; max-width: 100%; height: auto; }
+& :is(h1, h2, h3) { font-weight: 600; line-height: 1.12; letter-spacing: -0.015em; margin: 0; text-wrap: balance; }
+& h2 { font-size: var(--t-2xl); }
+& h3 { font-size: var(--t-lg); letter-spacing: -0.01em; }
+& p { margin: 0; text-wrap: pretty; }
+& a { color: inherit; }
+& :focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; border-radius: 4px; }
 .hero :focus-visible, .section-ink :focus-visible, .footer :focus-visible { outline-color: var(--mint); }
 
 .wrap { width: min(1160px, 100% - 3rem); margin-inline: auto; }
@@ -60,7 +63,8 @@ a { color: inherit; }
   content: ""; position: absolute; width: 760px; height: 760px; right: -180px; top: 40px; pointer-events: none;
   background: radial-gradient(closest-side, rgb(98 70 206 / .38), rgb(98 70 206 / 0)); }
 .nav { display: flex; align-items: center; gap: 2rem; padding-block: 1.5rem; position: relative; }
-.nav-logo img { width: 176px; height: auto; }
+.nav-logo { display: inline-flex; }
+.nav-logo svg { height: 36px; width: auto; }
 .nav-links { display: flex; gap: 1.75rem; list-style: none; margin: 0 0 0 auto; padding: 0; font-size: .95rem; }
 .nav-links a { color: var(--on-night-soft); text-decoration: none; }
 .nav-links a:hover { color: #fff; }
@@ -85,22 +89,11 @@ a { color: inherit; }
 .specimen-a .mention strong { color: var(--ink); }
 .tally { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.25rem; padding: .95rem 1.5rem; background: #221d36; border-top: 1px solid rgb(182 163 255 / .12); }
 .tally-brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 600; color: #fff; font-size: .95rem; }
-.tally-brand img { filter: brightness(1.6) saturate(.9); }
+
 .tally ul { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 0; padding: 0; }
 .tally li { font-size: var(--t-sm); padding: .25rem .65rem; border-radius: 999px; background: rgb(182 163 255 / .14); color: var(--on-night); }
 .tally li span { color: var(--lilac); margin-left: .25rem; }
 
-/* one orchestrated moment */
-.play .specimen-a .line { opacity: 0; transform: translateY(6px); animation: read .5s ease-out forwards; animation-delay: calc(.35s + var(--i) * .45s); }
-.play .mention { background-color: transparent; animation: light .6s ease-out 2.4s forwards; }
-.play .specimen-a .mention strong { color: #fff; animation: ink .6s ease-out 2.4s forwards; }
-.play .tally li { opacity: 0; animation: read .4s ease-out forwards; }
-.play .tally li:nth-child(1) { animation-delay: 2.9s; }
-.play .tally li:nth-child(2) { animation-delay: 3.05s; }
-.play .tally li:nth-child(3) { animation-delay: 3.2s; }
-@keyframes read { to { opacity: 1; transform: none; } }
-@keyframes light { to { background-color: var(--mint); } }
-@keyframes ink { to { color: var(--ink); } }
 
 /* sections */
 .section { padding-block: clamp(4rem, 9vw, 7rem); }
@@ -161,7 +154,7 @@ a { color: inherit; }
 /* closing CTA */
 .cta { background: var(--paper); text-align: center; }
 .cta-inner { display: grid; justify-items: center; gap: 1rem; }
-.cta-inner img { width: 64px; height: 64px; border-radius: 16px; }
+.cta-badge { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 18px; background: #543bc4; }
 .cta-inner p { color: var(--ink-soft); font-size: var(--t-lg); }
 .cta-inner .btn { margin-top: .75rem; }
 
@@ -183,10 +176,46 @@ a { color: inherit; }
 @media (max-width: 560px) {
   .steps, .report-lists { grid-template-columns: 1fr; }
   .defs div { grid-template-columns: 1fr; gap: .25rem; }
-  .nav-logo img { width: 148px; }
+  .nav-logo svg { height: 30px; }
   .footer-inner .small { margin-left: 0; }
 }
+
+/* transitions.dev: Texts reveal (18-texts-reveal.md) */
+& { --stagger-dur: 500ms; --stagger-distance: 12px; --stagger-stagger: 40ms; --stagger-blur: 3px; --stagger-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+& .t-stagger-line {
+  display: block;
+  opacity: 0;
+  transform: translateY(var(--stagger-distance));
+  filter: blur(var(--stagger-blur));
+  transition:
+    opacity   var(--stagger-dur) var(--stagger-ease),
+    transform var(--stagger-dur) var(--stagger-ease),
+    filter    var(--stagger-dur) var(--stagger-ease);
+  will-change: transform, opacity, filter;
+}
+& .t-stagger-line--2 { transition-delay: var(--stagger-stagger); }
+& .t-stagger-line--3 { transition-delay: calc(var(--stagger-stagger) * 2); }
+& .t-stagger-line--4 { transition-delay: calc(var(--stagger-stagger) * 3); }
+& .t-stagger-line--5 { transition-delay: calc(var(--stagger-stagger) * 4); }
+& .t-stagger.is-shown .t-stagger-line { opacity: 1; transform: translateY(0); filter: blur(0); }
+& .t-stagger.is-hiding .t-stagger-line { opacity: 0; transform: translateY(0); filter: blur(0); transition: opacity 200ms ease, transform 0s linear, filter 0s linear; transition-delay: 0s; }
+/* The answer reads in like a streamed reply: a slower stagger, starting after the question. */
+& .specimen-a.t-stagger { --stagger-stagger: 420ms; }
+& .specimen-a .t-stagger-line--1 { transition-delay: 300ms; }
+& .specimen-a .t-stagger-line--2 { transition-delay: calc(300ms + var(--stagger-stagger)); }
+& .specimen-a .t-stagger-line--3 { transition-delay: calc(300ms + var(--stagger-stagger) * 2); }
+& .specimen-a .t-stagger-line--4 { transition-delay: calc(300ms + var(--stagger-stagger) * 3); }
+/* Then the mention lights up and the tally lands. */
+& .specimen-a .mention { background-color: transparent; transition: background-color var(--duration-very-slow) var(--ease-in-out) 1.9s; }
+& .specimen-a .mention strong { color: #fff; transition: color var(--duration-very-slow) var(--ease-in-out) 1.9s; }
+& .specimen-a.is-shown .mention { background-color: var(--mint); }
+& .specimen-a.is-shown .mention strong { color: var(--ink); }
+& .tally li { opacity: 0; transform: translateY(var(--distance-micro)); transition: opacity var(--duration-slow) var(--ease-smooth-out), transform var(--duration-slow) var(--ease-smooth-out); }
+& .specimen-a.is-shown ~ .tally li { opacity: 1; transform: none; }
+& .specimen-a.is-shown ~ .tally li:nth-child(1) { transition-delay: 2.3s; }
+& .specimen-a.is-shown ~ .tally li:nth-child(2) { transition-delay: calc(2.3s + var(--duration-micro)); }
+& .specimen-a.is-shown ~ .tally li:nth-child(3) { transition-delay: calc(2.3s + var(--duration-micro) * 2); }
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  * { animation: none !important; transition: none !important; }
+  & .t-stagger-line, & .tally li, & .specimen-a .mention, & .specimen-a .mention strong { transition: none !important; }
+}
 }

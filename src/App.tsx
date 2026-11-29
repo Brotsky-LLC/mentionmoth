@@ -1,3 +1,4 @@
+import { MothMark } from './components/MothLogo';
 import { useEffect, useState } from 'react';
 import { Bell, Boxes, FolderKanban, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon } from 'lucide-react';
 import {
@@ -10,13 +11,13 @@ import { AppCtx, type ProjectLite, type Status } from './lib/app';
 import { useRoute, href } from './lib/router';
 import { cn } from './lib/cn';
 import { money } from './lib/format';
-import { Home } from './pages/Home';
-import { ProjectPage } from './pages/Project';
-import { Models } from './pages/Models';
-import { AppSettings } from './pages/AppSettings';
-import { Feedback } from './pages/Feedback';
-import { Notifications } from './pages/Notifications';
-import { NewProjectModal } from './pages/ProjectSettings';
+import { Home } from './views/Home';
+import { ProjectPage } from './views/Project';
+import { Models } from './views/Models';
+import { AppSettings } from './views/AppSettings';
+import { Feedback } from './views/Feedback';
+import { Notifications } from './views/Notifications';
+import { NewProjectModal } from './views/ProjectSettings';
 import { Loading } from './components/ui';
 
 export function App() {
@@ -52,8 +53,8 @@ export function App() {
           <SidebarHeader>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton size="lg" render={<a href="#/" />} tooltip="MentionMoth">
-                  <img src="/brand/04-App-Badge.svg" alt="" className="size-8 shrink-0 rounded-lg" />
+                <SidebarMenuButton size="lg" render={<a href="#/" />} tooltip="MentionMoth" className="mm-flap-host">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#543bc4]"><MothMark tone="mono-dark" size={22} title={null} /></span>
                   <span className="grid leading-tight"><span className="font-semibold text-[15px] text-foreground tracking-tight">Mention<b className="font-bold">Moth</b></span><span className="text-muted-foreground text-xs">Know when AI recommends you</span></span>
                 </SidebarMenuButton>
               </SidebarMenuItem>

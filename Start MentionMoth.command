@@ -12,8 +12,8 @@ if (( NODE_MAJOR < 22 || (NODE_MAJOR == 22 && NODE_MINOR < 13) )); then
   read -k1 "?Press any key to close…"; exit 1
 fi
 if lsof -iTCP:3737 -sTCP:LISTEN >/dev/null 2>&1; then
-  echo "Already running — opening http://127.0.0.1:3737"
-  open "http://127.0.0.1:3737"; exit 0
+  echo "Already running — opening http://localhost:3737/app"
+  open "http://localhost:3737/app"; exit 0
 fi
 # Postgres runs in Docker (docker-compose.yml). Skip if DATABASE_URL points somewhere else.
 if [[ -z "$DATABASE_URL" ]]; then
@@ -30,15 +30,12 @@ if [[ -z "$DATABASE_URL" ]]; then
   echo "Starting Postgres…"
   docker compose up -d --wait || { read -k1 "?Postgres failed to start — press any key to close…"; exit 1; }
 fi
-if [[ ! -d node_modules/pg ]]; then
-  echo "Installing dependencies…"
+if [[ ! -d node_modules/next ]]; then
+  echo "Installing dependencies (first run, takes a minute)…"
   npm install --no-audit --no-fund || { read -k1 "?npm install failed — press any key to close…"; exit 1; }
 fi
-if [[ ! -f dist/index.html ]]; then
-  echo "Building the web app (first run)…"
-  npm run build || { read -k1 "?Build failed — press any key to close…"; exit 1; }
-fi
-(sleep 1.5; open "http://127.0.0.1:3737") &
-echo "Starting MentionMoth (Node $(node -v)). Close this window or press Ctrl+C to stop."
-echo "Tip: Settings → Start at login keeps it running in the background instead."
-exec node --no-warnings=ExperimentalWarning server.js
+# Your old SQLite data is imported into Postgres automatically on first start.
+[[ -z "$SQLITE_PATH" && -f ../ai-question-tracker/data/tracker.db && ! -f data/tracker.db ]] && export SQLITE_PATH="$PWD/../ai-question-tracker/data/tracker.db"
+(for i in {1..90}; do curl -s -o /dev/null http://localhost:3737/api/health && break; sleep 1; done; open "http://localhost:3737/app") &
+echo "Starting MentionMoth in development mode (hot reload). Close this window or press Ctrl+C to stop."
+exec npm run dev

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The e2e server fetches sites from the mock (SITE_FETCH_BASE) and the mock model drafts "Shipyard".
 async function openNewProject(page: Page) {
-  await page.goto('/#/');
+  await page.goto('/app#/');
   await page.getByRole('button', { name: /New project/ }).first().click();
   await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible();
   return page.getByRole('dialog', { name: 'New project' });

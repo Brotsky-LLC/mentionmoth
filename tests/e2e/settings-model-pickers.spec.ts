@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // The mock OpenRouter catalog includes "~anthropic/claude-haiku-latest" (the default scoring model) and Claude Haiku 5.5.
 test('scoring and assistant models are searchable selectors that save immediately', async ({ page, request }) => {
-  await page.goto('/#/settings');
+  await page.goto('/app#/settings');
   const scoring = page.getByRole('combobox', { name: 'Scoring model' });
   const assistant = page.getByRole('combobox', { name: 'Assistant model' });
   await expect(scoring).toContainText('~anthropic/claude-haiku-latest');
@@ -33,7 +33,7 @@ test('scoring and assistant models are searchable selectors that save immediatel
 });
 
 test('search with no matches says so', async ({ page }) => {
-  await page.goto('/#/settings');
+  await page.goto('/app#/settings');
   await page.getByRole('combobox', { name: 'Scoring model' }).click();
   await page.getByRole('combobox', { name: 'Search scoring model' }).fill('zzz-no-such-model');
   await expect(page.getByText('No models match.')).toBeVisible();

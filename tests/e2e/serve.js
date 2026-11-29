@@ -8,9 +8,6 @@ const root = path.join(__dirname, '..', '..');
 const PORT = process.env.E2E_PORT || '3838';
 const MOCK_PORT = process.env.E2E_MOCK_PORT || '4998';
 
-if (!fs.existsSync(path.join(root, 'dist', 'index.html')) || process.env.E2E_BUILD) {
-  execSync('npm run -s build:web', { cwd: root, stdio: 'inherit' });
-}
 const pg = require('pg');
 const admin = process.env.TEST_DATABASE_URL || 'postgres://mentionmoth:mentionmoth@127.0.0.1:5433/postgres';
 const dbName = `aqt_e2e_${Date.now().toString(36)}`;
@@ -44,7 +41,7 @@ const env = {
 };
 const kids = [
   spawn(process.execPath, [path.join(root, 'tests', 'mock-openrouter.js')], { env, stdio: 'inherit' }),
-  spawn(process.execPath, ['--no-warnings', path.join(root, 'server.js')], { env, stdio: 'inherit', cwd: root }),
+  spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '-p', PORT], { env: { ...env, NEXT_DIST_DIR: '.next-e2e' }, stdio: 'inherit', cwd: root }),
 ];
 let stopping = false;
 const stop = async () => {

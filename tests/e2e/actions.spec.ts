@@ -19,7 +19,7 @@ test('click an action to open it, change status, edit details and keep notes', a
   const a = await mk('Publish a comparison page', { impact: 'high', detail: 'Cover merge queues' });
   await mk('Pitch the GitHub docs team', { impact: 'low' });
 
-  await page.goto(`/#/p/${pid}/actions`);
+  await page.goto(`/app#/p/${pid}/actions`);
   const rows = page.getByTestId('action-row');
   await expect(rows).toHaveCount(2);
 
@@ -75,7 +75,7 @@ test('status filter tabs and inline status changes on the list', async ({ page, 
   await mk('Beta task');
   await mk('Gamma task');
 
-  await page.goto(`/#/p/${pid}/actions`);
+  await page.goto(`/app#/p/${pid}/actions`);
   await expect(page.getByTestId('action-row')).toHaveCount(3);
 
   // Inline: mark Beta done → it leaves the Active view
@@ -102,7 +102,7 @@ test('status filter tabs and inline status changes on the list', async ({ page, 
 
 test('adding your own action from the list', async ({ page, request }) => {
   const { pid } = await seed(request, 'E2E Add');
-  await page.goto(`/#/p/${pid}/actions`);
+  await page.goto(`/app#/p/${pid}/actions`);
   await expect(page.getByText('No actions yet')).toBeVisible();
   await page.getByRole('textbox', { name: 'New action title' }).fill('Ask for a G2 listing');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -114,6 +114,6 @@ test('adding your own action from the list', async ({ page, request }) => {
 
 test('unknown action id shows an error instead of a blank page', async ({ page, request }) => {
   const { pid } = await seed(request, 'E2E Missing');
-  await page.goto(`/#/p/${pid}/actions/999999`);
+  await page.goto(`/app#/p/${pid}/actions/999999`);
   await expect(page.getByText('Action not found')).toBeVisible();
 });

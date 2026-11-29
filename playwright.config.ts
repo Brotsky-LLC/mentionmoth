@@ -6,11 +6,13 @@ const PORT = process.env.E2E_PORT || '3838';
 // Set PW_CHROME_PATH to point at a specific Chrome/Chromium binary.
 export default defineConfig({
   testDir: './tests/e2e',
+  globalSetup: './tests/e2e/warmup.ts',
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
-  timeout: 30_000,
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: 'retain-on-failure',
@@ -28,7 +30,7 @@ export default defineConfig({
     command: 'node tests/e2e/serve.js',
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: false,
-    timeout: 60_000,
+    timeout: 240_000,
     env: { E2E_PORT: PORT },
   },
 });

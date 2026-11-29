@@ -60,7 +60,7 @@ function MoreSettings({ toast }: { toast: ReturnType<typeof useToast> }) {
         <CardHead title="Alerts delivery" sub="rules live in each project's Settings" />
         <Field label="Slack incoming webhook URL"><Input value={v.slack_webhook_url || ''} onChange={(e) => setV({ ...v, slack_webhook_url: e.target.value })} placeholder="https://hooks.slack.com/services/…" /></Field>
         <Field label="Generic webhook URL" hint="JSON POST"><Input value={v.webhook_url || ''} onChange={(e) => setV({ ...v, webhook_url: e.target.value })} placeholder="https://…" /></Field>
-        <Field label="App URL in alerts" hint="defaults to this machine"><Input value={v.app_url || ''} onChange={(e) => setV({ ...v, app_url: e.target.value })} placeholder="http://127.0.0.1:3737/" /></Field>
+        <Field label="App URL in alerts" hint="defaults to this machine"><Input value={v.app_url || ''} onChange={(e) => setV({ ...v, app_url: e.target.value })} placeholder="http://localhost:3737" /></Field>
         <div className="flex gap-2">
           <Button onClick={() => save({ slack_webhook_url: v.slack_webhook_url || null, webhook_url: v.webhook_url || null, app_url: v.app_url || null })} loading={busy === 's'}>Save</Button>
           <Button variant="ghost" onClick={() => api('/settings/test-webhook', { body: {} }).then(() => toast({ title: 'Test alert sent' }))}>Send test</Button>
