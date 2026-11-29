@@ -4,3 +4,5 @@ data/
 dist/
 lib/vendor/
 *.zip
+test-results/
+playwright-report/

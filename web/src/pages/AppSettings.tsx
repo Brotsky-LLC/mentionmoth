@@ -17,13 +17,14 @@ export function AppSettings({ firstRun }: { firstRun?: boolean }) {
       <PageHead title={firstRun ? 'Connect OpenRouter' : 'Settings'} sub={<>One OpenRouter key gives the tracker every model on OpenRouter. Create one at <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">openrouter.ai/keys</a>.</>} />
       <div className="grid max-w-[1100px] gap-4 xl:grid-cols-2">
         <Card>
-          <CardHead title="OpenRouter API key" sub={status?.key_configured ? <Pill tone={status.key?.error ? 'err' : 'ok'}>{status.key?.error ? 'error' : 'connected'}</Pill> : null} />
+          <CardHead title="OpenRouter API key (global)" sub={status?.key_configured ? <Pill tone={status.key?.error ? 'err' : 'ok'}>{status.key?.error ? 'error' : 'connected'}</Pill> : null} />
           <p className="mb-2 text-sm text-muted-foreground">{status?.key_configured ? <>Current key: <span className="font-mono">{status.key_hint}</span>{status.key_source === 'env' ? ' (from .env)' : ''}. Paste a new one to replace it.</> : 'Stored in this app’s local database. It’s never shown again in full.'}</p>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) saveKey(key.trim()); }}>
             <Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-or-v1-…" autoComplete="off" autoFocus={firstRun} />
             <Button variant="primary" type="submit" loading={busy === 'key'}>Save</Button>
             {status?.key_source === 'app' && <Button variant="danger" type="button" onClick={() => confirm('Remove the saved key?') && saveKey('')}>Remove</Button>}
           </form>
+          <p className="mt-3 text-muted-foreground text-xs">Projects can use their own key instead — set it in the project's Settings → API keys.</p>
           {status?.key?.usage != null && <p className="mt-3 text-xs text-muted-foreground">Usage on this key: {money(status.key.usage)}{status.key.limit ? ` of ${money(status.key.limit)}` : ''}</p>}
         </Card>
         {!firstRun && <MoreSettings toast={toast} />}
@@ -61,7 +62,7 @@ function MoreSettings({ toast }: { toast: ReturnType<typeof useToast> }) {
         </div>
       </Card>
       <Card>
-        <CardHead title="Linear" sub="for “Prompt this spot” → Create Linear ticket" />
+        <CardHead title="Linear (global)" sub="for “Prompt this spot” → Create Linear ticket; projects can override" />
         <Field label="Linear API key"><Input type="password" value={v.linear_api_key} onChange={(e) => setV({ ...v, linear_api_key: e.target.value })} placeholder="lin_api_…" autoComplete="off" /></Field>
         <Field label="Team key" hint="e.g. ENG"><Input value={v.linear_team || ''} onChange={(e) => setV({ ...v, linear_team: e.target.value })} /></Field>
         <Button onClick={() => save({ linear_api_key: v.linear_api_key || null, linear_team: v.linear_team || null })} loading={busy === 's'}>Save</Button>

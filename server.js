@@ -15,6 +15,7 @@ const ai = require('./lib/ai');
 const judge = require('./lib/judge');
 const auto = require('./lib/automation');
 const spot = require('./lib/spot');
+const actions = require('./lib/actions');
 const { parseJSON } = require('./lib/analyze');
 
 const PORT = Number(process.env.PORT || 3737);
@@ -83,7 +84,7 @@ const getProject = (id) => { const p = db.prepare('SELECT * FROM projects WHERE 
 // After every run: AI summary (#32) then alerts (#44)
 runner.onRunFinished(async (runId) => {
   const run = db.prepare('SELECT * FROM runs WHERE id=?').get(runId);
-  if (run && run.completed - run.failed > 0 && or.getKey().key && db.getSetting('auto_summary') !== '0') {
+  if (run && run.completed - run.failed > 0 && or.getKey(run.project_id).key && db.getSetting('auto_summary') !== '0') {
     try { await ai.runSummary(runId); } catch (e) { console.warn('run summary:', e.message); }
   }
   try { await auto.evaluateAlerts(runId); } catch (e) { console.warn('alerts:', e.message); }
@@ -142,11 +143,37 @@ route('POST', '/api/settings/test-webhook', async () => {
 });
 route('PUT', '/api/settings/autostart', async (req) => auto.setAutostart(!!(await readBody(req)).enabled));
 
+// Per-project key overrides (OpenRouter + Linear). Empty string clears and falls back to the global setting.
+route('GET', '/api/projects/:id/keys', async (req, { id }) => {
+  const p = getProject(id);
+  const k = or.getKey(Number(id));
+  return {
+    openrouter: { source: k.source, hint: keyHint(k.key), own: !!p.openrouter_api_key, info: k.key ? await or.keyInfo(k.key) : null },
+    linear: { own: !!p.linear_api_key, hint: keyHint(p.linear_api_key), team: p.linear_team || '', global_team: db.getSetting('linear_team') || '', global_set: !!db.getSetting('linear_api_key') },
+  };
+});
+route('PUT', '/api/projects/:id/keys', async (req, { id }) => {
+  const b = await readBody(req);
+  getProject(id);
+  if ('openrouter_api_key' in b) {
+    const key = String(b.openrouter_api_key || '').trim();
+    if (key) {
+      const info = await or.keyInfo(key);
+      if (info?.error && /401|403/.test(info.error)) throw err(400, 'OpenRouter rejected that key — check it and try again');
+    }
+    db.prepare('UPDATE projects SET openrouter_api_key=? WHERE id=?').run(key || null, id);
+  }
+  if ('linear_api_key' in b) db.prepare('UPDATE projects SET linear_api_key=? WHERE id=?').run(String(b.linear_api_key || '').trim() || null, id);
+  if ('linear_team' in b) db.prepare('UPDATE projects SET linear_team=? WHERE id=?').run(String(b.linear_team || '').trim() || null, id);
+  return { ok: true };
+});
+
 // --- notifications ---
 route('GET', '/api/notifications', () => db.prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT 100').all());
 route('POST', '/api/notifications/read', () => { db.prepare('UPDATE notifications SET read=1 WHERE read=0').run(); return { ok: true }; });
 
 // --- home ---
+route('GET', '/api/health', () => ({ ok: true }));
 route('GET', '/api/home', () => ({ projects: R.home(), unread: db.prepare('SELECT COUNT(*) n FROM notifications WHERE read=0').get().n }));
 
 // --- projects ---
@@ -373,15 +400,13 @@ route('GET', '/api/projects/:id/insights', (req, { id }, url) => db.prepare(`SEL
   .all(...[id, url.searchParams.get('kind')].filter((x) => x != null)));
 route('POST', '/api/projects/:id/ai/chat', async (req, { id }) => ai.chat(Number(id), (await readBody(req)).messages || []));
 route('POST', '/api/projects/:id/ai/actions', async (req, { id }) => ai.generateActions(Number(id)));
-route('GET', '/api/projects/:id/actions', (req, { id }) => db.prepare(`SELECT * FROM actions WHERE project_id=? ORDER BY status='done', CASE impact WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, id`).all(id));
-route('POST', '/api/projects/:id/actions', async (req, { id }) => {
-  const b = await readBody(req);
-  if (!b.title?.trim()) throw err(400, 'Title required');
-  db.prepare('INSERT INTO actions (project_id, title, detail, kind, impact, question_id) VALUES (?,?,?,?,?,?)').run(id, b.title.trim(), b.detail || '', b.kind || 'manual', b.impact || 'medium', b.question_id || null);
-  return { ok: true };
-});
-route('PUT', '/api/actions/:id', async (req, { id }) => { const b = await readBody(req); db.prepare('UPDATE actions SET status=? WHERE id=?').run(b.status === 'done' ? 'done' : 'open', id); return { ok: true }; });
-route('DELETE', '/api/actions/:id', (req, { id }) => { db.prepare('DELETE FROM actions WHERE id=?').run(id); return { ok: true }; });
+route('GET', '/api/projects/:id/actions', (req, { id }) => actions.list(Number(id)));
+route('POST', '/api/projects/:id/actions', async (req, { id }) => { getProject(id); return actions.create(Number(id), await readBody(req)); });
+route('GET', '/api/actions/:id', (req, { id }) => actions.get(Number(id)));
+route('PUT', '/api/actions/:id', async (req, { id }) => actions.update(Number(id), await readBody(req)));
+route('DELETE', '/api/actions/:id', (req, { id }) => { actions.remove(Number(id)); return { ok: true }; });
+route('POST', '/api/actions/:id/notes', async (req, { id }) => actions.addNote(Number(id), (await readBody(req)).body));
+route('DELETE', '/api/action-notes/:id', (req, { id }) => { actions.deleteNote(Number(id)); return { ok: true }; });
 
 // --- exports ---
 route('GET', '/api/projects/:id/export.csv', (req, { id }) => {
@@ -452,6 +477,6 @@ server.on('error', (e) => {
 server.listen(PORT, HOST, () => {
   console.log(`AI Question Tracker → http://${HOST}:${PORT}`);
   if (!or.getKey().key) console.log('→ Open the app and add your OpenRouter key under Settings.');
-  auto.startScheduler(runner.startRun);
+  if (!process.env.DISABLE_SCHEDULER) auto.startScheduler(runner.startRun);
   spot.pruneScreenshots();
 });

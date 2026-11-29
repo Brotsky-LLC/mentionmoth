@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Copy, Download, Plus, Trash2, Upload } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { href } from '../lib/router';
-import { fmtDate } from '../lib/format';
+import { fmtDate, money } from '../lib/format';
 import { useApp } from '../lib/app';
 import { Button, Card, CardHead, Check, Field, Input, LinkButton, Loading, Modal, Select, Textarea, useAction, useToast } from '../components/ui';
 
@@ -48,6 +48,7 @@ export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => vo
       </Card>
 
       <div className="flex flex-col gap-4">
+        <ProjectKeys id={id} />
         <Card>
           <CardHead title="Product fact sheet" sub="ground truth for AI fact-checking" />
           <Textarea rows={8} value={v.facts} onChange={(e) => up({ facts: e.target.value })} placeholder={'- Pricing: free for open source; $X/user/month for teams\n- Works with GitHub (not GitLab)\n- Formerly called TaskVoice\n- Key features: …'} />
@@ -118,6 +119,41 @@ export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => vo
         }}>Delete project</Button>
       </div>
     </div>
+  );
+}
+
+// Per-project OpenRouter + Linear keys; blank = use the global keys from app Settings.
+function ProjectKeys({ id }: { id: number }) {
+  const { data, reload } = useApi<any>(`/projects/${id}/keys`);
+  const [orKey, setOrKey] = useState('');
+  const [linKey, setLinKey] = useState('');
+  const [team, setTeam] = useState<string | null>(null);
+  const { busy, run } = useAction();
+  if (!data) return <Card><Loading label="Loading keys…" /></Card>;
+  const save = (body: any, msg: string) => run('k', () => api(`/projects/${id}/keys`, { method: 'PUT', body }), msg).then((r) => { if (r) { setOrKey(''); setLinKey(''); reload(true); } });
+  const or = data.openrouter, lin = data.linear;
+  return (
+    <Card>
+      <CardHead title="API keys" sub="optional — overrides the global keys for this project" />
+      <Field label="OpenRouter key" hint={or.own ? <>this project's key <span className="font-mono">{or.hint}</span></> : <>using the global key{or.hint ? <> <span className="font-mono">{or.hint}</span></> : ''}</>}>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (orKey.trim()) save({ openrouter_api_key: orKey.trim() }, 'Project OpenRouter key saved'); }}>
+          <Input type="password" value={orKey} onChange={(e) => setOrKey(e.target.value)} placeholder={or.own ? 'Paste to replace…' : 'sk-or-v1-… (leave empty to use the global key)'} autoComplete="off" />
+          <Button type="submit" loading={busy === 'k'} disabled={!orKey.trim()}>Save</Button>
+          {or.own && <Button type="button" variant="danger" onClick={() => save({ openrouter_api_key: '' }, 'Now using the global OpenRouter key')}>Use global</Button>}
+        </form>
+      </Field>
+      {or.info && !or.info.error && or.info.usage != null && <p className="-mt-2 mb-4 text-muted-foreground text-xs">Usage on this key: {money(or.info.usage)}{or.info.limit ? ` of ${money(or.info.limit)}` : ''}</p>}
+      {or.info?.error && <p className="-mt-2 mb-4 text-destructive-foreground text-xs">Key error: {or.info.error}</p>}
+      <Field label="Linear key" hint={lin.own ? <>this project's key <span className="font-mono">{lin.hint}</span></> : lin.global_set ? 'using the global key' : 'not set (global or project)'}>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); save({ ...(linKey.trim() ? { linear_api_key: linKey.trim() } : {}), linear_team: team ?? lin.team }, 'Project Linear settings saved'); }}>
+          <Input type="password" value={linKey} onChange={(e) => setLinKey(e.target.value)} placeholder={lin.own ? 'Paste to replace…' : 'lin_api_… (optional)'} autoComplete="off" />
+          <Input className="w-28" value={team ?? lin.team} onChange={(e) => setTeam(e.target.value)} placeholder={lin.global_team || 'Team'} aria-label="Linear team key" />
+          <Button type="submit" loading={busy === 'k'}>Save</Button>
+          {lin.own && <Button type="button" variant="danger" onClick={() => save({ linear_api_key: '', linear_team: '' }, 'Now using the global Linear settings')}>Use global</Button>}
+        </form>
+      </Field>
+      <p className="text-muted-foreground text-xs">“Create Linear ticket” in Prompt this spot files to this project's team when you're on one of its pages.</p>
+    </Card>
   );
 }
 

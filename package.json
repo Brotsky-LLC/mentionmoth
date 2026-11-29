@@ -17,7 +17,9 @@
     "build:vendor": "esbuild node_modules/@brotskyllc/prompt-this-spot/src/server.ts --bundle --platform=node --format=cjs --target=node22 --outfile=lib/vendor/pts-server.cjs --log-level=warning",
     "typecheck": "tsc -p web/tsconfig.json --noEmit",
     "track": "node --no-warnings=ExperimentalWarning track.js",
-    "track:web": "node --no-warnings=ExperimentalWarning track.js --web"
+    "track:web": "node --no-warnings=ExperimentalWarning track.js --web",
+    "test": "bun test",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -35,6 +37,7 @@
     "tailwind-merge": "3.7.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/dompurify": "^3.0.5",
     "@types/react": "^19.3.3",

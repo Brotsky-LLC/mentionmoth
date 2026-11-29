@@ -70,7 +70,7 @@ export function ProjectPage({ id, route }: { id: number; route: Route }) {
       {sub === 'reports' && <Reports id={id} project={p} report={route.path[3] || 'digest'} route={route} />}
       {sub === 'c' && <CompetitorPage id={id} name={route.path[3]} />}
       {sub === 'ai' && <AIPage id={id} project={p} />}
-      {sub === 'actions' && <Actions id={id} />}
+      {sub === 'actions' && <Actions id={id} actionId={route.path[3] ? Number(route.path[3]) : undefined} />}
       {sub === 'settings' && <ProjectSettings id={id} onSaved={() => reload(true)} />}
       <RunModal open={runOpen} onClose={() => setRunOpen(false)} project={project} onStarted={() => { setRunOpen(false); runs.reload(true); }} />
     </>

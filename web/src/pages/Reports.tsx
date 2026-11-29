@@ -9,6 +9,7 @@ import { Markdown } from '../components/Markdown';
 import { Table, type Col } from '../components/Table';
 import { Button, Card, CardHead, Empty, Kpi, Loading, Pill, Select, useAction } from '../components/ui';
 import { FilterBar, filterQuery, useFilters } from './Overview';
+import { CitationDrill } from '../components/CitationDrill';
 
 const REPORTS: [string, string][] = [
   ['digest', 'Weekly digest'], ['diff', 'Run diff'], ['gaps', 'Gaps'], ['head-to-head', 'Head-to-head'], ['competitors', 'Competitor trends'],
@@ -89,7 +90,7 @@ function Digest({ id }: { id: number }) {
           {d.gaps.length ? <ul className="flex flex-col gap-1.5">{d.gaps.map((g: any) => <li key={g.question_id}><Q id={id} qid={g.question_id} text={g.question} /> <span className="text-xs text-muted-foreground">→ {g.competitors.slice(0, 3).map((c: any) => c.name).join(', ') || 'no competitors'}</span></li>)}</ul> : <p className="text-muted-foreground">No gaps — every question gets a mention.</p>}
         </Card>
         <Card><CardHead title="Open actions" right={<a href={href('p', id, 'actions')}>all</a>} />
-          {d.open_actions.length ? <ul className="flex flex-col gap-1.5">{d.open_actions.map((a: any) => <li key={a.id}><Pill tone={a.impact === 'high' ? 'err' : a.impact === 'medium' ? 'warn' : 'default'}>{a.impact}</Pill> {a.title}</li>)}</ul> : <p className="text-muted-foreground">No open actions. Generate a plan on the Actions tab.</p>}
+          {d.open_actions.length ? <ul className="flex flex-col gap-1.5">{d.open_actions.map((a: any) => <li key={a.id}><Pill tone={a.impact === 'high' ? 'err' : a.impact === 'medium' ? 'warn' : 'default'}>{a.impact}</Pill> <a href={href('p', id, 'actions', a.id)}>{a.title}</a></li>)}</ul> : <p className="text-muted-foreground">No open actions. Generate a plan on the Actions tab.</p>}
         </Card>
       </div>
     </>
@@ -328,16 +329,16 @@ function Citations({ id, fq, project }: { id: number; fq: (e?: any) => string; p
           ]} />
         </div>
       )}
-      <div className="mb-4"><CardHead title="Outreach targets" sub="third-party domains cited in answers that don't mention you — get listed or mentioned here" />
-        <Table label="Outreach" rows={withIds(data.outreach, (r) => r.domain)} expand={(r) => <ul className="list-disc px-8 py-2 text-xs">{r.questions.map((q: any) => <li key={q.id}><Q id={id} qid={q.id} text={q.text} /></li>)}</ul>} columns={[
+      <div className="mb-4"><CardHead title="Outreach targets" sub="third-party domains cited in answers that don't mention you — expand a row for the exact URLs and responses" />
+        <Table label="Outreach" rows={withIds(data.outreach, (r) => r.domain)} expand={(r) => <CitationDrill pid={id} project={project} items={r.items.filter((x: any) => !x.you)} />} columns={[
           { key: 'domain', header: 'Domain', sortable: true, render: (v) => <a href={`https://${v}`} target="_blank" rel="noreferrer" className="no-underline">{dom(v)}</a> },
           { key: 'answers_without_you', header: 'Answers without you', sortable: true, className: 'text-right' },
           { key: 'citations', header: 'Total citations', sortable: true, className: 'text-right' },
           { key: 'questions', header: 'Questions', className: 'text-right', render: (v) => v.length },
         ]} />
       </div>
-      <CardHead title="All cited domains" />
-      <Table label="Domains" rows={withIds(data.domains, (r) => r.domain)} columns={[
+      <CardHead title="All cited domains" sub="expand a row for every exact URL and the responses that cited it" />
+      <Table label="Domains" rows={withIds(data.domains, (r) => r.domain)} expand={(r) => <CitationDrill pid={id} project={project} items={r.items} />} columns={[
         { key: 'domain', header: 'Domain', sortable: true, render: (v, r) => <span className="flex items-center gap-1.5">{dom(v)}{r.own && <Pill tone="ok">you</Pill>}{r.competitor && <Pill tone="warn">{r.competitor}</Pill>}</span> },
         { key: 'citations', header: 'Citations', sortable: true, className: 'text-right' },
         { key: 'answers', header: 'Answers', sortable: true, className: 'text-right' },
@@ -345,8 +346,8 @@ function Citations({ id, fq, project }: { id: number; fq: (e?: any) => string; p
       ]} initialSort={{ field: 'citations', order: 'desc' }} />
       {data.top_pages.length > 0 && (
         <><div className="h-4" /><CardHead title="Most-cited pages" />
-          <Table label="Pages" rows={withIds(data.top_pages, (r) => r.url)} columns={[
-            { key: 'title', header: 'Page', render: (v, r) => <span className="flex items-start gap-1.5"><img src={favicon(r.url)} alt="" className="mt-0.5 size-4 rounded-sm" loading="lazy" /><a href={r.url} target="_blank" rel="noreferrer">{v || r.url}</a>{r.own && <Pill tone="ok">you</Pill>}</span> },
+          <Table label="Pages" rows={withIds(data.top_pages, (r) => r.url)} expand={(r) => <CitationDrill pid={id} project={project} items={r.items} groupByUrl={false} />} columns={[
+            { key: 'title', header: 'Page', render: (v, r) => <span className="flex items-start gap-1.5"><img src={favicon(r.url)} alt="" className="mt-0.5 size-4 rounded-sm" loading="lazy" /><span className="min-w-0"><a href={r.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{v || r.url}</a>{r.own && <Pill tone="ok" className="ms-1.5">you</Pill>}<span className="block break-all font-mono text-muted-foreground text-xs">{r.url}</span></span></span> },
             { key: 'domain', header: 'Domain', sortable: true }, { key: 'citations', header: 'Citations', sortable: true, className: 'text-right' },
           ]} /></>
       )}

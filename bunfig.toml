@@ -1,0 +1,3 @@
+[test]
+preload = ["./tests/unit/setup.js"]
+root = "./tests/unit"
