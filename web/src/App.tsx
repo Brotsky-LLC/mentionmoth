@@ -52,11 +52,9 @@ export function App() {
           <SidebarHeader>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton size="lg" render={<a href="#/" />} tooltip="Question Tracker">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                    <svg viewBox="0 0 32 32" className="size-5" aria-hidden><path d="M8 22l5.5-11 4 7 2.5-3.5 4 7.5" stroke="currentColor" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                  </span>
-                  <span className="grid leading-tight"><span className="font-semibold">Question Tracker</span><span className="text-muted-foreground text-xs">LLM answer monitoring</span></span>
+                <SidebarMenuButton size="lg" render={<a href="#/" />} tooltip="MentionMoth">
+                  <img src="/brand/04-App-Badge.svg" alt="" className="size-8 shrink-0 rounded-lg" />
+                  <span className="grid leading-tight"><span className="font-semibold text-[15px] text-foreground tracking-tight">Mention<b className="font-bold">Moth</b></span><span className="text-muted-foreground text-xs">Know when AI recommends you</span></span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

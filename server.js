@@ -1,4 +1,4 @@
-// AI Question Tracker — internal tool. Requires Node >= 22.13. Runtime has no npm dependencies;
+// MentionMoth — internal tool. Requires Node >= 22.13. Runtime has no npm dependencies;
 // the React frontend in web/ is built into dist/ by `npm run build`.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -144,8 +144,8 @@ route('PUT', '/api/settings', async (req) => {
   return { ok: true };
 });
 route('POST', '/api/settings/test-webhook', async () => {
-  await auto.postWebhook((await db.getSetting('slack_webhook_url')), { text: '*AI Question Tracker* — test alert ✅' });
-  await auto.postWebhook((await db.getSetting('webhook_url')), { test: true, title: 'AI Question Tracker test alert' });
+  await auto.postWebhook((await db.getSetting('slack_webhook_url')), { text: '*MentionMoth* — test alert ✅' });
+  await auto.postWebhook((await db.getSetting('webhook_url')), { test: true, title: 'MentionMoth test alert' });
   return { ok: true };
 });
 route('PUT', '/api/settings/autostart', async (req) => await auto.setAutostart(!!(await readBody(req)).enabled));
@@ -446,7 +446,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.json': 'application/json', '.map': 'application/json' };
 
 const server = http.createServer(async (req, res) => {
-  if (!authorized(req)) { res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="AI Question Tracker"' }); return res.end('Auth required'); }
+  if (!authorized(req)) { res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="MentionMoth"' }); return res.end('Auth required'); }
   const url = new URL(req.url, 'http://x');
   if (url.pathname.startsWith('/spot/screenshots/')) {
     const p = spot.screenshotPath(url.pathname.split('/').pop());
@@ -511,7 +511,7 @@ server.on('error', (e) => {
   server.listen(PORT, HOST);
 })();
 server.on('listening', async () => {
-  console.log(`AI Question Tracker → http://${HOST}:${PORT}`);
+  console.log(`MentionMoth → http://${HOST}:${PORT}`);
   if (!(await or.getKey()).key) console.log('→ Open the app and add your OpenRouter key under Settings.');
   if (!process.env.DISABLE_SCHEDULER) auto.startScheduler(runner.startRun);
   spot.pruneScreenshots();

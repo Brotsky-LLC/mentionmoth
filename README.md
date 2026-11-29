@@ -1,4 +1,4 @@
-# AI Question Tracker
+# MentionMoth
 
 Internal tool for tracking how the popular AI assistants answer the questions that matter to your products.
 It asks every question to every model you track through one OpenRouter key, stores every answer, scores each one
@@ -15,11 +15,11 @@ npm run build     # builds the React app into dist/ and bundles the Linear helpe
 npm start         # → http://127.0.0.1:3737
 ```
 
-On macOS you can double-click **Start AI Question Tracker.command** instead. It starts Docker/Postgres, installs and builds what's
-missing, then opens the app. **Restart AI Question Tracker.command** stops a running copy and starts the new version after an update.
+On macOS you can double-click **Start MentionMoth.command** instead. It starts Docker/Postgres, installs and builds what's
+missing, then opens the app. **Restart MentionMoth.command** stops a running copy and starts the new version after an update.
 The first screen asks for your OpenRouter key and saves it in the database. You don't need a `.env` file.
 
-**Database.** Postgres, via `DATABASE_URL` (default `postgres://tracker:tracker@127.0.0.1:5433/ai_question_tracker`, the
+**Database.** Postgres, via `DATABASE_URL` (default `postgres://mentionmoth:mentionmoth@127.0.0.1:5433/mentionmoth`, the
 docker-compose database). Migrations in `lib/schema.js` run on startup. Coming from the SQLite version? On first start against an empty
 Postgres, `data/tracker.db` is imported automatically (ids kept; the SQLite file is left as a backup). To import by hand:
 `npm run db:import-sqlite [path/to/tracker.db] [--force]`.
@@ -108,5 +108,5 @@ tests/               unit (bun) + e2e (Playwright) suites, mock OpenRouter
 docker-compose.yml   local Postgres
 ```
 
-Data lives in Postgres (Docker volume `pgdata`); back it up with `docker exec ai-question-tracker-db pg_dump -U tracker ai_question_tracker > backup.sql`.
+Data lives in Postgres (Docker volume `pgdata`); back it up with `docker exec mentionmoth-db pg_dump -U mentionmoth mentionmoth > backup.sql`.
 Screenshots stay in `data/screenshots`, which is ignored by git.

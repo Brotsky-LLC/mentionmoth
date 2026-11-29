@@ -1,5 +1,5 @@
 {
-  "name": "ai-question-tracker",
+  "name": "mentionmoth",
   "version": "2.0.0",
   "private": true,
   "description": "Internal tool: track how popular LLMs (via OpenRouter) answer the questions that matter to your projects.",

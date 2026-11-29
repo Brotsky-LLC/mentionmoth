@@ -3,7 +3,7 @@
 import { afterAll } from 'bun:test';
 import pg from 'pg';
 
-const admin = process.env.TEST_DATABASE_URL || 'postgres://tracker:tracker@127.0.0.1:5433/postgres';
+const admin = process.env.TEST_DATABASE_URL || 'postgres://mentionmoth:mentionmoth@127.0.0.1:5433/postgres';
 const name = `aqt_test_${process.pid}_${Date.now().toString(36)}`;
 
 const c = new pg.Client({ connectionString: admin });

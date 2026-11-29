@@ -1,5 +1,5 @@
 #!/bin/zsh -l
-# Double-click to start the AI Question Tracker, then open it in your browser.
+# Double-click to start MentionMoth, then open it in your browser.
 cd "${0:A:h}"
 if ! command -v node >/dev/null 2>&1; then
   echo "Node.js isn't installed (or isn't on PATH). Install Node 22.13+ (e.g. 'brew install node') and try again."
@@ -39,6 +39,6 @@ if [[ ! -f dist/index.html ]]; then
   npm run build || { read -k1 "?Build failed — press any key to close…"; exit 1; }
 fi
 (sleep 1.5; open "http://127.0.0.1:3737") &
-echo "Starting AI Question Tracker (Node $(node -v)). Close this window or press Ctrl+C to stop."
+echo "Starting MentionMoth (Node $(node -v)). Close this window or press Ctrl+C to stop."
 echo "Tip: Settings → Start at login keeps it running in the background instead."
 exec node --no-warnings=ExperimentalWarning server.js

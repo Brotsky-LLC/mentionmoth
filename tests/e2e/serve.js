@@ -12,7 +12,7 @@ if (!fs.existsSync(path.join(root, 'dist', 'index.html')) || process.env.E2E_BUI
   execSync('npm run -s build:web', { cwd: root, stdio: 'inherit' });
 }
 const pg = require('pg');
-const admin = process.env.TEST_DATABASE_URL || 'postgres://tracker:tracker@127.0.0.1:5433/postgres';
+const admin = process.env.TEST_DATABASE_URL || 'postgres://mentionmoth:mentionmoth@127.0.0.1:5433/postgres';
 const dbName = `aqt_e2e_${Date.now().toString(36)}`;
 const dbUrl = Object.assign(new URL(admin), { pathname: `/${dbName}` }).toString();
 const adminQuery = async (sql) => { const c = new pg.Client({ connectionString: admin }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };

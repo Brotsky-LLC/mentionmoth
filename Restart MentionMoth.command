@@ -7,4 +7,4 @@ if [[ -n "$PIDS" ]]; then
   kill $PIDS 2>/dev/null
   for i in {1..20}; do lsof -iTCP:3737 -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 0.25; done
 fi
-exec "./Start AI Question Tracker.command"
+exec "./Start MentionMoth.command"
