@@ -6,16 +6,36 @@ with AI, and turns the results into reports, briefs and an action plan.
 
 ## Quick start
 
-Requires **Node 22.13+**.
+Requires **Node 22.13+** and **Docker** (for Postgres).
 
 ```bash
 npm install
+npm run db:up     # Postgres 17 in Docker on 127.0.0.1:5433 (data in the "pgdata" volume)
 npm run build     # builds the React app into dist/ and bundles the Linear helper
 npm start         # → http://127.0.0.1:3737
 ```
 
-On macOS you can double-click **Start AI Question Tracker.command** instead. It builds the app the first time it runs.
-The first screen asks for your OpenRouter key and saves it in the local database (`data/tracker.db`). You don't need a `.env` file.
+On macOS you can double-click **Start AI Question Tracker.command** instead. It starts Docker/Postgres, installs and builds what's
+missing, then opens the app. **Restart AI Question Tracker.command** stops a running copy and starts the new version after an update.
+The first screen asks for your OpenRouter key and saves it in the database. You don't need a `.env` file.
+
+**Database.** Postgres, via `DATABASE_URL` (default `postgres://tracker:tracker@127.0.0.1:5433/ai_question_tracker`, the
+docker-compose database). Migrations in `lib/schema.js` run on startup. Coming from the SQLite version? On first start against an empty
+Postgres, `data/tracker.db` is imported automatically (ids kept; the SQLite file is left as a backup). To import by hand:
+`npm run db:import-sqlite [path/to/tracker.db] [--force]`.
+
+## Tests
+
+Both suites need the Postgres from `npm run db:up` (or set `TEST_DATABASE_URL` to a server where you can create databases).
+Each run creates its own throwaway database and drops it afterwards, so your data is never touched.
+
+```bash
+bun test            # unit tests (tests/unit)
+bun run test:e2e    # Playwright: UI specs + a full tracking run against a mock OpenRouter (tests/e2e)
+```
+
+The e2e suite uses your installed Google Chrome (set `PW_CHROME_PATH` to use another binary). `tests/mock-openrouter.js` fakes
+OpenRouter's catalog, chat and AI responses, plus websites for project auto-fill.
 
 Development: run `npm run dev` for the API with auto-restart, and `npm run dev:web` for Vite on :5173, which proxies `/api` to the API.
 
@@ -66,9 +86,14 @@ The exit code is `2` if any call failed. Runs started from the CLI also get AI s
 ## Layout
 
 ```
-server.js            HTTP API + static server (no runtime npm dependencies)
+server.js            HTTP API + static server (only runtime dependency: pg)
 track.js             headless runner
-lib/db.js            SQLite schema and additive migrations
+lib/db.js            Postgres pool + query helpers
+lib/schema.js        versioned migrations
+lib/sqliteImport.js  one-time import from the old SQLite database
+lib/actions.js       action items, statuses, notes
+lib/autofill.js      new-project auto-fill from a domain
+lib/modelOptions.js  Settings model pickers
 lib/openrouter.js    catalog, aliases, chat and AI completions
 lib/runner.js        runs: samples, personas, budgets, retries
 lib/judge.js         AI scoring
@@ -79,6 +104,9 @@ lib/spot.js          prompt-this-spot backend (screenshots, feedback, Linear)
 lib/urls.js          link checker
 web/                 React 19 + Vite + Tailwind v4 + coss ui frontend → dist/
 web/src/coss/        vendored coss ui components (MIT)
+tests/               unit (bun) + e2e (Playwright) suites, mock OpenRouter
+docker-compose.yml   local Postgres
 ```
 
-Data lives in `data/`, which is ignored by git. Back up `data/tracker.db`.
+Data lives in Postgres (Docker volume `pgdata`); back it up with `docker exec ai-question-tracker-db pg_dump -U tracker ai_question_tracker > backup.sql`.
+Screenshots stay in `data/screenshots`, which is ignored by git.

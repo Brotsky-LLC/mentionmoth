@@ -1,0 +1,22 @@
+# Local Postgres for the tracker:  docker compose up -d
+# Data lives in the "pgdata" Docker volume. Port 5433 avoids clashing with any other local Postgres.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: ai-question-tracker-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: tracker
+      POSTGRES_DB: ai_question_tracker
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracker -d ai_question_tracker"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  pgdata:

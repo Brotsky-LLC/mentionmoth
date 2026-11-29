@@ -15,7 +15,8 @@ const arg = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1
 const filter = arg('--project');
 
 (async () => {
-  let projects = db.prepare('SELECT * FROM projects ORDER BY id').all();
+  await db.init();
+  let projects = await db.prepare('SELECT * FROM projects ORDER BY id').all();
   if (filter) projects = projects.filter((p) => String(p.id) === filter || p.name.toLowerCase() === filter.toLowerCase());
   if (!projects.length) { console.error('No matching projects.'); process.exit(1); }
 
@@ -28,8 +29,8 @@ const filter = arg('--project');
       });
       console.log(`▶ ${p.name}: run #${runId} (${total} calls)`);
       await done;
-      const r = db.prepare('SELECT * FROM runs WHERE id=?').get(runId);
-      const s = db.prepare(`SELECT COUNT(*) ok, SUM(brand_mentioned) hits FROM responses WHERE run_id=? AND status='ok'`).get(runId);
+      const r = await db.prepare('SELECT * FROM runs WHERE id=?').get(runId);
+      const s = await db.prepare(`SELECT COUNT(*) ok, SUM(brand_mentioned) hits FROM responses WHERE run_id=? AND status='ok'`).get(runId);
       const vis = s.ok ? Math.round((100 * (s.hits || 0)) / s.ok) : 0;
       console.log(`  ✓ ${s.ok}/${r.total} answered, ${r.failed} failed, visibility ${vis}%, cost $${r.cost.toFixed(4)}`);
       try { const sum = await ai.runSummary(runId); if (sum) console.log(`  ${sum.replace(/\n/g, '\n  ')}`); } catch {}

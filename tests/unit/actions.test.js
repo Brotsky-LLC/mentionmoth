@@ -3,7 +3,7 @@ const { db, makeProject, makeQuestion } = require('./helpers');
 const A = require('../../lib/actions');
 
 let pid;
-beforeEach(() => { pid = makeProject(); });
+beforeEach(async () => { pid = (await makeProject()); });
 
 describe('status + impact normalization', () => {
   test('accepts known statuses in loose formats', () => {
@@ -28,9 +28,9 @@ describe('status + impact normalization', () => {
 });
 
 describe('create / get', () => {
-  test('creates with defaults and returns notes + linked question', () => {
-    const qid = makeQuestion(pid, 'Best PR tool?');
-    const a = A.create(pid, { title: '  Write a comparison page  ', question_id: qid });
+  test('creates with defaults and returns notes + linked question', async () => {
+    const qid = await makeQuestion(pid, 'Best PR tool?');
+    const a = await A.create(pid, { title: '  Write a comparison page  ', question_id: qid });
     expect(a.title).toBe('Write a comparison page');
     expect(a.status).toBe('open');
     expect(a.impact).toBe('medium');
@@ -39,29 +39,29 @@ describe('create / get', () => {
     expect(a.notes).toEqual([]);
     expect(a.note_count).toBe(0);
   });
-  test('requires a title', () => {
-    expect(() => A.create(pid, { title: '   ' })).toThrow('Title required');
+  test('requires a title', async () => {
+    await expect(A.create(pid, { title: '   ' })).rejects.toThrow('Title required');
   });
-  test('get of a missing action is a 404', () => {
-    try { A.get(999999); throw new Error('should have thrown'); } catch (e) { expect(e.status).toBe(404); }
+  test('get of a missing action is a 404', async () => {
+    try { await A.get(999999); throw new Error('should have thrown'); } catch (e) { expect(e.status).toBe(404); }
   });
 });
 
 describe('update', () => {
-  test('edits fields and bumps updated_at', () => {
-    const a = A.create(pid, { title: 'Old' });
-    db.prepare(`UPDATE actions SET updated_at='2000-01-01 00:00:00' WHERE id=?`).run(a.id);
-    const b = A.update(a.id, { title: 'New', detail: 'Body', impact: 'high', kind: 'content' });
+  test('edits fields and bumps updated_at', async () => {
+    const a = await A.create(pid, { title: 'Old' });
+    await db.prepare(`UPDATE actions SET updated_at='2000-01-01 00:00:00' WHERE id=?`).run(a.id);
+    const b = await A.update(a.id, { title: 'New', detail: 'Body', impact: 'high', kind: 'content' });
     expect(b).toMatchObject({ title: 'New', detail: 'Body', impact: 'high', kind: 'content' });
     expect(b.updated_at > '2000-01-01 00:00:00').toBe(true);
   });
-  test('status changes are logged in the thread and set/clear closed_at', () => {
-    const a = A.create(pid, { title: 'Ship it' });
-    const b = A.update(a.id, { status: 'in_progress' });
+  test('status changes are logged in the thread and set/clear closed_at', async () => {
+    const a = await A.create(pid, { title: 'Ship it' });
+    const b = await A.update(a.id, { status: 'in_progress' });
     expect(b.closed_at).toBeNull();
-    const c = A.update(a.id, { status: 'done' });
+    const c = await A.update(a.id, { status: 'done' });
     expect(c.closed_at).toBeTruthy();
-    const d = A.update(a.id, { status: 'open' });
+    const d = await A.update(a.id, { status: 'open' });
     expect(d.closed_at).toBeNull();
     expect(d.notes.filter((n) => n.kind === 'status').map((n) => n.body)).toEqual([
       'Status: Open → In progress', 'Status: In progress → Done', 'Status: Done → Open',
@@ -69,89 +69,89 @@ describe('update', () => {
     // status log entries are not counted as notes
     expect(d.note_count).toBe(0);
   });
-  test('same status does not add a log entry', () => {
-    const a = A.create(pid, { title: 'X' });
-    expect(A.update(a.id, { status: 'open', title: 'Y' }).notes).toHaveLength(0);
+  test('same status does not add a log entry', async () => {
+    const a = await A.create(pid, { title: 'X' });
+    expect((await A.update(a.id, { status: 'open', title: 'Y' })).notes).toHaveLength(0);
   });
-  test('only patched fields change; question can be unlinked', () => {
-    const qid = makeQuestion(pid);
-    const a = A.create(pid, { title: 'T', detail: 'keep me', question_id: qid });
-    const b = A.update(a.id, { question_id: null });
+  test('only patched fields change; question can be unlinked', async () => {
+    const qid = await makeQuestion(pid);
+    const a = await A.create(pid, { title: 'T', detail: 'keep me', question_id: qid });
+    const b = await A.update(a.id, { question_id: null });
     expect(b.detail).toBe('keep me');
     expect(b.question_id).toBeNull();
     expect(b.question).toBeNull();
   });
-  test('rejects a bad status or empty title without writing', () => {
-    const a = A.create(pid, { title: 'T' });
-    expect(() => A.update(a.id, { status: 'nope' })).toThrow();
-    expect(() => A.update(a.id, { title: '' })).toThrow('Title required');
-    expect(A.get(a.id)).toMatchObject({ title: 'T', status: 'open' });
+  test('rejects a bad status or empty title without writing', async () => {
+    const a = await A.create(pid, { title: 'T' });
+    await expect(A.update(a.id, { status: 'nope' })).rejects.toThrow();
+    await expect(A.update(a.id, { title: '' })).rejects.toThrow('Title required');
+    expect((await A.get(a.id))).toMatchObject({ title: 'T', status: 'open' });
   });
 });
 
 describe('notes', () => {
-  test('add, count, delete', () => {
-    const a = A.create(pid, { title: 'T' });
-    const n1 = A.addNote(a.id, 'Talked to the docs team');
-    A.addNote(a.id, 'Draft is up');
-    expect(A.get(a.id).note_count).toBe(2);
-    expect(A.list(pid).find((x) => x.id === a.id).note_count).toBe(2);
-    A.deleteNote(n1.id);
-    expect(A.get(a.id).notes.map((n) => n.body)).toEqual(['Draft is up']);
+  test('add, count, delete', async () => {
+    const a = await A.create(pid, { title: 'T' });
+    const n1 = await A.addNote(a.id, 'Talked to the docs team');
+    await A.addNote(a.id, 'Draft is up');
+    expect((await A.get(a.id)).note_count).toBe(2);
+    expect((await A.list(pid)).find((x) => x.id === a.id).note_count).toBe(2);
+    await A.deleteNote(n1.id);
+    expect((await A.get(a.id)).notes.map((n) => n.body)).toEqual(['Draft is up']);
   });
-  test('empty notes and missing actions are rejected', () => {
-    const a = A.create(pid, { title: 'T' });
-    expect(() => A.addNote(a.id, '  ')).toThrow('Note is empty');
-    expect(() => A.addNote(999999, 'hi')).toThrow('Action not found');
+  test('empty notes and missing actions are rejected', async () => {
+    const a = await A.create(pid, { title: 'T' });
+    await expect(A.addNote(a.id, '  ')).rejects.toThrow('Note is empty');
+    await expect(A.addNote(999999, 'hi')).rejects.toThrow('Action not found');
   });
-  test('status log entries cannot be deleted as notes', () => {
-    const a = A.create(pid, { title: 'T' });
-    const log = A.update(a.id, { status: 'blocked' }).notes[0];
-    A.deleteNote(log.id);
-    expect(A.get(a.id).notes).toHaveLength(1);
+  test('status log entries cannot be deleted as notes', async () => {
+    const a = await A.create(pid, { title: 'T' });
+    const log = (await A.update(a.id, { status: 'blocked' })).notes[0];
+    await A.deleteNote(log.id);
+    expect((await A.get(a.id)).notes).toHaveLength(1);
   });
-  test('deleting an action removes its notes', () => {
-    const a = A.create(pid, { title: 'T' });
-    A.addNote(a.id, 'note');
-    A.remove(a.id);
-    expect(db.prepare('SELECT COUNT(*) n FROM action_notes WHERE action_id=?').get(a.id).n).toBe(0);
+  test('deleting an action removes its notes', async () => {
+    const a = await A.create(pid, { title: 'T' });
+    await A.addNote(a.id, 'note');
+    await A.remove(a.id);
+    expect((await db.prepare('SELECT COUNT(*) n FROM action_notes WHERE action_id=?').get(a.id)).n).toBe(0);
   });
 });
 
 describe('list ordering', () => {
-  test('active work first, then by impact, closed last', () => {
-    const low = A.create(pid, { title: 'low open', impact: 'low' });
-    const high = A.create(pid, { title: 'high open', impact: 'high' });
-    const done = A.create(pid, { title: 'done', impact: 'high' }); A.update(done.id, { status: 'done' });
-    const wip = A.create(pid, { title: 'wip', impact: 'low' }); A.update(wip.id, { status: 'in_progress' });
-    const blocked = A.create(pid, { title: 'blocked' }); A.update(blocked.id, { status: 'blocked' });
-    const dismissed = A.create(pid, { title: 'dismissed' }); A.update(dismissed.id, { status: 'dismissed' });
-    expect(A.list(pid).map((a) => a.title)).toEqual(['wip', 'blocked', 'high open', 'low open', 'done', 'dismissed']);
+  test('active work first, then by impact, closed last', async () => {
+    const low = await A.create(pid, { title: 'low open', impact: 'low' });
+    const high = await A.create(pid, { title: 'high open', impact: 'high' });
+    const done = await A.create(pid, { title: 'done', impact: 'high' }); await A.update(done.id, { status: 'done' });
+    const wip = await A.create(pid, { title: 'wip', impact: 'low' }); await A.update(wip.id, { status: 'in_progress' });
+    const blocked = await A.create(pid, { title: 'blocked' }); await A.update(blocked.id, { status: 'blocked' });
+    const dismissed = await A.create(pid, { title: 'dismissed' }); await A.update(dismissed.id, { status: 'dismissed' });
+    expect((await A.list(pid)).map((a) => a.title)).toEqual(['wip', 'blocked', 'high open', 'low open', 'done', 'dismissed']);
     expect(low.id).toBeGreaterThan(0); expect(high.id).toBeGreaterThan(0);
   });
-  test('is scoped to the project', () => {
-    A.create(pid, { title: 'mine' });
-    A.create(makeProject({ name: 'Other' }), { title: 'theirs' });
-    expect(A.list(pid).map((a) => a.title)).toEqual(['mine']);
+  test('is scoped to the project', async () => {
+    await A.create(pid, { title: 'mine' });
+    await A.create((await makeProject({ name: 'Other' })), { title: 'theirs' });
+    expect((await A.list(pid)).map((a) => a.title)).toEqual(['mine']);
   });
 });
 
 describe('clearUntouchedSuggestions (plan regeneration)', () => {
-  test('deletes only open AI suggestions without notes', () => {
-    const ins = (title, kind, status = 'open') => db.prepare('INSERT INTO actions (project_id, title, kind, status) VALUES (?,?,?,?)').run(pid, title, kind, status).lastInsertRowid;
-    ins('untouched ai', 'content');
-    ins('untouched ai no kind', null);
-    const noted = ins('ai with note', 'outreach'); A.addNote(Number(noted), 'working on it');
-    ins('ai in progress', 'content', 'in_progress');
-    ins('ai done', 'content', 'done');
-    ins('ai dismissed', 'content', 'dismissed');
-    A.create(pid, { title: 'my own' });
-    expect(A.clearUntouchedSuggestions(pid)).toBe(2);
-    expect(A.list(pid).map((a) => a.title).sort()).toEqual(['ai dismissed', 'ai done', 'ai in progress', 'ai with note', 'my own']);
+  test('deletes only open AI suggestions without notes', async () => {
+    const ins = async (title, kind, status = 'open') => (await db.prepare('INSERT INTO actions (project_id, title, kind, status) VALUES (?,?,?,?)').run(pid, title, kind, status)).lastInsertRowid;
+    await ins('untouched ai', 'content');
+    await ins('untouched ai no kind', null);
+    const noted = await ins('ai with note', 'outreach'); await A.addNote(Number(noted), 'working on it');
+    await ins('ai in progress', 'content', 'in_progress');
+    await ins('ai done', 'content', 'done');
+    await ins('ai dismissed', 'content', 'dismissed');
+    await A.create(pid, { title: 'my own' });
+    expect((await A.clearUntouchedSuggestions(pid))).toBe(2);
+    expect((await A.list(pid)).map((a) => a.title).sort()).toEqual(['ai dismissed', 'ai done', 'ai in progress', 'ai with note', 'my own']);
   });
-  test('a status change back to open still counts as touched (it has a log entry)', () => {
-    const id = Number(db.prepare(`INSERT INTO actions (project_id, title, kind) VALUES (?,?,?)`).run(pid, 'reopened', 'content').lastInsertRowid);
-    A.update(id, { status: 'done' }); A.update(id, { status: 'open' });
-    expect(A.clearUntouchedSuggestions(pid)).toBe(0);
+  test('a status change back to open still counts as touched (it has a log entry)', async () => {
+    const id = Number((await db.prepare(`INSERT INTO actions (project_id, title, kind) VALUES (?,?,?)`).run(pid, 'reopened', 'content')).lastInsertRowid);
+    await A.update(id, { status: 'done' }); await A.update(id, { status: 'open' });
+    expect((await A.clearUntouchedSuggestions(pid))).toBe(0);
   });
 });

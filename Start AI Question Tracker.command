@@ -15,9 +15,28 @@ if lsof -iTCP:3737 -sTCP:LISTEN >/dev/null 2>&1; then
   echo "Already running — opening http://127.0.0.1:3737"
   open "http://127.0.0.1:3737"; exit 0
 fi
+# Postgres runs in Docker (docker-compose.yml). Skip if DATABASE_URL points somewhere else.
+if [[ -z "$DATABASE_URL" ]]; then
+  if ! command -v docker >/dev/null 2>&1; then
+    echo "Docker isn't installed. Install Docker Desktop (https://www.docker.com/products/docker-desktop/) and try again."
+    read -k1 "?Press any key to close…"; exit 1
+  fi
+  if ! docker info >/dev/null 2>&1; then
+    echo "Starting Docker Desktop…"
+    open -a Docker
+    for i in {1..60}; do docker info >/dev/null 2>&1 && break; sleep 2; done
+    docker info >/dev/null 2>&1 || { echo "Docker didn't start."; read -k1 "?Press any key to close…"; exit 1; }
+  fi
+  echo "Starting Postgres…"
+  docker compose up -d --wait || { read -k1 "?Postgres failed to start — press any key to close…"; exit 1; }
+fi
+if [[ ! -d node_modules/pg ]]; then
+  echo "Installing dependencies…"
+  npm install --no-audit --no-fund || { read -k1 "?npm install failed — press any key to close…"; exit 1; }
+fi
 if [[ ! -f dist/index.html ]]; then
   echo "Building the web app (first run)…"
-  npm install --no-audit --no-fund && npm run build || { read -k1 "?Build failed — press any key to close…"; exit 1; }
+  npm run build || { read -k1 "?Build failed — press any key to close…"; exit 1; }
 fi
 (sleep 1.5; open "http://127.0.0.1:3737") &
 echo "Starting AI Question Tracker (Node $(node -v)). Close this window or press Ctrl+C to stop."

@@ -19,7 +19,9 @@
     "track": "node --no-warnings=ExperimentalWarning track.js",
     "track:web": "node --no-warnings=ExperimentalWarning track.js --web",
     "test": "bun test",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:up": "docker compose up -d --wait",
+    "db:import-sqlite": "node lib/sqliteImport.js"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
@@ -32,6 +34,7 @@
     "dompurify": "3.5.0",
     "lucide-react": "1.84.0",
     "marked": "18.3.0",
+    "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "3.7.1"
