@@ -1,181 +1,208 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Loader2, X } from 'lucide-react';
+// App UI layer built on coss ui (vendored in src/coss, from cosscom/ui).
+// Pages import these thin adapters so the whole app speaks one component language.
+import { Children, isValidElement, useCallback, type ReactNode } from 'react';
+import { Button as CossButton } from '@coss/ui/components/button';
+import { Badge } from '@coss/ui/components/badge';
+import { Card as CossCard } from '@coss/ui/components/card';
+import { Input as CossInput } from '@coss/ui/components/input';
+import { Textarea as CossTextarea } from '@coss/ui/components/textarea';
+import { Label } from '@coss/ui/components/label';
+import { Checkbox } from '@coss/ui/components/checkbox';
+import { Select as CossSelect, SelectItem, SelectPopup, SelectTrigger, SelectValue } from '@coss/ui/components/select';
+import { Dialog, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from '@coss/ui/components/dialog';
+import { Tabs as CossTabs, TabsList, TabsTab } from '@coss/ui/components/tabs';
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@coss/ui/components/breadcrumb';
+import { Empty as CossEmpty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@coss/ui/components/empty';
+import { Alert, AlertDescription } from '@coss/ui/components/alert';
+import { Spinner as CossSpinner } from '@coss/ui/components/spinner';
+import { ToastProvider as CossToastProvider, toastManager } from '@coss/ui/components/toast';
+import { TooltipProvider } from '@coss/ui/components/tooltip';
 import { cn } from '../lib/cn';
+import { useState } from 'react';
 
-// ---------- buttons & inputs ----------
-type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'default' | 'primary' | 'ghost' | 'danger' | 'ai'; size?: 'sm' | 'md'; loading?: boolean; icon?: ReactNode };
-export function Button({ variant = 'default', size = 'md', loading, icon, className, children, disabled, ...rest }: BtnProps) {
+// ---------- buttons ----------
+type Variant = 'default' | 'primary' | 'ghost' | 'danger' | 'ai';
+const variantMap: Record<Variant, 'outline' | 'default' | 'ghost' | 'destructive-outline'> = {
+  default: 'outline', primary: 'default', ghost: 'ghost', danger: 'destructive-outline', ai: 'outline',
+};
+const aiClass = 'border-ai/20 bg-ai-soft text-ai hover:bg-ai-soft/70 dark:bg-ai/10';
+
+type BtnProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & {
+  variant?: Variant; size?: 'sm' | 'md'; loading?: boolean; icon?: ReactNode; type?: 'button' | 'submit' | 'reset';
+};
+export function Button({ variant = 'default', size = 'md', loading, icon, className, children, ...rest }: BtnProps) {
   return (
-    <button
-      {...rest}
-      disabled={disabled || loading}
-      className={cn(
-        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'sm' ? 'h-7 px-2.5 text-[12.5px]' : 'h-8.5 px-3.5 text-[13.5px]',
-        variant === 'default' && 'border-border bg-card hover:bg-muted',
-        variant === 'primary' && 'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
-        variant === 'ghost' && 'border-transparent bg-transparent hover:bg-muted',
-        variant === 'danger' && 'border-border bg-card text-destructive hover:bg-err-soft',
-        variant === 'ai' && 'border-[#cbbcf5] bg-[#f3efff] text-[#4a3596] hover:bg-[#e9e2ff]',
-        className,
-      )}
-    >
-      {loading ? <Loader2 className="size-3.5 animate-spin" /> : icon}
-      {children}
-    </button>
+    <CossButton {...(rest as any)} variant={variantMap[variant]} size={size === 'sm' ? 'sm' : 'default'} loading={loading}
+      className={cn(variant === 'ai' && aiClass, className)}>
+      {icon}{children}
+    </CossButton>
   );
 }
-export const LinkButton = ({ href, className, children, variant = 'default', ...rest }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { variant?: 'default' | 'primary' | 'ghost' }) => (
-  <a href={href} {...rest} className={cn('inline-flex h-8.5 items-center gap-1.5 whitespace-nowrap rounded-md border px-3.5 text-[13.5px] font-medium no-underline transition-colors',
-    variant === 'primary' ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90' : variant === 'ghost' ? 'border-transparent hover:bg-muted' : 'border-border bg-card hover:bg-muted', className)}>{children}</a>
-);
+export function LinkButton({ href, className, children, variant = 'default', ...rest }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { variant?: Variant }) {
+  return <CossButton variant={variantMap[variant]} className={cn('no-underline', variant === 'ai' && aiClass, className)} render={<a href={href} {...rest} />}>{children}</CossButton>;
+}
 
-export const Input = ({ className, ...p }: React.InputHTMLAttributes<HTMLInputElement>) => (
-  <input {...p} className={cn('h-8.5 w-full rounded-md border border-input bg-card px-2.5 text-[13.5px] outline-none focus:border-primary focus:ring-2 focus:ring-ring/30', className)} />
+// ---------- inputs ----------
+export const Input = ({ className, size, ...p }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> & { size?: 'sm' | 'default' | 'lg' }) => (
+  <CossInput {...(p as any)} size={size} className={className} />
 );
-export const Textarea = ({ className, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => (
-  <textarea {...p} className={cn('w-full rounded-md border border-input bg-card px-2.5 py-2 text-[13.5px] outline-none focus:border-primary focus:ring-2 focus:ring-ring/30', className)} />
-);
-export const Select = ({ className, children, ...p }: React.SelectHTMLAttributes<HTMLSelectElement>) => (
-  <select {...p} className={cn('h-8.5 rounded-md border border-input bg-card px-2 text-[13.5px] outline-none focus:border-primary', className)}>{children}</select>
-);
+export const Textarea = ({ className, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => <CossTextarea {...(p as any)} className={className} />;
+
+/**
+ * Select with a native-like API (<option> children, onChange(e)), rendered with coss Select.
+ */
+export function Select({ value, onChange, children, className, title, 'aria-label': ariaLabel, size }: {
+  value?: string | number; onChange?: (e: { target: { value: string } }) => void; children: ReactNode; className?: string; title?: string; 'aria-label'?: string; size?: 'sm' | 'default';
+}) {
+  const items: { value: string; label: ReactNode; disabled?: boolean }[] = [];
+  Children.forEach(children, (c: any) => {
+    if (!isValidElement(c)) return;
+    const props: any = c.props;
+    const v = props.value !== undefined ? String(props.value) : typeof props.children === 'string' ? props.children : String(props.children ?? '');
+    items.push({ value: v, label: props.children, disabled: props.disabled });
+  });
+  const val = value === undefined ? undefined : String(value);
+  return (
+    <CossSelect items={items.map((i) => ({ value: i.value, label: i.label }))} value={val} onValueChange={(v: any) => onChange?.({ target: { value: v == null ? '' : String(v) } })}>
+      <SelectTrigger size={size} className={cn('w-auto min-w-32', className)} title={title} aria-label={ariaLabel}><SelectValue /></SelectTrigger>
+      <SelectPopup>{items.map((i) => <SelectItem key={i.value} value={i.value} disabled={i.disabled}>{i.label}</SelectItem>)}</SelectPopup>
+    </CossSelect>
+  );
+}
+
 export function Field({ label, hint, children, className }: { label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <label className={cn('mb-3.5 flex flex-col gap-1.5', className)}>
-      <span className="text-[13px] font-semibold">{label}{hint && <span className="ml-1.5 font-normal text-muted-foreground">{hint}</span>}</span>
+    <div className={cn('mb-4 flex flex-col gap-2', className)}>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <Label>{label}</Label>
+        {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
+      </div>
       {children}
-    </label>
+    </div>
   );
 }
-export const Check = ({ label, className, ...p }: React.InputHTMLAttributes<HTMLInputElement> & { label: ReactNode }) => (
-  <label className={cn('flex cursor-pointer items-center gap-2 text-[13.5px]', className)}>
-    <input type="checkbox" {...p} className="size-4 accent-[var(--primary)]" />
-    <span>{label}</span>
-  </label>
-);
 
-// ---------- layout bits ----------
+export function Check({ label, className, checked, onChange, disabled }: { label: ReactNode; className?: string; checked?: boolean; onChange?: (e: { target: { checked: boolean } }) => void; disabled?: boolean }) {
+  return (
+    <Label className={cn('cursor-pointer font-normal', className)}>
+      <Checkbox checked={!!checked} disabled={disabled} onCheckedChange={(v) => onChange?.({ target: { checked: !!v } })} />
+      <span>{label}</span>
+    </Label>
+  );
+}
+
+// ---------- layout ----------
 export const Card = ({ className, children, ...p }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div {...p} className={cn('rounded-lg border border-border bg-card p-4', className)}>{children}</div>
+  <CossCard {...(p as any)} className={cn('block p-5', className)}>{children}</CossCard>
 );
 export function CardHead({ title, sub, right }: { title: ReactNode; sub?: ReactNode; right?: ReactNode }) {
   return (
-    <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
-      <div className="flex items-center gap-2 text-[12px] text-muted-foreground">{sub}{right}</div>
+    <div className="mb-3.5 flex items-baseline justify-between gap-3">
+      <h2 className="font-heading font-semibold text-base leading-none">{title}</h2>
+      <div className="flex items-center gap-2 text-muted-foreground text-xs">{sub}{right}</div>
     </div>
   );
 }
 export function Kpi({ label, value, sub, tone, href }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'up' | 'down' | null; href?: string }) {
   const body = (
     <>
-      <div className="text-[12px] text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-[26px] font-semibold tracking-tight tabular-nums">{value}</div>
-      {sub && <div className={cn('text-[12px] text-muted-foreground', tone === 'up' && 'text-hit', tone === 'down' && 'text-destructive')}>{sub}</div>}
+      <div className="text-muted-foreground text-xs">{label}</div>
+      <div className="mt-1 font-heading font-semibold text-2xl tabular-nums tracking-tight">{value}</div>
+      {sub && <div className={cn('mt-0.5 text-muted-foreground text-xs', tone === 'up' && 'text-success-foreground', tone === 'down' && 'text-destructive-foreground')}>{sub}</div>}
     </>
   );
-  return href ? <a href={href} className="block rounded-lg border border-border bg-card p-4 no-underline hover:border-ring">{body}</a> : <Card>{body}</Card>;
+  return href
+    ? <CossCard className="p-4 no-underline transition-colors hover:bg-accent/40" render={<a href={href} />}>{body}</CossCard>
+    : <CossCard className="p-4">{body}</CossCard>;
 }
-export function Pill({ children, tone = 'default', className, title }: { children: ReactNode; tone?: 'default' | 'ok' | 'warn' | 'err' | 'info' | 'ai'; className?: string; title?: string }) {
+
+type Tone = 'default' | 'ok' | 'warn' | 'err' | 'info' | 'ai';
+const toneMap: Record<Tone, 'secondary' | 'success' | 'warning' | 'error' | 'info' | 'outline'> = {
+  default: 'secondary', ok: 'success', warn: 'warning', err: 'error', info: 'info', ai: 'outline',
+};
+export function Pill({ children, tone = 'default', className, title }: { children: ReactNode; tone?: Tone; className?: string; title?: string }) {
+  return <Badge variant={toneMap[tone]} title={title} className={cn('gap-1', tone === 'ai' && 'border-ai/20 bg-ai-soft text-ai', className)}>{children}</Badge>;
+}
+
+export function Crumbs({ items }: { items: { label: ReactNode; href?: string }[] }) {
   return (
-    <span title={title} className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-px text-[11.5px] font-medium',
-      tone === 'default' && 'bg-secondary text-muted-foreground', tone === 'ok' && 'bg-hit-soft text-hit', tone === 'warn' && 'bg-comp-soft text-comp',
-      tone === 'err' && 'bg-err-soft text-destructive', tone === 'info' && 'bg-[#e2ebf7] text-[#2d5c99]', tone === 'ai' && 'bg-[#f3efff] text-[#4a3596]', className)}>{children}</span>
+    <Breadcrumb className="mb-2">
+      <BreadcrumbList>
+        {items.map((c, i) => (
+          <span key={i} className="contents">
+            {i > 0 && <BreadcrumbSeparator />}
+            <BreadcrumbItem>{c.href ? <BreadcrumbLink render={<a href={c.href} />}>{c.label}</BreadcrumbLink> : <BreadcrumbPage>{c.label}</BreadcrumbPage>}</BreadcrumbItem>
+          </span>
+        ))}
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 }
+
 export function PageHead({ title, sub, actions, crumbs }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; crumbs?: { label: string; href?: string }[] }) {
   return (
-    <div className="mb-5">
-      {crumbs && crumbs.length > 0 && (
-        <nav className="mb-1.5 flex flex-wrap items-center gap-1 text-[12.5px] text-muted-foreground" aria-label="Breadcrumb">
-          {crumbs.map((c, i) => (
-            <span key={i} className="flex items-center gap-1">
-              {i > 0 && <span className="opacity-50">/</span>}
-              {c.href ? <a href={c.href} className="no-underline hover:text-foreground">{c.label}</a> : <span>{c.label}</span>}
-            </span>
-          ))}
-        </nav>
-      )}
+    <div className="mb-6">
+      {crumbs && crumbs.length > 0 && <Crumbs items={crumbs} />}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0"><h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>{sub && <div className="mt-1 max-w-[75ch] text-muted-foreground">{sub}</div>}</div>
+        <div className="min-w-0">
+          <h1 className="font-heading font-semibold text-2xl tracking-tight">{title}</h1>
+          {sub && <div className="mt-1 max-w-[75ch] text-muted-foreground">{sub}</div>}
+        </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
     </div>
   );
 }
+
+/** Route-driven tabs (each tab is a link, so every tab has a permalink). */
 export function Tabs({ items, active }: { items: { key: string; label: ReactNode; href: string }[]; active: string }) {
   return (
-    <nav className="mb-5 flex gap-0.5 overflow-x-auto border-b border-border">
-      {items.map((t) => (
-        <a key={t.key} href={t.href} className={cn('-mb-px whitespace-nowrap border-b-2 px-3.5 py-2 no-underline', active === t.key ? 'border-primary font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>{t.label}</a>
-      ))}
-    </nav>
+    <CossTabs value={active} className="mb-6">
+      <TabsList variant="underline" className="w-full justify-start overflow-x-auto border-b">
+        {items.map((t) => <TabsTab key={t.key} value={t.key} className="grow-0 no-underline" render={<a href={t.href} />}>{t.label}</TabsTab>)}
+      </TabsList>
+    </CossTabs>
   );
 }
-export const Spinner = ({ className }: { className?: string }) => <Loader2 className={cn('size-4 animate-spin text-muted-foreground', className)} />;
-export const Loading = ({ label = 'Loading…' }: { label?: string }) => <div className="flex items-center gap-2 py-10 text-muted-foreground"><Spinner /> {label}</div>;
+
+export const Spinner = ({ className }: { className?: string }) => <CossSpinner className={cn('text-muted-foreground', className)} />;
+export const Loading = ({ label = 'Loading…' }: { label?: string }) => <div className="flex items-center gap-2 py-12 text-muted-foreground"><Spinner /> {label}</div>;
 export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="px-5 py-14 text-center text-muted-foreground">
-      <h2 className="mb-1.5 text-[17px] font-semibold text-foreground">{title}</h2>
-      {children && <div className="mx-auto mb-4 max-w-[56ch]">{children}</div>}
-      {action}
-    </div>
+    <CossEmpty>
+      <EmptyHeader><EmptyTitle>{title}</EmptyTitle>{children && <EmptyDescription>{children}</EmptyDescription>}</EmptyHeader>
+      {action && <EmptyContent>{action}</EmptyContent>}
+    </CossEmpty>
   );
 }
-export const ErrorBox = ({ error }: { error: string }) => <div className="rounded-lg border border-[#f0c8c2] bg-err-soft px-4 py-3 text-destructive">{error}</div>;
+export const ErrorBox = ({ error }: { error: string }) => <Alert variant="error"><AlertDescription>{error}</AlertDescription></Alert>;
+export const Notice = ({ tone = 'warning', children, className }: { tone?: 'warning' | 'info' | 'success' | 'error'; children: ReactNode; className?: string }) => (
+  <Alert variant={tone} className={className}><AlertDescription className="flex flex-wrap items-center gap-2 text-foreground">{children}</AlertDescription></Alert>
+);
 
-// ---------- modal ----------
+// ---------- dialog ----------
 export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
   return (
-    <dialog ref={ref} onClose={onClose} onCancel={onClose}
-      className={cn('m-auto rounded-xl border-0 p-0 shadow-2xl backdrop:bg-black/35', wide ? 'w-[min(860px,94vw)]' : 'w-[min(580px,94vw)]')}>
-      {open && (
-        <div className="flex max-h-[86vh] flex-col">
-          <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
-            <h2 className="text-[16px] font-semibold">{title}</h2>
-            <button className="rounded p-1 hover:bg-muted" onClick={onClose} aria-label="Close"><X className="size-4" /></button>
-          </div>
-          <div className="overflow-auto px-5 py-4">{children}</div>
-          {footer && <div className="flex justify-end gap-2 border-t border-border px-5 py-3">{footer}</div>}
-        </div>
-      )}
-    </dialog>
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogPopup className={wide ? 'sm:max-w-3xl' : 'sm:max-w-xl'}>
+        <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+        <DialogPanel>{children}</DialogPanel>
+        {footer && <DialogFooter className="items-center">{footer}</DialogFooter>}
+      </DialogPopup>
+    </Dialog>
   );
 }
 
-// ---------- toasts ----------
-type Toast = { id: number; title: string; description?: string; variant?: 'default' | 'destructive' };
-const ToastCtx = createContext<(t: Omit<Toast, 'id'>) => void>(() => {});
+// ---------- toasts (coss toast manager) ----------
+type ToastInput = { title: string; description?: string; variant?: 'default' | 'destructive' };
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<Toast[]>([]);
-  const push = useCallback((t: Omit<Toast, 'id'>) => {
-    const id = Date.now() + Math.random();
-    setItems((x) => [...x, { ...t, id }]);
-    setTimeout(() => setItems((x) => x.filter((i) => i.id !== id)), t.variant === 'destructive' ? 6000 : 3000);
-  }, []);
-  return (
-    <ToastCtx.Provider value={push}>
-      {children}
-      <div className="no-print pointer-events-none fixed bottom-5 left-1/2 z-[100] flex -translate-x-1/2 flex-col items-center gap-2">
-        {items.map((t) => (
-          <div key={t.id} className={cn('pointer-events-auto rounded-lg px-4 py-2.5 text-[13px] text-white shadow-lg animate-in fade-in-0 slide-in-from-bottom-2', t.variant === 'destructive' ? 'bg-destructive' : 'bg-[#1d2320]')}>
-            <div className="font-medium">{t.title}</div>
-            {t.description && <div className="opacity-80">{t.description}</div>}
-          </div>
-        ))}
-      </div>
-    </ToastCtx.Provider>
-  );
+  return <CossToastProvider position="bottom-center"><TooltipProvider>{children}</TooltipProvider></CossToastProvider>;
 }
-export const useToast = () => useContext(ToastCtx);
+export function useToast() {
+  return useCallback((t: ToastInput) => {
+    toastManager.add({ title: t.title, description: t.description, type: t.variant === 'destructive' ? 'error' : 'success' });
+  }, []);
+}
 
 /** Wraps an async action with loading state + error toast. */
 export function useAction() {

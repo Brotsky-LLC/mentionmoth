@@ -5,7 +5,7 @@ import { href } from '../lib/router';
 import { fmtDate, money } from '../lib/format';
 import { Markdown } from '../components/Markdown';
 import { Table, type Col } from '../components/Table';
-import { Button, Card, CardHead, Empty, ErrorBox, Loading, Pill, useAction } from '../components/ui';
+import { Button, Card, CardHead, Crumbs, Empty, ErrorBox, Loading, Pill, useAction } from '../components/ui';
 
 const statusTone = (s: string) => (s === 'done' ? 'ok' : s === 'running' ? 'info' : s === 'error' ? 'err' : s === 'ok' ? 'ok' : 'err') as any;
 
@@ -18,7 +18,7 @@ export function Runs({ id, runs }: { id: number; runs: any[] }) {
     { key: 'status', header: 'Status', sortable: true, render: (v, r) => <><Pill tone={statusTone(v)}>{v}</Pill>{r.budget_stopped ? <Pill tone="warn" className="ml-1">budget cap</Pill> : null}</> },
     { key: 'trigger', header: 'Source', sortable: true, render: (v) => <span className="text-muted-foreground">{v}</span> },
     { key: 'settings', header: 'Settings', render: (s: any, r) => (
-      <div className="flex flex-wrap gap-1 text-[11.5px]">
+      <div className="flex flex-wrap gap-1 text-xs">
         {r.web_search ? <Pill tone="info">web</Pill> : null}
         {s.samples > 1 && <Pill>{s.samples}× samples</Pill>}
         {s.personas?.filter(Boolean).length > 0 && <Pill>{s.personas.filter(Boolean).length} persona</Pill>}
@@ -58,9 +58,9 @@ export function RunDetail({ id, runId, onChange }: { id: number; runId: number; 
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="text-[12.5px] text-muted-foreground"><a href={href('p', id, 'runs')} className="no-underline hover:text-foreground">Runs</a> / #{r.id}</div>
-          <h2 className="text-[18px] font-semibold">Run #{r.id} <Pill tone={statusTone(r.status)}>{r.status}</Pill></h2>
-          <div className="text-[12.5px] text-muted-foreground">{fmtDate(r.created_at)} · {r.web_search ? 'web search on · ' : ''}{r.trigger} · {money(r.cost)}
+          <Crumbs items={[{ label: 'Runs', href: href('p', id, 'runs') }, { label: `Run #${r.id}` }]} />
+          <h2 className="text-lg font-semibold">Run #{r.id} <Pill tone={statusTone(r.status)}>{r.status}</Pill></h2>
+          <div className="text-xs text-muted-foreground">{fmtDate(r.created_at)} · {r.web_search ? 'web search on · ' : ''}{r.trigger} · {money(r.cost)}
             {r.settings.resolved && Object.keys(r.settings.resolved).length > 0 && <> · auto models: {Object.entries(r.settings.resolved).map(([k, v]) => `${k} → ${v}`).join(', ')}</>}</div>
         </div>
         <div className="flex gap-2">
@@ -69,7 +69,7 @@ export function RunDetail({ id, runId, onChange }: { id: number; runId: number; 
           {r.status === 'running' && <Button onClick={() => api(`/runs/${r.id}/cancel`, { body: {} })}>Cancel</Button>}
         </div>
       </div>
-      {r.summary && <Card className="mb-4 border-[#dcd3fb] bg-[#faf8ff]"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-[#6b54c9]" /> Summary</span>} /><Markdown md={r.summary} /></Card>}
+      {r.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> Summary</span>} /><Markdown md={r.summary} /></Card>}
       <Table label="Run answers" rows={rows} columns={columns} onRowClick={(x) => (location.hash = href('p', id, 'a', x.id))} />
     </>
   );

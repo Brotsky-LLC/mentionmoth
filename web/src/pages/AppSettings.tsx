@@ -18,13 +18,13 @@ export function AppSettings({ firstRun }: { firstRun?: boolean }) {
       <div className="grid max-w-[1100px] gap-4 xl:grid-cols-2">
         <Card>
           <CardHead title="OpenRouter API key" sub={status?.key_configured ? <Pill tone={status.key?.error ? 'err' : 'ok'}>{status.key?.error ? 'error' : 'connected'}</Pill> : null} />
-          <p className="mb-2 text-[13px] text-muted-foreground">{status?.key_configured ? <>Current key: <span className="font-mono">{status.key_hint}</span>{status.key_source === 'env' ? ' (from .env)' : ''}. Paste a new one to replace it.</> : 'Stored in this app’s local database. It’s never shown again in full.'}</p>
+          <p className="mb-2 text-sm text-muted-foreground">{status?.key_configured ? <>Current key: <span className="font-mono">{status.key_hint}</span>{status.key_source === 'env' ? ' (from .env)' : ''}. Paste a new one to replace it.</> : 'Stored in this app’s local database. It’s never shown again in full.'}</p>
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) saveKey(key.trim()); }}>
             <Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-or-v1-…" autoComplete="off" autoFocus={firstRun} />
             <Button variant="primary" type="submit" loading={busy === 'key'}>Save</Button>
             {status?.key_source === 'app' && <Button variant="danger" type="button" onClick={() => confirm('Remove the saved key?') && saveKey('')}>Remove</Button>}
           </form>
-          {status?.key?.usage != null && <p className="mt-3 text-[12.5px] text-muted-foreground">Usage on this key: {money(status.key.usage)}{status.key.limit ? ` of ${money(status.key.limit)}` : ''}</p>}
+          {status?.key?.usage != null && <p className="mt-3 text-xs text-muted-foreground">Usage on this key: {money(status.key.usage)}{status.key.limit ? ` of ${money(status.key.limit)}` : ''}</p>}
         </Card>
         {!firstRun && <MoreSettings toast={toast} />}
       </div>
@@ -48,7 +48,7 @@ function MoreSettings({ toast }: { toast: ReturnType<typeof useToast> }) {
         <Field label="Scoring model" hint="cheap & fast; reads every answer"><Input value={v.judge_model} onChange={(e) => setV({ ...v, judge_model: e.target.value })} className="font-mono" /></Field>
         <Field label="Assistant model" hint="briefs, chat, summaries, plans"><Input value={v.assistant_model} onChange={(e) => setV({ ...v, assistant_model: e.target.value })} className="font-mono" /></Field>
         <Button onClick={() => save({ judge_model: v.judge_model, assistant_model: v.assistant_model })} loading={busy === 's'}>Save models</Button>
-        <p className="mt-2 text-[12px] text-muted-foreground">Any OpenRouter model ID works; “~…-latest” IDs follow the newest version.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Any OpenRouter model ID works; “~…-latest” IDs follow the newest version.</p>
       </Card>
       <Card>
         <CardHead title="Alerts delivery" sub="rules live in each project's Settings" />
@@ -68,7 +68,7 @@ function MoreSettings({ toast }: { toast: ReturnType<typeof useToast> }) {
       </Card>
       <Card>
         <CardHead title="Start at login" sub={v.autostart.supported ? (v.autostart.enabled ? <Pill tone="ok">on</Pill> : <Pill>off</Pill>) : <Pill>macOS only</Pill>} />
-        <p className="mb-3 text-[13px] text-muted-foreground">Runs the tracker in the background whenever you log in (macOS launchd), so scheduled runs happen without a Terminal window. Logs go to <span className="font-mono">data/server.log</span>.</p>
+        <p className="mb-3 text-sm text-muted-foreground">Runs the tracker in the background whenever you log in (macOS launchd), so scheduled runs happen without a Terminal window. Logs go to <span className="font-mono">data/server.log</span>.</p>
         {v.autostart.supported && (
           <Button loading={busy === 'auto'} onClick={() => run('auto', () => api('/settings/autostart', { method: 'PUT', body: { enabled: !v.autostart.enabled } }),
             v.autostart.enabled ? 'Start at login turned off' : 'Start at login turned on — you can close the Terminal window; the background copy takes over').then(() => reload(true))}>

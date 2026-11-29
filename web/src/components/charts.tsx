@@ -12,9 +12,9 @@ export function Bars({ rows, max, format = pct, tone }: { rows: { key: string; l
         const label = r.href ? <a href={r.href} className="no-underline hover:underline">{r.label}</a> : r.label;
         const t = tone ? tone(r) : r.you === false ? 'comp' : 'hit';
         return (
-          <div key={r.key} className="grid grid-cols-[minmax(110px,210px)_1fr_56px] items-center gap-2.5 text-[13px]">
+          <div key={r.key} className="grid grid-cols-[minmax(110px,210px)_1fr_56px] items-center gap-2.5 text-sm">
             <span className={cn('truncate', r.you && 'font-semibold')} title={typeof r.label === 'string' ? r.label : undefined}>{label}{r.sub && <span className="ml-1 text-muted-foreground">{r.sub}</span>}</span>
-            <div className="h-2 overflow-hidden rounded bg-secondary"><div className={cn('h-full rounded', t === 'hit' ? 'bg-hit' : 'bg-[#c9a36b]')} style={{ width: `${((r.value ?? 0) / m) * 100}%` }} /></div>
+            <div className="h-2 overflow-hidden rounded bg-secondary"><div className={cn('h-full rounded', t === 'hit' ? 'bg-hit' : 'bg-warning/70')} style={{ width: `${((r.value ?? 0) / m) * 100}%` }} /></div>
             <span className="text-right tabular-nums text-muted-foreground">{format(r.value)}</span>
           </div>
         );
@@ -38,8 +38,8 @@ export function LineChart({ series, height = 190, onPoint }: { series: { name: s
         <g key={g}><line x1={L} x2={W - Rr} y1={y(g)} y2={y(g)} stroke="#eeece6" /><text x={L - 6} y={y(g) + 3.5} fontSize="10" textAnchor="end" fill="#7b847e">{g * 100}%</text></g>
       ))}
       {markers.map((m) => (
-        <g key={m.i}><line x1={x(m.i)} x2={x(m.i)} y1={T} y2={H - B} stroke="#9b8be0" strokeDasharray="3 3" /><title>{m.text}</title>
-          <circle cx={x(m.i)} cy={T + 4} r={4} fill="#9b8be0" /></g>
+        <g key={m.i}><line x1={x(m.i)} x2={x(m.i)} y1={T} y2={H - B} stroke="var(--ai)" strokeDasharray="3 3" /><title>{m.text}</title>
+          <circle cx={x(m.i)} cy={T + 4} r={4} fill="var(--ai)" /></g>
       ))}
       {xs.map((label, i) => (n < 14 || i % Math.ceil(n / 12) === 0) && <text key={i} x={x(i)} y={H - 8} fontSize="10" textAnchor="middle" fill="#7b847e">{label}</text>)}
       {series.map((s, si) => {
@@ -63,14 +63,14 @@ export function LineChart({ series, height = 190, onPoint }: { series: { name: s
   );
 }
 export const Legend = ({ items }: { items: { name: string; color: string; bold?: boolean }[] }) => (
-  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
+  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
     {items.map((i) => <span key={i.name} className={cn('inline-flex items-center gap-1.5', i.bold && 'font-semibold text-foreground')}><i className="inline-block size-2.5 rounded-sm" style={{ background: i.color }} />{i.name}</span>)}
   </div>
 );
 
 export function Sparkline({ values, width = 120, height = 30 }: { values: (number | null)[]; width?: number; height?: number }) {
   const vs = values.filter((v): v is number => v != null);
-  if (vs.length < 2) return <span className="text-[12px] text-muted-foreground">—</span>;
+  if (vs.length < 2) return <span className="text-xs text-muted-foreground">—</span>;
   const d = vs.map((v, i) => `${i ? 'L' : 'M'}${((i / (vs.length - 1)) * (width - 4) + 2).toFixed(1)},${(height - 3 - v * (height - 6)).toFixed(1)}`).join(' ');
   return <svg width={width} height={height}><path d={d} fill="none" stroke="#2f7d5b" strokeWidth="1.8" /></svg>;
 }
@@ -79,8 +79,8 @@ export function Sparkline({ values, width = 120, height = 30 }: { values: (numbe
 export function Heatmap({ rows, cols, value, cellHref, cellTitle }: { rows: { key: string; label: ReactNode }[]; cols: { key: string; label: ReactNode }[]; value: (r: string, c: string) => number | null; cellHref?: (r: string, c: string) => string | undefined; cellTitle?: (r: string, c: string) => string | undefined }) {
   const color = (v: number | null) => (v == null ? '#f5f4f0' : `rgba(47,125,91,${0.08 + v * 0.82})`);
   return (
-    <div className="overflow-auto rounded-lg border border-border bg-card">
-      <table className="w-full border-collapse text-[12px]">
+    <div className="overflow-auto rounded-2xl border bg-card">
+      <table className="w-full border-collapse text-xs">
         <thead><tr><th className="sticky left-0 bg-muted px-2.5 py-2 text-left font-semibold">&nbsp;</th>{cols.map((c) => <th key={c.key} className="min-w-[64px] bg-muted px-1.5 py-2 text-center font-semibold">{c.label}</th>)}</tr></thead>
         <tbody>
           {rows.map((r) => (
@@ -106,7 +106,7 @@ export function StackBar({ parts }: { parts: { label: string; value: number; col
   return (
     <div>
       <div className="flex h-5 overflow-hidden rounded">{parts.map((p) => p.value > 0 && <div key={p.label} style={{ width: `${(p.value / total) * 100}%`, background: p.color }} title={`${p.label}: ${p.value}`} />)}</div>
-      <div className="mt-1.5 flex flex-wrap gap-x-3 text-[11.5px] text-muted-foreground">{parts.map((p) => <span key={p.label} className="inline-flex items-center gap-1"><i className="inline-block size-2.5 rounded-sm" style={{ background: p.color }} />{p.label} {p.value}</span>)}</div>
+      <div className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">{parts.map((p) => <span key={p.label} className="inline-flex items-center gap-1"><i className="inline-block size-2.5 rounded-sm" style={{ background: p.color }} />{p.label} {p.value}</span>)}</div>
     </div>
   );
 }

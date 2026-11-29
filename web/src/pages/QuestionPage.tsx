@@ -6,7 +6,7 @@ import { copy, fmtDate, pct, shortModel } from '../lib/format';
 import { Heatmap } from '../components/charts';
 import { Markdown } from '../components/Markdown';
 import { Table, type Col } from '../components/Table';
-import { Button, Card, CardHead, ErrorBox, Loading, Pill, useAction, useToast } from '../components/ui';
+import { Button, Card, CardHead, Crumbs, ErrorBox, Loading, Pill, useAction, useToast } from '../components/ui';
 
 export function QuestionPage({ id, qid, project }: { id: number; qid: number; project: any }) {
   const { data: d, error, reload } = useApi<any>(`/questions/${qid}`);
@@ -40,16 +40,13 @@ export function QuestionPage({ id, qid, project }: { id: number; qid: number; pr
   return (
     <>
       <div className="mb-5">
-        <div className="mb-1.5 flex flex-wrap items-center gap-1 text-[12.5px] text-muted-foreground">
-          <a href={href('p', id, 'questions')} className="no-underline hover:text-foreground">Questions</a><span className="opacity-50">/</span><span>#{q.id}</span>
-          {d.parent && <><span className="opacity-50">·</span> rephrasing of <a href={href('p', id, 'q', d.parent.id)}>#{d.parent.id}</a></>}
-        </div>
-        <h1 className="text-[21px] font-semibold tracking-tight">{q.text}</h1>
+        <Crumbs items={[{ label: 'Questions', href: href('p', id, 'questions') }, ...(d.parent ? [{ label: `#${d.parent.id}`, href: href('p', id, 'q', d.parent.id) }] : []), { label: `Question #${q.id}` }]} />
+        <h1 className="text-2xl font-semibold tracking-tight">{q.text}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {q.tags.split(',').map((t: string) => t.trim()).filter(Boolean).map((t: string) => <Pill key={t}>{t}</Pill>)}
           {!q.active && <Pill tone="warn">inactive</Pill>}
           {q.ignored ? <Pill title="Still runs, but excluded from visibility, share of voice and other reports">ignored in reports</Pill> : null}
-          {q.target_url && <a href={q.target_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12.5px]">target: {q.target_url} <ExternalLink className="size-3" /></a>}
+          {q.target_url && <a href={q.target_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs">target: {q.target_url} <ExternalLink className="size-3" /></a>}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button icon={q.ignored ? <Eye className="size-4" /> : <EyeOff className="size-4" />} loading={busy === 'ig'}

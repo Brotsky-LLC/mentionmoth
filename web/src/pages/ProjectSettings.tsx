@@ -55,7 +55,7 @@ export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => vo
 
         <Card>
           <CardHead title="Personas" sub="ask the same questions as different people" right={<Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => up({ personas: [...v.personas, { name: '', prompt: '' }] })}>Add</Button>} />
-          {!v.personas.length && <p className="text-[13px] text-muted-foreground">e.g. “OSS maintainer — I maintain a popular open-source repo with 200 open PRs.”</p>}
+          {!v.personas.length && <p className="text-sm text-muted-foreground">e.g. “OSS maintainer — I maintain a popular open-source repo with 200 open PRs.”</p>}
           {v.personas.map((p: any, i: number) => (
             <div key={i} className="mb-2 flex gap-2">
               <Input className="w-40" value={p.name} placeholder="Name" onChange={(e) => up({ personas: v.personas.map((x: any, j: number) => (j === i ? { ...x, name: e.target.value } : x)) })} />
@@ -76,13 +76,13 @@ export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => vo
             </>}
           </div>
           {v.schedule.freq !== 'off' && <Check className="mt-3" label="Use web search" checked={!!v.schedule.web} onChange={(e) => up({ schedule: { ...v.schedule, web: e.target.checked } })} />}
-          <p className="mt-2 text-[12px] text-muted-foreground">Runs while the app is running (turn on Start at login in app Settings to keep it running).</p>
+          <p className="mt-2 text-xs text-muted-foreground">Runs while the app is running (turn on Start at login in app Settings to keep it running).</p>
         </Card>
 
         <Card>
           <CardHead title="Alerts" sub={<a href="#/settings">Slack / webhook setup</a>} />
           <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2 text-[13.5px]">Alert when visibility drops by at least <Input type="number" className="w-16" value={v.alerts.drop_pts} onChange={(e) => up({ alerts: { ...v.alerts, drop_pts: Number(e.target.value) } })} /> points</div>
+            <div className="flex items-center gap-2 text-sm">Alert when visibility drops by at least <Input type="number" className="w-16" value={v.alerts.drop_pts} onChange={(e) => up({ alerts: { ...v.alerts, drop_pts: Number(e.target.value) } })} /> points</div>
             <Check label="A competitor appears that wasn't in the previous run" checked={v.alerts.new_competitor} onChange={(e) => up({ alerts: { ...v.alerts, new_competitor: e.target.checked } })} />
             <Check label="An answer makes an inaccurate claim" checked={v.alerts.inaccuracy} onChange={(e) => up({ alerts: { ...v.alerts, inaccuracy: e.target.checked } })} />
             <Check label="Every run finishes (with AI summary)" checked={v.alerts.run_complete} onChange={(e) => up({ alerts: { ...v.alerts, run_complete: e.target.checked } })} />
@@ -95,11 +95,11 @@ export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => vo
             <Field label="Per run" className="mb-0"><Input type="number" step="0.5" min={0} value={v.budget_run} onChange={(e) => up({ budget_run: e.target.value })} className="w-28" /></Field>
             <Field label="Per month" className="mb-0"><Input type="number" step="1" min={0} value={v.budget_month} onChange={(e) => up({ budget_month: e.target.value })} className="w-28" /></Field>
           </div>
-          <p className="mt-2 text-[12px] text-muted-foreground">Runs that would exceed a cap need an explicit override; a run stops itself if it passes the per-run cap.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Runs that would exceed a cap need an explicit override; a run stops itself if it passes the per-run cap.</p>
         </Card>
       </div>
 
-      <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card/95 p-3 shadow-sm backdrop-blur xl:col-span-2">
+      <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-2xl border bg-card/95 p-3 shadow-sm backdrop-blur xl:col-span-2">
         <Button variant="primary" onClick={save} loading={busy === 'save'}>Save settings</Button>
         <span className="mx-2 h-5 w-px bg-border" />
         <Button icon={<Copy className="size-4" />} loading={busy === 'dup'} onClick={() => { const name = prompt('Name for the copy', `${v.name} (copy)`); if (name) run('dup', () => api<any>(`/projects/${id}/duplicate`, { body: { name } }), 'Project duplicated').then((p) => { if (p) { reloadProjects(); location.hash = href('p', p.id, 'settings'); } }); }}>Duplicate as template</Button>
@@ -142,7 +142,7 @@ export function NewProjectModal({ open, onClose, onCreated }: { open: boolean; o
       <Field label="Your domain" hint="optional"><Input value={v.target_domain} onChange={(e) => setV({ ...v, target_domain: e.target.value })} placeholder="prlane.com" /></Field>
       <Field label="Brand terms" hint="comma-separated; defaults to the name"><Input value={v.brand} onChange={(e) => setV({ ...v, brand: e.target.value })} placeholder="PRLane, prlane.com" /></Field>
       <Field label="Competitors" hint="one per line, aliases after a colon"><Textarea rows={4} value={v.comps} onChange={(e) => setV({ ...v, comps: e.target.value })} placeholder={'Graphite: graphite.dev\nMergify'} /></Field>
-      <p className="text-[12.5px] text-muted-foreground">Tip: you can also import a project exported from another tracker under project Settings.</p>
+      <p className="text-xs text-muted-foreground">Tip: you can also import a project exported from another tracker under project Settings.</p>
     </Modal>
   );
 }

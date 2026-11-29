@@ -16,9 +16,9 @@ export function Notifications({ onRead }: { onRead: () => void }) {
         <Card className="p-0">
           {data.map((n) => (
             <a key={n.id} href={n.link || '#'} className={cn('flex gap-3 border-b border-border px-4 py-3 no-underline last:border-0 hover:bg-muted/60', !n.read && 'bg-accent/40')}>
-              {n.level === 'warn' ? <AlertTriangle className="mt-0.5 size-4 shrink-0 text-comp" /> : n.level === 'error' ? <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" /> : <Info className="mt-0.5 size-4 shrink-0 text-[#4a6fb5]" />}
-              <div className="min-w-0 flex-1"><div className="font-medium">{n.title}</div>{n.body && <div className="text-[13px] text-muted-foreground">{n.body}</div>}</div>
-              <div className="shrink-0 text-[12px] text-muted-foreground">{ago(n.created_at)}</div>
+              {n.level === 'warn' ? <AlertTriangle className="mt-0.5 size-4 shrink-0 text-comp" /> : n.level === 'error' ? <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" /> : <Info className="mt-0.5 size-4 shrink-0 text-info" />}
+              <div className="min-w-0 flex-1"><div className="font-medium">{n.title}</div>{n.body && <div className="text-sm text-muted-foreground">{n.body}</div>}</div>
+              <div className="shrink-0 text-xs text-muted-foreground">{ago(n.created_at)}</div>
             </a>
           ))}
         </Card>

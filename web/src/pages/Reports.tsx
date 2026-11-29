@@ -26,7 +26,7 @@ export function Reports({ id, project, report, route }: { id: number; project: a
       <nav className="flex flex-col gap-0.5 lg:sticky lg:top-4 lg:self-start">
         {REPORTS.map(([k, l]) => (
           <a key={k} href={`${href('p', id, 'reports', k)}${route.raw.includes('?') ? '?' + route.raw.split('?')[1] : ''}`}
-            className={cn('rounded-md px-2.5 py-1.5 text-[13.5px] no-underline', report === k ? 'bg-accent font-semibold text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>{l}</a>
+            className={cn('rounded-md px-2.5 py-1.5 text-sm no-underline', report === k ? 'bg-accent font-semibold text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>{l}</a>
         ))}
       </nav>
       <div className="min-w-0">
@@ -68,7 +68,7 @@ function Digest({ id }: { id: number }) {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="text-[18px] font-semibold">Digest</h2><div className="text-[12.5px] text-muted-foreground">Latest run #{d.latest.id} ({fmtDate(d.latest.created_at)}){d.baseline ? ` vs. run #${d.baseline.id} (${fmtDate(d.baseline.created_at)})` : ''}</div></div>
+        <div><h2 className="text-lg font-semibold">Digest</h2><div className="text-xs text-muted-foreground">Latest run #{d.latest.id} ({fmtDate(d.latest.created_at)}){d.baseline ? ` vs. run #${d.baseline.id} (${fmtDate(d.baseline.created_at)})` : ''}</div></div>
         <Select value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={7}>vs. ~7 days ago</option><option value={30}>vs. ~30 days ago</option><option value={1}>vs. previous run</option></Select>
       </div>
       <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-4">
@@ -77,7 +77,7 @@ function Digest({ id }: { id: number }) {
         <Kpi label="Gained / lost" value={df ? <><span className="text-hit">+{df.gained.length}</span> / <span className="text-destructive">−{df.lost.length}</span></> : '—'} sub="question × model cells" />
         <Kpi label="Inaccurate claims" value={d.inaccuracies.length} sub={`${d.broken_links} broken links`} tone={d.inaccuracies.length ? 'down' : null} href={href('p', id, 'reports', 'accuracy')} />
       </div>
-      {d.summary && <Card className="mb-4 border-[#dcd3fb] bg-[#faf8ff]"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-[#6b54c9]" /> AI summary of run #{d.latest.id}</span>} /><Markdown md={d.summary} /></Card>}
+      {d.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> AI summary of run #{d.latest.id}</span>} /><Markdown md={d.summary} /></Card>}
       {df && (
         <div className="mb-4 grid gap-3.5 xl:grid-cols-2">
           <ChangeList id={id} title="Newly mentioning you" items={df.gained} tone="ok" />
@@ -86,7 +86,7 @@ function Digest({ id }: { id: number }) {
       )}
       <div className="grid gap-3.5 xl:grid-cols-2">
         <Card><CardHead title="Top gaps" right={<a href={href('p', id, 'reports', 'gaps')}>all</a>} />
-          {d.gaps.length ? <ul className="flex flex-col gap-1.5">{d.gaps.map((g: any) => <li key={g.question_id}><Q id={id} qid={g.question_id} text={g.question} /> <span className="text-[12px] text-muted-foreground">→ {g.competitors.slice(0, 3).map((c: any) => c.name).join(', ') || 'no competitors'}</span></li>)}</ul> : <p className="text-muted-foreground">No gaps — every question gets a mention.</p>}
+          {d.gaps.length ? <ul className="flex flex-col gap-1.5">{d.gaps.map((g: any) => <li key={g.question_id}><Q id={id} qid={g.question_id} text={g.question} /> <span className="text-xs text-muted-foreground">→ {g.competitors.slice(0, 3).map((c: any) => c.name).join(', ') || 'no competitors'}</span></li>)}</ul> : <p className="text-muted-foreground">No gaps — every question gets a mention.</p>}
         </Card>
         <Card><CardHead title="Open actions" right={<a href={href('p', id, 'actions')}>all</a>} />
           {d.open_actions.length ? <ul className="flex flex-col gap-1.5">{d.open_actions.map((a: any) => <li key={a.id}><Pill tone={a.impact === 'high' ? 'err' : a.impact === 'medium' ? 'warn' : 'default'}>{a.impact}</Pill> {a.title}</li>)}</ul> : <p className="text-muted-foreground">No open actions. Generate a plan on the Actions tab.</p>}
@@ -100,7 +100,7 @@ function ChangeList({ id, title, items, tone }: { id: number; title: string; ite
     <Card>
       <CardHead title={title} sub={String(items.length)} />
       {items.length ? (
-        <ul className="flex flex-col gap-1.5 text-[13px]">
+        <ul className="flex flex-col gap-1.5 text-sm">
           {items.slice(0, 15).map((x, i) => (
             <li key={i} className="flex items-start gap-2"><Pill tone={tone}>{shortModel(x.model_id)}</Pill>
               <a href={href('p', id, 'a', x.after.id)} className="no-underline hover:underline">{x.question}</a></li>
@@ -119,7 +119,7 @@ function Diff({ id, route }: { id: number; route: Route }) {
   const done = (runs.data || []).filter((r) => r.status !== 'running');
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2 text-[13px]">
+      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
         Compare
         <Select value={a || d?.a || ''} onChange={(e) => setQuery({ a: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
         →
@@ -137,10 +137,10 @@ function Diff({ id, route }: { id: number; route: Route }) {
             <ChangeList id={id} title="Gained" items={d.gained} tone="ok" />
             <ChangeList id={id} title="Lost" items={d.lost} tone="err" />
             <Card><CardHead title="Position or rate changed" sub={String(d.changed.length)} />
-              <ul className="flex flex-col gap-1.5 text-[13px]">{d.changed.slice(0, 20).map((x: any, i: number) => <li key={i}><Pill>{shortModel(x.model_id)}</Pill> <a href={href('p', id, 'a', x.after.id)}>{x.question}</a> <span className="text-muted-foreground">{pct(x.before.rate)} #{x.before.position?.toFixed(1) ?? '–'} → {pct(x.after.rate)} #{x.after.position?.toFixed(1) ?? '–'}</span></li>)}</ul>
+              <ul className="flex flex-col gap-1.5 text-sm">{d.changed.slice(0, 20).map((x: any, i: number) => <li key={i}><Pill>{shortModel(x.model_id)}</Pill> <a href={href('p', id, 'a', x.after.id)}>{x.question}</a> <span className="text-muted-foreground">{pct(x.before.rate)} #{x.before.position?.toFixed(1) ?? '–'} → {pct(x.after.rate)} #{x.after.position?.toFixed(1) ?? '–'}</span></li>)}</ul>
             </Card>
             <Card><CardHead title="New competitor appearances" sub={String(d.competitorNew.length)} />
-              <ul className="flex flex-col gap-1.5 text-[13px]">{d.competitorNew.slice(0, 20).map((x: any, i: number) => <li key={i}>{x.competitors.map((c: string) => <Pill key={c} tone="warn">{c}</Pill>)} in {shortModel(x.model_id)} · <a href={href('p', id, 'a', x.after.id)}>{x.question}</a></li>)}</ul>
+              <ul className="flex flex-col gap-1.5 text-sm">{d.competitorNew.slice(0, 20).map((x: any, i: number) => <li key={i}>{x.competitors.map((c: string) => <Pill key={c} tone="warn">{c}</Pill>)} in {shortModel(x.model_id)} · <a href={href('p', id, 'a', x.after.id)}>{x.question}</a></li>)}</ul>
             </Card>
           </div>
         </>
@@ -155,7 +155,7 @@ function Gaps({ id, fq }: { id: number; fq: (e?: any) => string }) {
   const { busy, run } = useAction();
   if (!data) return loading ? <Loading /> : null;
   const cols: Col<any>[] = [
-    { key: 'question', header: 'Question', sortable: true, render: (v, r) => <><Q id={id} qid={r.question_id} text={v} />{r.target_url && <div className="text-[11.5px] text-muted-foreground">→ {r.target_url}</div>}</> },
+    { key: 'question', header: 'Question', sortable: true, render: (v, r) => <><Q id={id} qid={r.question_id} text={v} />{r.target_url && <div className="text-xs text-muted-foreground">→ {r.target_url}</div>}</> },
     { key: 'competitor_models', header: 'Models naming competitors', sortable: true, className: 'text-right', render: (v, r) => `${v}/${r.models_answered}` },
     { key: 'competitors', header: 'Named instead', render: (v: any[]) => <div className="flex flex-wrap gap-1">{v.slice(0, 6).map((c) => <Pill key={c.name} tone="warn">{c.name} ×{c.count}</Pill>)}</div> },
     { key: 'act', header: '', className: 'text-right', render: (_v, r) => (
@@ -183,7 +183,7 @@ function HeadToHead({ id, project, fq, route }: { id: number; project: any; fq: 
   const rows = (data?.rows || []).filter((r: any) => !bucket || r.bucket === bucket);
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2 text-[13px]">
+      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
         {project.name} vs.
         <Select value={comp} onChange={(e) => setQuery({ competitor: e.target.value })}>{project.competitor_terms.map((c: any) => <option key={c.name}>{c.name}</option>)}</Select>
         <a href={href('p', id, 'c', comp)} className="ml-2">{comp} profile →</a>
@@ -193,7 +193,7 @@ function HeadToHead({ id, project, fq, route }: { id: number; project: any; fq: 
           <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-4">
             {(['only_them', 'both', 'only_you', 'neither'] as const).map((k) => (
               <button key={k} onClick={() => setBucket(bucket === k ? '' : k)} className={cn('rounded-lg border bg-card p-4 text-left', bucket === k ? 'border-primary ring-2 ring-ring/30' : 'border-border hover:border-ring')}>
-                <div className="text-[12px] text-muted-foreground">{labels[k]}</div><div className={cn('text-[26px] font-semibold', k === 'only_them' && 'text-comp', k === 'only_you' && 'text-hit')}>{data.counts[k]}</div><div className="text-[12px] text-muted-foreground">questions</div>
+                <div className="text-xs text-muted-foreground">{labels[k]}</div><div className={cn('text-2xl font-semibold', k === 'only_them' && 'text-comp', k === 'only_you' && 'text-hit')}>{data.counts[k]}</div><div className="text-xs text-muted-foreground">questions</div>
               </button>
             ))}
           </div>
@@ -271,7 +271,7 @@ function Positions({ id, fq, names }: { id: number; fq: (e?: any) => string; nam
     <>
       <Card className="mb-4"><CardHead title="Where you're named" sub={`${data.total} latest answers`} /><StackBar parts={parts(data.dist)} /></Card>
       <Card><CardHead title="By model" />
-        <div className="flex flex-col gap-3.5">{Object.entries(data.byModel).map(([m, d]: any) => <div key={m}><div className="mb-1 text-[13px] font-medium">{nm[m] || m}</div><StackBar parts={parts(d)} /></div>)}</div>
+        <div className="flex flex-col gap-3.5">{Object.entries(data.byModel).map(([m, d]: any) => <div key={m}><div className="mb-1 text-sm font-medium">{nm[m] || m}</div><StackBar parts={parts(d)} /></div>)}</div>
       </Card>
     </>
   );
@@ -329,7 +329,7 @@ function Citations({ id, fq, project }: { id: number; fq: (e?: any) => string; p
         </div>
       )}
       <div className="mb-4"><CardHead title="Outreach targets" sub="third-party domains cited in answers that don't mention you — get listed or mentioned here" />
-        <Table label="Outreach" rows={withIds(data.outreach, (r) => r.domain)} expand={(r) => <ul className="list-disc px-8 py-2 text-[12.5px]">{r.questions.map((q: any) => <li key={q.id}><Q id={id} qid={q.id} text={q.text} /></li>)}</ul>} columns={[
+        <Table label="Outreach" rows={withIds(data.outreach, (r) => r.domain)} expand={(r) => <ul className="list-disc px-8 py-2 text-xs">{r.questions.map((q: any) => <li key={q.id}><Q id={id} qid={q.id} text={q.text} /></li>)}</ul>} columns={[
           { key: 'domain', header: 'Domain', sortable: true, render: (v) => <a href={`https://${v}`} target="_blank" rel="noreferrer" className="no-underline">{dom(v)}</a> },
           { key: 'answers_without_you', header: 'Answers without you', sortable: true, className: 'text-right' },
           { key: 'citations', header: 'Total citations', sortable: true, className: 'text-right' },
@@ -382,7 +382,7 @@ function Accuracy({ id, fq }: { id: number; fq: (e?: any) => string }) {
   if (!data) return loading ? <Loading /> : null;
   return (
     <>
-      {!data.has_facts && <div className="mb-4 flex items-center gap-2 rounded-lg border border-[#efd4a5] bg-comp-soft px-4 py-3 text-[#6b3f05]"><AlertTriangle className="size-4" />Add a product fact sheet in <a href={href('p', id, 'settings')}>Settings</a> so AI scoring can catch wrong claims (pricing, features, old names).</div>}
+      {!data.has_facts && <div className="mb-4 flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/8 px-4 py-3 text-warning-foreground"><AlertTriangle className="size-4" />Add a product fact sheet in <a href={href('p', id, 'settings')}>Settings</a> so AI scoring can catch wrong claims (pricing, features, old names).</div>}
       <CardHead title="Inaccurate claims" sub={String(data.items.length)} />
       <Table label="Inaccuracies" rows={withIds(data.items)} onRowClick={(r) => (location.hash = href('p', id, 'a', r.id))} columns={[
         { key: 'claim', header: 'Claim', render: (v) => <span className="font-medium">“{v}”</span> }, { key: 'correction', header: 'Correction' },

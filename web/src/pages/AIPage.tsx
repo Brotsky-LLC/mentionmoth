@@ -41,11 +41,11 @@ function Chat({ id, project }: { id: number; project: any }) {
   };
   return (
     <Card className="flex min-h-[560px] flex-col">
-      <CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-[#6b54c9]" /> Ask your data</span>} sub="answers from the latest answer per question × model" right={messages.length > 0 && <Button size="sm" variant="ghost" onClick={() => setMessages([])}>New chat</Button>} />
+      <CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> Ask your data</span>} sub="answers from the latest answer per question × model" right={messages.length > 0 && <Button size="sm" variant="ghost" onClick={() => setMessages([])}>New chat</Button>} />
       <div className="flex-1 space-y-3 overflow-auto pb-3">
         {!messages.length && (
           <div className="flex flex-col gap-2 pt-2">
-            {SUGGESTED.map((s) => <button key={s} onClick={() => send(s)} className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-left text-[13px] hover:border-ring">{s}</button>)}
+            {SUGGESTED.map((s) => <button key={s} onClick={() => send(s)} className="rounded-lg border border-border bg-muted/50 px-3 py-2 text-left text-sm hover:border-ring">{s}</button>)}
           </div>
         )}
         {messages.map((m, i) => (
@@ -53,7 +53,7 @@ function Chat({ id, project }: { id: number; project: any }) {
             {m.role === 'user' ? m.content : <Markdown md={m.content} brand={project.brand_terms} competitors={project.competitor_terms.flatMap((c: any) => c.terms)} />}
           </div>
         ))}
-        {busy && <div className="text-[13px] text-muted-foreground">Thinking…</div>}
+        {busy && <div className="text-sm text-muted-foreground">Thinking…</div>}
         <div ref={endRef} />
       </div>
       <div className="flex gap-2 border-t border-border pt-3">
@@ -73,17 +73,17 @@ function Scoring({ id }: { id: number }) {
   return (
     <Card>
       <CardHead title="AI scoring" sub={data?.enabled ? <Pill tone="ok">on for new runs</Pill> : <Pill tone="warn">off — enable in Settings</Pill>} />
-      <p className="mb-3 text-[13px] text-muted-foreground">A cheap model reads every answer to see whether you're actually recommended, at what rank, how you're described, which tools are named, and whether claims match your fact sheet.</p>
+      <p className="mb-3 text-sm text-muted-foreground">A cheap model reads every answer to see whether you're actually recommended, at what rank, how you're described, which tools are named, and whether claims match your fact sheet.</p>
       {data?.running ? (
-        <div className="text-[13px]">Scoring {data.done}/{data.total}…{data.failed ? ` (${data.failed} failed)` : ''}
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded bg-secondary"><div className="h-full bg-[#7c66d6]" style={{ width: `${(data.done / Math.max(1, data.total)) * 100}%` }} /></div></div>
+        <div className="text-sm">Scoring {data.done}/{data.total}…{data.failed ? ` (${data.failed} failed)` : ''}
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded bg-secondary"><div className="h-full bg-ai" style={{ width: `${(data.done / Math.max(1, data.total)) * 100}%` }} /></div></div>
       ) : (
         <div className="flex flex-wrap gap-2">
           <Button variant="ai" icon={<Sparkles className="size-4" />} disabled={!data?.unjudged} loading={busy === 'a'} onClick={() => run('a', () => api(`/projects/${id}/judge`, { body: {} })).then(() => reload(true))}>Score {data?.unjudged || 0} unscored answers</Button>
           <Button icon={<RefreshCw className="size-4" />} loading={busy === 'b'} onClick={() => confirm('Re-score every stored answer? Useful after editing the fact sheet.') && run('b', () => api(`/projects/${id}/judge`, { body: { all: true } })).then(() => reload(true))}>Re-score all</Button>
         </div>
       )}
-      {data?.error && !data.running && <p className="mt-2 text-[12px] text-destructive">Last error: {data.error}</p>}
+      {data?.error && !data.running && <p className="mt-2 text-xs text-destructive">Last error: {data.error}</p>}
     </Card>
   );
 }
@@ -95,10 +95,10 @@ function WhyNotUs({ id, project }: { id: number; project: any }) {
   const latest = data?.find((x) => !x.ref);
   return (
     <Card>
-      <CardHead title={<span className="inline-flex items-center gap-1.5"><HelpCircle className="size-4 text-[#6b54c9]" /> Why not us?</span>} sub={latest ? `${fmtDate(latest.created_at)} · ${money(latest.cost)}` : ''}
+      <CardHead title={<span className="inline-flex items-center gap-1.5"><HelpCircle className="size-4 text-ai" /> Why not us?</span>} sub={latest ? `${fmtDate(latest.created_at)} · ${money(latest.cost)}` : ''}
         right={<Button size="sm" variant="ai" loading={busy === 'w'} onClick={() => run('w', () => api(`/projects/${id}/ai/why-not-us`, { body: {} }), 'Analysis ready').then(() => reload(true))}>{latest ? 'Refresh' : 'Analyze gaps'}</Button>} />
       {latest ? <Markdown md={latest.content} brand={project.brand_terms} competitors={project.competitor_terms.flatMap((c: any) => c.terms)} /> :
-        <p className="text-[13px] text-muted-foreground">Looks at every question where no model mentions you and explains what the recommended competitors have that you don't.</p>}
+        <p className="text-sm text-muted-foreground">Looks at every question where no model mentions you and explains what the recommended competitors have that you don't.</p>}
     </Card>
   );
 }

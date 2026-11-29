@@ -24,7 +24,7 @@ export function filterQuery(f: ReturnType<typeof useFilters>, extra: Record<stri
 export function FilterBar({ s, f }: { s: any; f: ReturnType<typeof useFilters> }) {
   const active = f.web || f.tag || f.models || f.persona;
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2 text-[13px]">
+    <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
       <Select value={f.web} onChange={(e) => setQuery({ web: e.target.value })} aria-label="Web search filter">
         <option value="">All runs</option><option value="off">Web search off</option><option value="on">Web search on</option>
       </Select>
@@ -80,7 +80,7 @@ export function Overview({ id, route, onRun }: { id: number; route: Route; onRun
           <CardHead title="Visibility by model" sub="click to filter" />
           <Bars rows={s.perModel.filter((m: any) => m.cells).sort((a: any, b: any) => (b.visibility ?? -1) - (a.visibility ?? -1)).map((m: any) => ({
             key: m.id, label: m.name, value: m.visibility, href: `${href('p', id)}${qs({ ...f, models: m.id })}`,
-            sub: m.resolved && m.resolved !== m.id ? <span className="font-mono text-[11px]">→ {shortModel(m.resolved)}</span> : undefined,
+            sub: m.resolved && m.resolved !== m.id ? <span className="font-mono text-xs">→ {shortModel(m.resolved)}</span> : undefined,
           }))} />
         </Card>
         <Card>
@@ -95,7 +95,7 @@ export function Overview({ id, route, onRun }: { id: number; route: Route; onRun
 
       {trend.length > 1 && (
         <Card className="mb-3.5">
-          <CardHead title="Visibility over time" sub={<span className="inline-flex items-center gap-1.5"><i className="inline-block size-2.5 rounded-full bg-[#9b8be0]" /> model version changed</span>} />
+          <CardHead title="Visibility over time" sub={<span className="inline-flex items-center gap-1.5"><i className="inline-block size-2.5 rounded-full bg-ai" /> model version changed</span>} />
           <LineChart series={[{ name: 'Visibility', bold: true, points: trend.map((t: any) => ({
             x: `#${t.id} ${fmtDay(t.created_at)}`, y: t.visibility, id: t.id,
             marker: t.version_changes?.length ? t.version_changes.map((c: any) => `${shortModel(c.model)}: ${shortModel(c.from)} → ${shortModel(c.to)}`).join('\n') : undefined,
@@ -104,20 +104,20 @@ export function Overview({ id, route, onRun }: { id: number; route: Route; onRun
       )}
 
       <div className="mb-2 mt-5 flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="text-[15px] font-semibold">Answer matrix</h2>
-        <div className="flex flex-wrap gap-3.5 text-[12px] text-muted-foreground">
+        <h2 className="text-base font-semibold">Answer matrix</h2>
+        <div className="flex flex-wrap gap-3.5 text-xs text-muted-foreground">
           <Legend c="bg-hit-soft border-hit" t="Mentioned (#position)" /><Legend c="bg-comp-soft border-comp" t="Only competitors" />
-          <Legend c="bg-miss-soft border-[#b9bfb9]" t="Not mentioned" /><span>★ cited · ⚠ inaccurate · n/m = samples</span>
+          <Legend c="bg-miss-soft border-border" t="Not mentioned" /><span>★ cited · ⚠ inaccurate · n/m = samples</span>
           {ignoredCount > 0 && <a href={href('p', id, 'questions')}>{ignoredCount} ignored question{ignoredCount > 1 ? 's' : ''} hidden</a>}
         </div>
       </div>
-      <div className="overflow-auto rounded-lg border border-border bg-card">
-        <table className="w-full border-collapse text-[13px]">
+      <div className="overflow-auto rounded-2xl border bg-card">
+        <table className="w-full border-collapse text-sm">
           <thead>
             <tr>
-              <th className="sticky top-0 bg-muted px-3 py-2 text-left text-[12px] font-semibold">Question</th>
+              <th className="sticky top-0 bg-muted px-3 py-2 text-left text-xs font-semibold">Question</th>
               {s.models.map((m: any) => (
-                <th key={m.id} className="sticky top-0 min-w-[92px] max-w-[120px] bg-muted px-1.5 py-2 text-center text-[11.5px] font-semibold leading-tight">
+                <th key={m.id} className="sticky top-0 min-w-[92px] max-w-[120px] bg-muted px-1.5 py-2 text-center text-xs font-semibold leading-tight">
                   <a href={`${href('p', id)}${qs({ ...f, models: m.id })}`} className="no-underline hover:underline" title={`Filter to ${m.id}`}>{m.name}</a>
                 </th>
               ))}
@@ -142,7 +142,7 @@ export function Overview({ id, route, onRun }: { id: number; route: Route; onRun
 const Legend = ({ c, t }: { c: string; t: string }) => <span className="inline-flex items-center gap-1.5"><i className={cn('inline-block size-2.5 rounded-sm border', c)} />{t}</span>;
 
 function Cell({ c, pid }: { c: any; pid: number }) {
-  if (!c) return <td className="p-1 text-center text-[#c4c8c4]">·</td>;
+  if (!c) return <td className="p-1 text-center text-muted-foreground/50">·</td>;
   const tone = c.mentions ? 'bg-hit-soft text-hit' : c.competitor_names.length ? 'bg-comp-soft text-comp' : 'bg-miss-soft text-muted-foreground font-normal';
   const label = c.mentions
     ? `${c.n > 1 ? `${c.mentions}/${c.n} ` : ''}#${c.position ? Math.round(c.position) : '?'}${c.cited ? ' ★' : ''}`
@@ -152,7 +152,7 @@ function Cell({ c, pid }: { c: any; pid: number }) {
     c.inaccurate ? 'Contains an inaccurate claim' : '', c.resolved_model ? `Model: ${c.resolved_model}` : ''].filter(Boolean).join('\n');
   return (
     <td className="p-1 text-center">
-      <a href={href('p', pid, 'a', c.latest_id)} title={tip} className={cn('flex h-[34px] min-w-[72px] items-center justify-center rounded-md text-[12.5px] font-semibold tabular-nums no-underline hover:outline-2 hover:outline-black/10', tone)}>
+      <a href={href('p', pid, 'a', c.latest_id)} title={tip} className={cn('flex h-[34px] min-w-[72px] items-center justify-center rounded-md text-xs font-semibold tabular-nums no-underline hover:outline-2 hover:outline-black/10', tone)}>
         {label}{c.inaccurate ? ' ⚠' : ''}
       </a>
     </td>

@@ -44,6 +44,9 @@ and a prioritized action plan.
 **Navigation:** every project, question, answer, run, competitor and report has a permalink. Filters are stored in the URL, and pages have breadcrumbs.
 
 **Built with:**
+- [coss ui](https://coss.com/ui) (Cal.com's Base UI design system) for the whole UI: sidebar, buttons, inputs, selects, switches, dialogs,
+  tabs, badges, alerts, toasts, breadcrumbs and empty states. Components are vendored in `web/src/coss` from
+  [cosscom/ui](https://github.com/cosscom/ui), keep their upstream `@coss/ui/*` imports through an alias, and use coss's theme tokens.
 - [`@brotskyllc/react-data-table`](https://www.npmjs.com/package/@brotskyllc/react-data-table) for every table.
 - [`@brotskyllc/prompt-this-spot`](https://www.npmjs.com/package/@brotskyllc/prompt-this-spot):
   - **Prompt this spot** (⌘/Ctrl+Shift+P): point at any part of the UI to get a prompt for an AI coding agent, or a Linear ticket.
@@ -74,7 +77,8 @@ lib/reports.js       all reports
 lib/automation.js    scheduler, alerts, start-at-login
 lib/spot.js          prompt-this-spot backend (screenshots, feedback, Linear)
 lib/urls.js          link checker
-web/                 React 19 + Vite + Tailwind v4 frontend → dist/
+web/                 React 19 + Vite + Tailwind v4 + coss ui frontend → dist/
+web/src/coss/        vendored coss ui components (MIT)
 ```
 
 Data lives in `data/`, which is ignored by git. Back up `data/tracker.db`.

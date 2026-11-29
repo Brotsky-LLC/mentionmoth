@@ -23,32 +23,32 @@ export function ShareReport({ id }: { id: number }) {
       </div>
       <article className="rounded-lg border border-border bg-white p-10 print:border-0 print:p-0">
         <header className="mb-6 border-b border-border pb-4">
-          <div className="text-[12px] uppercase tracking-wider text-muted-foreground">AI visibility report · {fmtDay(new Date().toISOString())}</div>
-          <h1 className="mt-1 text-[28px] font-semibold tracking-tight">{p.name}</h1>
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">AI visibility report · {fmtDay(new Date().toISOString())}</div>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight">{p.name}</h1>
           <p className="text-muted-foreground">How {sum.models.length} AI assistants answer {sum.questions.filter((q: any) => q.active).length} questions buyers ask{p.target_domain ? ` · ${p.target_domain}` : ''}</p>
         </header>
         <section className="mb-6 grid grid-cols-4 gap-4">
           {[['Visibility', pct(k.visibility)], ['Recommended', pct(k.recommended_rate)], ['Avg. position', k.avg_position ? `#${k.avg_position.toFixed(1)}` : '—'], ['Cited as source', pct(k.cited_rate)]].map(([l, v]) => (
-            <div key={l}><div className="text-[12px] text-muted-foreground">{l}</div><div className="text-[28px] font-semibold tabular-nums">{v}</div></div>
+            <div key={l}><div className="text-xs text-muted-foreground">{l}</div><div className="text-3xl font-semibold tabular-nums">{v}</div></div>
           ))}
         </section>
-        {d.data.summary && <section className="mb-6"><h2 className="mb-2 text-[16px] font-semibold">Summary</h2><Markdown md={d.data.summary} /></section>}
-        {trend.length > 1 && <section className="mb-6 break-inside-avoid"><h2 className="mb-2 text-[16px] font-semibold">Visibility over time</h2><LineChart series={[{ name: 'Visibility', bold: true, points: trend.map((t: any) => ({ x: fmtDay(t.created_at), y: t.visibility })) }]} height={170} /></section>}
+        {d.data.summary && <section className="mb-6"><h2 className="mb-2 text-base font-semibold">Summary</h2><Markdown md={d.data.summary} /></section>}
+        {trend.length > 1 && <section className="mb-6 break-inside-avoid"><h2 className="mb-2 text-base font-semibold">Visibility over time</h2><LineChart series={[{ name: 'Visibility', bold: true, points: trend.map((t: any) => ({ x: fmtDay(t.created_at), y: t.visibility })) }]} height={170} /></section>}
         <section className="mb-6 grid grid-cols-2 gap-8 break-inside-avoid">
-          <div><h2 className="mb-2 text-[16px] font-semibold">By assistant</h2><Bars rows={sum.perModel.filter((m: any) => m.cells).sort((a: any, b: any) => (b.visibility ?? 0) - (a.visibility ?? 0)).map((m: any) => ({ key: m.id, label: m.name, value: m.visibility }))} /></div>
-          <div><h2 className="mb-2 text-[16px] font-semibold">Share of voice</h2><Bars format={(v) => String(v ?? 0)} rows={[...sum.shareOfVoice].sort((a: any, b: any) => b.cells - a.cells).map((x: any) => ({ key: x.name, label: x.name, value: x.cells, you: !!x.you }))} /></div>
+          <div><h2 className="mb-2 text-base font-semibold">By assistant</h2><Bars rows={sum.perModel.filter((m: any) => m.cells).sort((a: any, b: any) => (b.visibility ?? 0) - (a.visibility ?? 0)).map((m: any) => ({ key: m.id, label: m.name, value: m.visibility }))} /></div>
+          <div><h2 className="mb-2 text-base font-semibold">Share of voice</h2><Bars format={(v) => String(v ?? 0)} rows={[...sum.shareOfVoice].sort((a: any, b: any) => b.cells - a.cells).map((x: any) => ({ key: x.name, label: x.name, value: x.cells, you: !!x.you }))} /></div>
         </section>
         <section className="mb-6 break-inside-avoid">
-          <h2 className="mb-2 text-[16px] font-semibold">Biggest gaps</h2>
-          {g.data.length ? <ol className="list-decimal pl-5 text-[13.5px]">{g.data.slice(0, 8).map((x: any) => <li key={x.question_id} className="mb-1">{x.question} <span className="text-muted-foreground">— assistants name {x.competitors.slice(0, 3).map((c: any) => c.name).join(', ') || 'no one in particular'}</span></li>)}</ol> : <p>Every question gets at least one mention.</p>}
+          <h2 className="mb-2 text-base font-semibold">Biggest gaps</h2>
+          {g.data.length ? <ol className="list-decimal pl-5 text-sm">{g.data.slice(0, 8).map((x: any) => <li key={x.question_id} className="mb-1">{x.question} <span className="text-muted-foreground">— assistants name {x.competitors.slice(0, 3).map((c: any) => c.name).join(', ') || 'no one in particular'}</span></li>)}</ol> : <p>Every question gets at least one mention.</p>}
         </section>
         {c.data?.outreach?.length > 0 && (
           <section className="mb-6 break-inside-avoid">
-            <h2 className="mb-2 text-[16px] font-semibold">Sources assistants cite where you're missing</h2>
-            <p className="text-[13.5px]">{c.data.outreach.slice(0, 10).map((x: any) => `${x.domain} (${x.answers_without_you})`).join(' · ')}</p>
+            <h2 className="mb-2 text-base font-semibold">Sources assistants cite where you're missing</h2>
+            <p className="text-sm">{c.data.outreach.slice(0, 10).map((x: any) => `${x.domain} (${x.answers_without_you})`).join(' · ')}</p>
           </section>
         )}
-        <footer className="mt-8 border-t border-border pt-3 text-[11.5px] text-muted-foreground">Latest run #{d.data.latest?.id} · {fmtDate(d.data.latest?.created_at)} · Models: {sum.models.map((m: any) => m.name).join(', ')}</footer>
+        <footer className="mt-8 border-t border-border pt-3 text-xs text-muted-foreground">Latest run #{d.data.latest?.id} · {fmtDate(d.data.latest?.created_at)} · Models: {sum.models.map((m: any) => m.name).join(', ')}</footer>
       </article>
     </div>
   );

@@ -1,3 +1,5 @@
+import { Checkbox } from '@coss/ui/components/checkbox';
+import { Switch } from '@coss/ui/components/switch';
 import { useMemo, useRef, useState } from 'react';
 import { Download, EyeOff, Eye, Pencil, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react';
 import { isBranded } from '../lib/markdown';
@@ -30,15 +32,16 @@ export function Questions({ id, project, onChange }: { id: number; project: any;
   const brandedActive = rows.filter((r) => r.branded && !r.q.ignored);
 
   const columns: Col<Row>[] = [
-    { key: 'active', header: 'On', width: 52, render: (_v, r) => (
-      <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={!!r.q.active} title="Include in runs" onClick={(e) => e.stopPropagation()}
-        onChange={(e) => run('t', () => api(`/questions/${r.q.id}`, { method: 'PUT', body: { active: e.target.checked } })).then(refresh)} />
+    { key: 'active', header: 'On', width: 64, render: (_v, r) => (
+      <span onClick={(e) => e.stopPropagation()} className="inline-flex" title="Include in runs">
+        <Switch checked={!!r.q.active} aria-label="Include in runs" onCheckedChange={(v) => run('t', () => api(`/questions/${r.q.id}`, { method: 'PUT', body: { active: v } })).then(refresh)} />
+      </span>
     ) },
     { key: 'q.text', header: 'Question', sortable: true, sortValue: (r) => r.q.text, render: (_v, r) => (
       <div className={r.q.parent_id ? 'pl-4 text-muted-foreground' : ''}>
         <a href={href('p', id, 'q', r.q.id)} className="no-underline hover:underline" onClick={(e) => e.stopPropagation()}>{r.q.parent_id ? '↳ ' : ''}{r.q.text}</a>
         {(r.q.ignored || r.branded) && <div className="mt-0.5 flex gap-1">{r.q.ignored ? <Pill tone="default" title="Still runs, but excluded from visibility, share of voice and other reports">ignored in reports</Pill> : null}{r.branded && !r.q.ignored ? <Pill tone="warn" title="Names your brand, so every answer will mention you">branded</Pill> : null}</div>}
-        {r.q.target_url && <div className="truncate text-[11.5px] text-muted-foreground">→ {r.q.target_url}</div>}
+        {r.q.target_url && <div className="truncate text-xs text-muted-foreground">→ {r.q.target_url}</div>}
       </div>
     ) },
     { key: 'q.tags', header: 'Tags', sortable: true, sortValue: (r) => r.q.tags, render: (_v, r) => <div className="flex flex-wrap gap-1">{r.q.tags.split(',').map((t: string) => t.trim()).filter(Boolean).map((t: string) => <Pill key={t}>{t}</Pill>)}</div> },
@@ -70,7 +73,7 @@ export function Questions({ id, project, onChange }: { id: number; project: any;
 
   return (
     <>
-      <div className="mb-4 rounded-lg border border-border bg-card p-4">
+      <div className="mb-4 rounded-2xl border bg-card p-4">
         <Field label="Add questions" hint="One per line, phrased the way a customer would ask an AI assistant.">
           <Textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder={'What’s the best tool for …?\nHow do I …?'} />
         </Field>
@@ -88,13 +91,13 @@ export function Questions({ id, project, onChange }: { id: number; project: any;
       </div>
 
       {brandedActive.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-[#efd4a5] bg-comp-soft px-3 py-2 text-[13px] text-[#6b3f05]">
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning/8 px-3 py-2 text-sm text-warning-foreground">
           <span>{brandedActive.length} question{brandedActive.length > 1 ? 's name' : ' names'} {project.name} directly, so every answer mentions you and visibility is inflated.</span>
           <Button size="sm" onClick={() => run('bulk', () => api('/questions/bulk', { body: { action: 'ignore', ids: brandedActive.map((r) => r.q.id) } }), `Ignoring ${brandedActive.length} branded question${brandedActive.length > 1 ? 's' : ''} in reports`).then(refresh)}>Ignore branded questions</Button>
         </div>
       )}
       {selected.length > 0 && (
-        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent px-3 py-2 text-[13px]">
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-accent px-3 py-2 text-sm">
           <strong>{selected.length} selected</strong>
           <Button size="sm" onClick={() => bulk('activate')}>Turn on</Button>
           <Button size="sm" onClick={() => bulk('deactivate')}>Turn off</Button>
@@ -131,7 +134,7 @@ function EditModal({ q, onClose, onSaved, toast }: any) {
         <Field label="Tags"><Input value={v.tags} onChange={(e) => setV({ ...v, tags: e.target.value })} /></Field>
         <Field label="Target page" hint="the page you want AI to cite for this question"><Input value={v.target_url || ''} onChange={(e) => setV({ ...v, target_url: e.target.value })} placeholder="https://…" /></Field>
         <Check className="mb-3" label={<>Ignore in reports <span className="text-muted-foreground">— keeps running (and fact-checking), but excluded from visibility, share of voice and other metrics</span></>} checked={!!v.ignored} onChange={(e) => setV({ ...v, ignored: e.target.checked })} />
-        <p className="text-[12.5px] text-muted-foreground">Editing keeps previous answers. For a materially different question, add a new one instead.</p>
+        <p className="text-xs text-muted-foreground">Editing keeps previous answers. For a materially different question, add a new one instead.</p>
       </>}
     </Modal>
   );
@@ -163,8 +166,8 @@ function SuggestModal({ id, open, onClose, onAdded }: { id: number; open: boolea
         <div className="flex flex-col divide-y divide-border">
           {items.map((q, i) => (
             <label key={i} className="flex cursor-pointer gap-3 py-2">
-              <input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={picked.has(i)} onChange={() => setPicked((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n; })} />
-              <div><div>{q.text}</div><div className="mt-0.5 flex flex-wrap gap-1.5 text-[12px] text-muted-foreground">{q.tags && <Pill>{q.tags}</Pill>}{q.why}</div></div>
+              <Checkbox className="mt-0.5" checked={picked.has(i)} onCheckedChange={() => setPicked((s) => { const n = new Set(s); n.has(i) ? n.delete(i) : n.add(i); return n; })} />
+              <div><div>{q.text}</div><div className="mt-0.5 flex flex-wrap gap-1.5 text-xs text-muted-foreground">{q.tags && <Pill>{q.tags}</Pill>}{q.why}</div></div>
             </label>
           ))}
         </div>

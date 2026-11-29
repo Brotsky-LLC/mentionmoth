@@ -57,7 +57,7 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
   return (
     <Modal open={open} onClose={onClose} title="Run questions" wide
       footer={<>
-        <span className="mr-auto self-center text-[12.5px] text-muted-foreground">
+        <span className="mr-auto self-center text-xs text-muted-foreground">
           {est ? <>{est.calls} calls ({est.questions} q × {est.models} models{est.personas > 1 ? ` × ${est.personas} personas` : ''}{est.samples > 1 ? ` × ${est.samples} samples` : ''}) · est. ~{money(est.cost)}{status?.key?.limit ? '' : ''}</> : estErr || '…'}
         </span>
         <Button onClick={onClose}>Cancel</Button>
@@ -75,7 +75,7 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
           {scope === 'tags' && <div className="-mt-1.5 mb-3.5 flex flex-wrap gap-x-4 gap-y-1">{allTags.map((t) => <Check key={t} label={t} checked={tags.includes(t)} onChange={() => toggle(tags, t, setTags)} />)}</div>}
           <Field label="Models" hint={`${modelIds.length}/${models.length}`}>
             <div className="max-h-48 overflow-auto rounded-md border border-border px-2.5 py-1.5">
-              {models.map((m) => <Check key={m.id} className="py-1" label={<>{m.name} <span className="font-mono text-[11px] text-muted-foreground">{m.id}</span></>} checked={modelIds.includes(m.id)} onChange={() => toggle(modelIds, m.id, setModelIds)} />)}
+              {models.map((m) => <Check key={m.id} className="py-1" label={<>{m.name} <span className="font-mono text-xs text-muted-foreground">{m.id}</span></>} checked={modelIds.includes(m.id)} onChange={() => toggle(modelIds, m.id, setModelIds)} />)}
             </div>
           </Field>
         </div>
@@ -95,7 +95,7 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
             </Field>
           )}
           {(overRun || overMonth) && (
-            <div className="rounded-md border border-[#efd4a5] bg-comp-soft p-3 text-[12.5px] text-[#6b3f05]">
+            <div className="rounded-md border border-warning/30 bg-warning/8 p-3 text-xs text-warning-foreground">
               {overRun && <div>Estimate exceeds this project's per-run cap of {money(p.budget_run)}.</div>}
               {overMonth && <div>This month's spend ({money(est.month_spend)}) plus this run would exceed the {money(p.budget_month)} monthly cap.</div>}
               <Check className="mt-2" label="Override budget for this run" checked={force} onChange={(e) => setForce(e.target.checked)} />

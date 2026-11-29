@@ -16,9 +16,9 @@ export function Home({ onNew }: { onNew: () => void }) {
       <PageHead title="All projects" sub="Headline numbers from the latest answer to each question × model." actions={<Button onClick={onNew} icon={<Plus className="size-4" />}>New project</Button>} />
       <div className="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-3.5">
         {projects.map((p) => (
-          <a key={p.id} href={href('p', p.id)} className="block rounded-lg border border-border bg-card p-4 no-underline hover:border-ring">
+          <a key={p.id} href={href('p', p.id)} className="block rounded-2xl border bg-card p-4 no-underline hover:border-ring">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0"><div className="truncate text-[16px] font-semibold">{p.name}</div><div className="truncate text-[12.5px] text-muted-foreground">{p.description || `${p.questions} questions`}</div></div>
+              <div className="min-w-0"><div className="truncate text-base font-semibold">{p.name}</div><div className="truncate text-xs text-muted-foreground">{p.description || `${p.questions} questions`}</div></div>
               <Sparkline values={p.trend.map((t: any) => t.visibility)} />
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2">
@@ -26,7 +26,7 @@ export function Home({ onNew }: { onNew: () => void }) {
               <Stat label="Recommended" value={pct(p.kpis.recommended_rate)} />
               <Stat label="Avg position" value={p.kpis.avg_position ? `#${p.kpis.avg_position.toFixed(1)}` : '—'} />
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
               {p.last_run ? <Pill tone={p.last_run.status === 'running' ? 'info' : 'default'}>Last run {ago(p.last_run.created_at)}</Pill> : <Pill>Never run</Pill>}
               {p.schedule?.freq && p.schedule.freq !== 'off' && <Pill tone="ok"><CalendarClock className="size-3" /> {p.schedule.freq}</Pill>}
               {p.open_actions > 0 && <Pill tone="warn"><ListTodo className="size-3" /> {p.open_actions} actions</Pill>}
@@ -39,5 +39,5 @@ export function Home({ onNew }: { onNew: () => void }) {
   );
 }
 const Stat = ({ label, value }: { label: string; value: string }) => (
-  <div><div className="text-[11.5px] text-muted-foreground">{label}</div><div className="text-[19px] font-semibold tabular-nums">{value}</div></div>
+  <div><div className="text-xs text-muted-foreground">{label}</div><div className="text-xl font-semibold tabular-nums">{value}</div></div>
 );

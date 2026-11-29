@@ -34,7 +34,7 @@ export function Table<T extends { id: string }>({
   const allSelected = rows.length > 0 && rows.every((r) => sel.includes(r.id));
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card [&_table]:text-[13px]">
+    <div className="overflow-hidden rounded-2xl border bg-card [&_table]:text-sm">
       <DataTableCore<T>
         data={sorted}
         columns={columns}

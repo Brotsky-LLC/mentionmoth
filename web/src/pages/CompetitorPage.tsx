@@ -3,7 +3,7 @@ import { href } from '../lib/router';
 import { fmtDay, pct } from '../lib/format';
 import { Bars, Legend, LineChart } from '../components/charts';
 import { Table } from '../components/Table';
-import { Card, CardHead, ErrorBox, Kpi, Loading, Pill } from '../components/ui';
+import { Card, CardHead, Crumbs, ErrorBox, Kpi, Loading, Pill } from '../components/ui';
 
 // Competitor profile (#18)
 export function CompetitorPage({ id, name }: { id: number; name: string }) {
@@ -17,8 +17,8 @@ export function CompetitorPage({ id, name }: { id: number; name: string }) {
   return (
     <>
       <div className="mb-4">
-        <div className="mb-1 text-[12.5px] text-muted-foreground"><a href={href('p', id, 'reports', 'competitors')} className="no-underline hover:text-foreground">Competitors</a> / {d.name}</div>
-        <h1 className="text-[21px] font-semibold">{d.name}</h1>
+        <Crumbs items={[{ label: 'Competitors', href: href('p', id, 'reports', 'competitors') }, { label: d.name }]} />
+        <h1 className="text-2xl font-semibold">{d.name}</h1>
         <div className="mt-1.5 flex flex-wrap gap-1.5">{d.terms.map((t: string) => <Pill key={t}>{t}</Pill>)}{!d.tracked && <Pill tone="warn">not a tracked competitor</Pill>}</div>
       </div>
       <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-4">

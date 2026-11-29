@@ -1,0 +1,1 @@
+Vendored from https://github.com/cosscom/ui (packages/ui/src), MIT. Imports keep the @coss/ui/* paths, aliased to web/src/coss in vite.config.ts and tsconfig.json, so files can be re-synced from upstream.
