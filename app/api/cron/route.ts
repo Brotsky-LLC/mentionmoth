@@ -4,8 +4,8 @@ import { cronTick } from '../../../lib/cron';
 import { start } from 'workflow/api';
 import { runAnswers } from '../../../workflows/run-answers';
 // Runs go to Vercel Workflow when available (lib/runner.launch). start() lives here, in an entrypoint, so withWorkflow() finds it.
-const g = globalThis as unknown as { __mmLaunchWorkflow?: (runId: number, ids: number[], concurrency: number) => Promise<string> };
-g.__mmLaunchWorkflow ||= async (runId, ids, concurrency) => (await start(runAnswers, [runId, ids, concurrency])).runId;
+const g = globalThis as unknown as { __mmLaunchWorkflow?: (runId: number, lanes: number[][], perLane: number) => Promise<string> };
+g.__mmLaunchWorkflow ||= async (runId, lanes, perLane) => (await start(runAnswers, [runId, lanes, perLane])).runId;
 
 
 export const runtime = 'nodejs';

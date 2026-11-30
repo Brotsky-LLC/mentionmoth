@@ -12,7 +12,7 @@ let disabled = false; // the server said realtime is off: stop asking for this p
 let clientPromise: Promise<any> | null = null;
 let clientUrl = '';
 
-const seal = (topic: LiveTopic, id?: number | null) =>
+const seal = (topic: LiveTopic, id?: string | null) =>
   api<SealResponse>('/realtime/seal', { body: { topic, id: id ?? undefined } });
 
 async function getClient(url: string) {
@@ -31,7 +31,7 @@ function resetClient(c: any) {
  * Subscribe to a live topic. `onChange` runs when its rows change (at most about once a second while they keep
  * changing). Pass `enabled: false` (or a null id for an id topic) to stay idle.
  */
-export function useLive(topic: LiveTopic, id: number | null | undefined, onChange: () => void, enabled = true) {
+export function useLive(topic: LiveTopic, id: string | null | undefined, onChange: () => void, enabled = true) {
   const [live, setLive] = useState(false);
   const cb = useRef(onChange);
   cb.current = onChange;

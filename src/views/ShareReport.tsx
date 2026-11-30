@@ -6,11 +6,11 @@ import { ago, copy, fmtDay } from '../lib/format';
 import { ReportDocument, type ReportData } from '../components/ReportDocument';
 import { Button, ErrorBox, Field, Input, Loading, Modal, Pill, Select, useAction, useToast } from '../components/ui';
 
-type Share = { id: number; token: string; label: string; created_by: string | null; created_at: string; expires_at: string | null; revoked_at: string | null; last_viewed_at: string | null; views: number; active: boolean };
+type Share = { id: string; token: string; label: string; created_by: string | null; created_at: string; expires_at: string | null; revoked_at: string | null; last_viewed_at: string | null; views: number; active: boolean };
 export const shareUrl = (token: string) => `${location.origin}/r/${token}`;
 
 // Shareable / printable report (#15): print to PDF from the browser, or share a public read-only link.
-export function ShareReport({ id }: { id: number }) {
+export function ShareReport({ id }: { id: string }) {
   const r = useApi<ReportData>(`/projects/${id}/report`);
   const [sharing, setSharing] = useState(false);
   if (r.error) return <ErrorBox error={r.error} />;
@@ -30,11 +30,11 @@ export function ShareReport({ id }: { id: number }) {
   );
 }
 
-function ShareLinks({ id, open, onClose }: { id: number; open: boolean; onClose: () => void }) {
+function ShareLinks({ id, open, onClose }: { id: string; open: boolean; onClose: () => void }) {
   const shares = useApi<Share[]>(open ? `/projects/${id}/shares` : null);
   const [label, setLabel] = useState('');
   const [days, setDays] = useState('');
-  const [confirming, setConfirming] = useState<number | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const { busy, run } = useAction();
   const toast = useToast();
   const copyLink = async (s: Share) => {

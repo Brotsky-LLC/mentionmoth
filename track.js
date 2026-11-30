@@ -2,6 +2,7 @@
 // Headless runner for cron / CI:  node track.js [--project <id|name>] [--web] [--samples N] [--tag TAG] [--gaps]
 // The app also has a built-in scheduler (project Settings → Schedule); use this when you prefer cron.
 const fs = require('node:fs');
+const { randomUUID } = require('node:crypto');
 const path = require('node:path');
 if (fs.existsSync(path.join(__dirname, '.env'))) process.loadEnvFile(path.join(__dirname, '.env'));
 
@@ -16,17 +17,18 @@ const filter = arg('--project');
 
 (async () => {
   await db.init();
-  let projects = await db.prepare('SELECT * FROM projects ORDER BY id').all();
+  let projects = await db.prepare('SELECT * FROM projects ORDER BY seq').all();
   if (filter) projects = projects.filter((p) => String(p.id) === filter || p.name.toLowerCase() === filter.toLowerCase());
   if (!projects.length) { console.error('No matching projects.'); process.exit(1); }
 
   let failedAny = false;
   for (const p of projects) {
     try {
-      const { runId, total, done } = await startRun(p.id, {
+      const { runId, total, done, replayed } = await startRun(p.id, {
         webSearch: args.includes('--web'), samples: Number(arg('--samples') || 1), tags: arg('--tag') ? [arg('--tag')] : undefined,
-        gapsOnly: args.includes('--gaps'), trigger: 'cli',
+        gapsOnly: args.includes('--gaps'), trigger: 'cli', requestKey: arg('--request-key') ? `${arg('--request-key')}:${p.id}` : randomUUID(),
       });
+      if (replayed) { console.log(`▶ ${p.name}: existing run #${runId} (${total} calls)`); continue; }
       console.log(`▶ ${p.name}: run #${runId} (${total} calls)`);
       await done;
       const r = await db.prepare('SELECT * FROM runs WHERE id=?').get(runId);

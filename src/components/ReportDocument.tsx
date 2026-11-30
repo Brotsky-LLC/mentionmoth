@@ -13,9 +13,9 @@ export type ReportData = {
   trend: { created_at: string; visibility: number }[];
   per_model: { id: string; name: string; visibility: number | null }[];
   share_of_voice: { name: string; cells: number; you: boolean }[];
-  gaps: { question_id: number; question: string; competitors: string[] }[];
+  gaps: { question_id: string; question: string; competitors: string[] }[];
   outreach: { domain: string; answers_without_you: number }[];
-  latest: { id: number; created_at: string } | null;
+  latest: { id: string; number: number | null; created_at: string } | null;
 };
 
 /** The AI visibility report itself. Used by the signed-in Report page and the public share link (/r/<token>). */
@@ -50,7 +50,7 @@ export function ReportDocument({ data: r }: { data: ReportData }) {
         </section>
       )}
       <footer className="mt-8 border-t border-border pt-3 text-xs text-muted-foreground">
-        {r.latest ? <>Latest run #{r.latest.id} · {fmtDate(r.latest.created_at)} · </> : null}Models: {r.models.join(', ')}
+        {r.latest ? <>Latest run #{r.latest.number ?? r.latest.id} · {fmtDate(r.latest.created_at)} · </> : null}Models: {r.models.join(', ')}
       </footer>
     </article>
   );

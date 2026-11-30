@@ -23,7 +23,7 @@ export function Bars({ rows, max, format = pct, tone }: { rows: { key: string; l
   );
 }
 
-type Pt = { x: string; y: number | null; marker?: string; id?: number };
+type Pt = { x: string; y: number | null; marker?: string; id?: string };
 /** Multi-series line chart, 0–100% y axis, optional vertical markers (#38 model version changes). */
 export function LineChart({ series, height = 190, onPoint }: { series: { name: string; points: Pt[]; color?: string; bold?: boolean }[]; height?: number; onPoint?: (p: Pt) => void }) {
   const W = 820, H = height, L = 34, Rr = 12, T = 10, B = 26;
@@ -111,4 +111,4 @@ export function StackBar({ parts }: { parts: { label: string; value: number; col
   );
 }
 
-export const runLabel = (r: { id: number; created_at: string }) => `#${r.id} ${fmtDay(r.created_at)}`;
+export const runLabel = (r: { id: string; number?: number | null; created_at: string }) => `#${r.number ?? r.id} ${fmtDay(r.created_at)}`;

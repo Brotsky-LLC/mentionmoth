@@ -4,8 +4,8 @@ import { currentAccess } from '../../../lib/currentAccess';
 import { start } from 'workflow/api';
 import { runAnswers } from '../../../workflows/run-answers';
 // Runs go to Vercel Workflow when available (lib/runner.launch). start() lives here, in an entrypoint, so withWorkflow() finds it.
-const g = globalThis as unknown as { __mmLaunchWorkflow?: (runId: number, ids: number[], concurrency: number) => Promise<string> };
-g.__mmLaunchWorkflow ||= async (runId, ids, concurrency) => (await start(runAnswers, [runId, ids, concurrency])).runId;
+const g = globalThis as unknown as { __mmLaunchWorkflow?: (runId: number, lanes: number[][], perLane: number) => Promise<string> };
+g.__mmLaunchWorkflow ||= async (runId, lanes, perLane) => (await start(runAnswers, [runId, lanes, perLane])).runId;
 
 
 export const runtime = 'nodejs';
@@ -25,6 +25,6 @@ const handle = async (req: Request) => {
     }
   }
   const ok = access && access.ok ? access : null;
-  return dispatch(req, { admin: !!ok?.admin, email: ok?.email || (ok?.local ? 'local' : '') });
+  return dispatch(req, { admin: !!ok?.admin, email: ok?.email || (ok?.local ? 'local' : ''), orgId: ok?.orgId, orgAdmin: ok?.orgAdmin });
 };
 export { handle as GET, handle as POST, handle as PUT, handle as PATCH, handle as DELETE };

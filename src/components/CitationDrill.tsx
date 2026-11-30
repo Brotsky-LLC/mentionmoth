@@ -6,13 +6,13 @@ import { favicon, fmtDate, shortModel } from '../lib/format';
 import { Markdown } from './Markdown';
 import { Button, Loading, Pill } from './ui';
 
-type Item = { url: string; title: string; response_id: number; question_id: number; question: string; model_id: string; model: string; resolved_model?: string | null; you: boolean; at: string };
+type Item = { url: string; title: string; response_id: string; question_id: string; question: string; model_id: string; model: string; resolved_model?: string | null; you: boolean; at: string };
 
 /**
  * Drill-down for a cited domain or page: every exact URL that was cited, which answer cited it,
  * and the model's full response inline.
  */
-export function CitationDrill({ pid, items, project, groupByUrl = true }: { pid: number; items: Item[]; project: any; groupByUrl?: boolean }) {
+export function CitationDrill({ pid, items, project, groupByUrl = true }: { pid: string; items: Item[]; project: any; groupByUrl?: boolean }) {
   const groups = useMemo(() => {
     const m = new Map<string, { url: string; title: string; items: Item[] }>();
     for (const it of items) {
@@ -51,7 +51,7 @@ export function CitationDrill({ pid, items, project, groupByUrl = true }: { pid:
   );
 }
 
-function AnswerRow({ pid, it, project }: { pid: number; it: Item; project: any }) {
+function AnswerRow({ pid, it, project }: { pid: string; it: Item; project: any }) {
   const [open, setOpen] = useState(false);
   return (
     <li>
@@ -72,14 +72,14 @@ function AnswerRow({ pid, it, project }: { pid: number; it: Item; project: any }
   );
 }
 
-function ResponsePanel({ pid, it, project }: { pid: number; it: Item; project: any }) {
+function ResponsePanel({ pid, it, project }: { pid: string; it: Item; project: any }) {
   const { data: r, error } = useApi<any>(`/responses/${it.response_id}`);
   if (error) return <div className="px-10 pb-3 text-destructive text-sm">{error}</div>;
   if (!r) return <div className="px-10"><Loading label="Loading response…" /></div>;
   return (
     <div className="mx-4 mb-3 ms-10 rounded-lg border bg-background p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-mono text-muted-foreground">{r.model_id}{r.resolved_model && r.resolved_model !== r.model_id ? ` → ${shortModel(r.resolved_model)}` : ''} · run #{r.run_id}</span>
+        <span className="font-mono text-muted-foreground">{r.model_id}{r.resolved_model && r.resolved_model !== r.model_id ? ` → ${shortModel(r.resolved_model)}` : ''} · run #{r.run_number ?? r.run_id}</span>
         <Button size="sm" variant="ghost" onClick={() => (location.hash = href('p', pid, 'a', r.id))}>Open answer page →</Button>
       </div>
       <Markdown md={r.content || '(empty response)'} brand={project.brand_terms} competitors={project.competitor_terms.flatMap((c: any) => c.terms)} className="max-h-[480px] overflow-auto" />

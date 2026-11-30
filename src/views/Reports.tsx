@@ -17,7 +17,7 @@ const REPORTS: [string, string][] = [
   ['framing', 'How you’re described'], ['accuracy', 'Accuracy & broken links'], ['discovery', 'Competitor discovery'], ['cost', 'Cost'],
 ];
 
-export function Reports({ id, project, report, route }: { id: number; project: any; report: string; route: Route }) {
+export function Reports({ id, project, report, route }: { id: string; project: any; report: string; route: Route }) {
   const f = useFilters(route);
   const { data: s } = useApi<any>(`/projects/${id}/summary${filterQuery(f)}`);
   const fq = (extra: Record<string, any> = {}) => filterQuery(f, extra);
@@ -57,10 +57,10 @@ const Delta = ({ a, b, suffix = ' pts' }: { a?: number | null; b?: number | null
   if (d == null || Math.abs(d) < 0.5) return <span className="text-muted-foreground">no change</span>;
   return <span className={d > 0 ? 'text-hit' : 'text-destructive'}>{d > 0 ? <ArrowUpRight className="inline size-3.5" /> : <ArrowDownRight className="inline size-3.5" />}{Math.abs(d).toFixed(0)}{suffix}</span>;
 };
-const Q = ({ id, qid, text }: { id: number; qid: number; text: string }) => <a href={href('p', id, 'q', qid)} className="no-underline hover:underline" onClick={(e) => e.stopPropagation()}>{text}</a>;
+const Q = ({ id, qid, text }: { id: string; qid: string; text: string }) => <a href={href('p', id, 'q', qid)} className="no-underline hover:underline" onClick={(e) => e.stopPropagation()}>{text}</a>;
 
 // #1 digest
-function Digest({ id }: { id: number }) {
+function Digest({ id }: { id: string }) {
   const [days, setDays] = useState(7);
   const { data: d, loading } = useApi<any>(`/projects/${id}/reports/digest?days=${days}`);
   if (!d) return loading ? <Loading /> : null;
@@ -69,7 +69,7 @@ function Digest({ id }: { id: number }) {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="text-lg font-semibold">Digest</h2><div className="text-xs text-muted-foreground">Latest run #{d.latest.id} ({fmtDate(d.latest.created_at)}){d.baseline ? ` vs. run #${d.baseline.id} (${fmtDate(d.baseline.created_at)})` : ''}</div></div>
+        <div><h2 className="text-lg font-semibold">Digest</h2><div className="text-xs text-muted-foreground">Latest run #{d.latest.number ?? d.latest.id} ({fmtDate(d.latest.created_at)}){d.baseline ? ` vs. run #${d.baseline.number ?? d.baseline.id} (${fmtDate(d.baseline.created_at)})` : ''}</div></div>
         <Select value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={7}>vs. ~7 days ago</option><option value={30}>vs. ~30 days ago</option><option value={1}>vs. previous run</option></Select>
       </div>
       <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-4">
@@ -78,7 +78,7 @@ function Digest({ id }: { id: number }) {
         <Kpi label="Gained / lost" value={df ? <><span className="text-hit">+{df.gained.length}</span> / <span className="text-destructive">−{df.lost.length}</span></> : '—'} sub="question × model cells" />
         <Kpi label="Inaccurate claims" value={d.inaccuracies.length} sub={`${d.broken_links} broken links`} tone={d.inaccuracies.length ? 'down' : null} href={href('p', id, 'reports', 'accuracy')} />
       </div>
-      {d.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> AI summary of run #{d.latest.id}</span>} /><Markdown md={d.summary} /></Card>}
+      {d.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> AI summary of run #{d.latest.number ?? d.latest.id}</span>} /><Markdown md={d.summary} /></Card>}
       {df && (
         <div className="mb-4 grid gap-3.5 xl:grid-cols-2">
           <ChangeList id={id} title="Newly mentioning you" items={df.gained} tone="ok" />
@@ -96,7 +96,7 @@ function Digest({ id }: { id: number }) {
     </>
   );
 }
-function ChangeList({ id, title, items, tone }: { id: number; title: string; items: any[]; tone: 'ok' | 'err' }) {
+function ChangeList({ id, title, items, tone }: { id: string; title: string; items: any[]; tone: 'ok' | 'err' }) {
   return (
     <Card>
       <CardHead title={title} sub={String(items.length)} />
@@ -113,7 +113,7 @@ function ChangeList({ id, title, items, tone }: { id: number; title: string; ite
 }
 
 // #2 run diff
-function Diff({ id, route }: { id: number; route: Route }) {
+function Diff({ id, route }: { id: string; route: Route }) {
   const a = route.query.get('a') || '', b = route.query.get('b') || '';
   const runs = useApi<any[]>(`/projects/${id}/runs`);
   const { data: d, loading } = useApi<any>(`/projects/${id}/reports/diff?a=${a}&b=${b}`);
@@ -122,9 +122,9 @@ function Diff({ id, route }: { id: number; route: Route }) {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
         Compare
-        <Select value={a || d?.a || ''} onChange={(e) => setQuery({ a: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
+        <Select value={a || d?.a || ''} onChange={(e) => setQuery({ a: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.number ?? r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
         →
-        <Select value={b || d?.b || ''} onChange={(e) => setQuery({ b: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
+        <Select value={b || d?.b || ''} onChange={(e) => setQuery({ b: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.number ?? r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
       </div>
       {!d ? (loading ? <Loading /> : null) : d.empty ? <Empty title="Need two finished runs to compare" mote="think" /> : (
         <>
@@ -151,7 +151,7 @@ function Diff({ id, route }: { id: number; route: Route }) {
 }
 
 // #3 gaps
-function Gaps({ id, fq }: { id: number; fq: (e?: any) => string }) {
+function Gaps({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any[]>(`/projects/${id}/reports/gaps${fq()}`);
   const { busy, run } = useAction();
   if (!data) return loading ? <Loading /> : null;
@@ -175,7 +175,7 @@ function Gaps({ id, fq }: { id: number; fq: (e?: any) => string }) {
 }
 
 // #4 head-to-head
-function HeadToHead({ id, project, fq, route }: { id: number; project: any; fq: (e?: any) => string; route: Route }) {
+function HeadToHead({ id, project, fq, route }: { id: string; project: any; fq: (e?: any) => string; route: Route }) {
   const comp = route.query.get('competitor') || project.competitor_terms[0]?.name || '';
   const { data, loading } = useApi<any>(comp ? `/projects/${id}/reports/head-to-head${fq({ competitor: comp })}` : null);
   const [bucket, setBucket] = useState('');
@@ -211,7 +211,7 @@ function HeadToHead({ id, project, fq, route }: { id: number; project: any; fq: 
 }
 
 // #5 competitor trends
-function CompetitorTrends({ id, fq }: { id: number; fq: (e?: any) => string }) {
+function CompetitorTrends({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/competitor-trend${fq()}`);
   if (!data) return loading ? <Loading /> : null;
   if (data.runs.length < 1) return <Empty title="No runs yet" />;
@@ -220,7 +220,7 @@ function CompetitorTrends({ id, fq }: { id: number; fq: (e?: any) => string }) {
   return (
     <>
       <Card className="mb-4"><CardHead title="Share of answers mentioning each brand" sub="per run" /><LineChart series={series} height={240} /><Legend items={series.map((s: any) => ({ name: s.name, color: s.color, bold: s.bold }))} /></Card>
-      <Card><CardHead title={`Latest run #${last.id}`} />
+      <Card><CardHead title={`Latest run #${last.number ?? last.id}`} />
         <Bars rows={data.names.map((n: string, i: number) => ({ key: n, label: n, value: last.share[n], you: i === 0, href: i ? href('p', id, 'c', n) : undefined })).sort((a: any, b: any) => (b.value ?? 0) - (a.value ?? 0))} />
       </Card>
     </>
@@ -228,7 +228,7 @@ function CompetitorTrends({ id, fq }: { id: number; fq: (e?: any) => string }) {
 }
 
 // #6 heatmap
-function ModelHeatmap({ id, fq }: { id: number; fq: (e?: any) => string }) {
+function ModelHeatmap({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/heatmap${fq()}`);
   if (!data) return loading ? <Loading /> : null;
   if (!data.runs.length) return <Empty title="No runs yet" />;
@@ -236,7 +236,7 @@ function ModelHeatmap({ id, fq }: { id: number; fq: (e?: any) => string }) {
   return (
     <>
       <CardHead title="Visibility by model × run" sub="dashed-outline cells = model version changed since previous run" />
-      <Heatmap rows={data.models.map((m: any) => ({ key: m.id, label: m.name }))} cols={data.runs.map((r: any) => ({ key: String(r.id), label: <span title={fmtDate(r.created_at)}>#{r.id}{r.web_search ? ' 🌐' : ''}</span> }))}
+      <Heatmap rows={data.models.map((m: any) => ({ key: m.id, label: m.name }))} cols={data.runs.map((r: any) => ({ key: String(r.id), label: <span title={fmtDate(r.created_at)}>#{r.number ?? r.id}{r.web_search ? ' 🌐' : ''}</span> }))}
         value={(m, r) => byRun[r].visibility[m]} cellHref={(m, r) => `${href('p', id, 'runs', r)}`}
         cellTitle={(m, r) => byRun[r].versions[m] ? `Model: ${byRun[r].versions[m]}` : undefined} />
     </>
@@ -244,7 +244,7 @@ function ModelHeatmap({ id, fq }: { id: number; fq: (e?: any) => string }) {
 }
 
 // #7 by tag
-function ByTag({ id, fq }: { id: number; fq: (e?: any) => string }) {
+function ByTag({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any[]>(`/projects/${id}/reports/by-tag${fq()}`);
   if (!data) return loading ? <Loading /> : null;
   return (
@@ -263,7 +263,7 @@ function ByTag({ id, fq }: { id: number; fq: (e?: any) => string }) {
 
 // #8 positions
 const POS_COLORS: Record<string, string> = { '1': '#2f7d5b', '2': '#5c9e7e', '3': '#93c2a8', '4+': '#c7dfd0', 'not mentioned': '#e7e6e1' };
-function Positions({ id, fq, names }: { id: number; fq: (e?: any) => string; names?: any[] }) {
+function Positions({ id, fq, names }: { id: string; fq: (e?: any) => string; names?: any[] }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/positions${fq()}`);
   if (!data) return loading ? <Loading /> : null;
   const parts = (d: any) => Object.keys(POS_COLORS).map((k) => ({ label: k === 'not mentioned' ? 'not mentioned' : `#${k}`, value: d[k], color: POS_COLORS[k] }));
@@ -279,7 +279,7 @@ function Positions({ id, fq, names }: { id: number; fq: (e?: any) => string; nam
 }
 
 // #9 web on vs off
-function WebCompare({ id, fq }: { id: number; fq: (e?: any) => string }) {
+function WebCompare({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/web-compare${fq()}`);
   if (!data) return loading ? <Loading /> : null;
   if (!data.on.cells || !data.off.cells) return <Empty title="Run both kinds" mote="think">This report compares runs with web search off (training data) and on (live web). You have {data.off.cells ? 'off' : 'no off'} and {data.on.cells ? 'on' : 'no on'} runs so far.</Empty>;
@@ -307,7 +307,7 @@ function WebCompare({ id, fq }: { id: number; fq: (e?: any) => string }) {
 }
 
 // #10 citations, #35 outreach, #21 target pages
-function Citations({ id, fq, project }: { id: number; fq: (e?: any) => string; project: any }) {
+function Citations({ id, fq, project }: { id: string; fq: (e?: any) => string; project: any }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/citations${fq()}`);
   if (!data) return loading ? <Loading /> : null;
   if (!data.answers) return <Empty title="No web-search runs yet">Run with web search on to see which sources AI assistants cite.</Empty>;
@@ -356,7 +356,7 @@ function Citations({ id, fq, project }: { id: number; fq: (e?: any) => string; p
 }
 
 // #12 framing
-function Framing({ id, fq }: { id: number; fq: (e?: any) => string }) {
+function Framing({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/framing${fq()}`);
   if (!data) return loading ? <Loading /> : null;
   if (!data.mentioned) return <Empty title="No AI-scored mentions yet">Turn on AI scoring in Settings (on by default) and run, or score existing answers from the AI insights tab.</Empty>;
@@ -378,7 +378,7 @@ function Framing({ id, fq }: { id: number; fq: (e?: any) => string }) {
 }
 
 // #13 accuracy
-function Accuracy({ id, fq }: { id: number; fq: (e?: any) => string }) {
+function Accuracy({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/accuracy${fq()}`);
   if (!data) return loading ? <Loading /> : null;
   return (
@@ -401,7 +401,7 @@ function Accuracy({ id, fq }: { id: number; fq: (e?: any) => string }) {
 }
 
 // #28 competitor discovery
-function Discovery({ id, fq, project }: { id: number; fq: (e?: any) => string; project: any }) {
+function Discovery({ id, fq, project }: { id: string; fq: (e?: any) => string; project: any }) {
   const { data, loading, reload } = useApi<any[]>(`/projects/${id}/reports/discovery${fq()}`);
   const { busy, run } = useAction();
   if (!data) return loading ? <Loading /> : null;
@@ -418,7 +418,7 @@ function Discovery({ id, fq, project }: { id: number; fq: (e?: any) => string; p
 }
 
 // #14 cost
-function Cost({ id }: { id: number }) {
+function Cost({ id }: { id: string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/cost`);
   const months = useMemo(() => data?.byMonth || [], [data]);
   if (!data) return loading ? <Loading /> : null;

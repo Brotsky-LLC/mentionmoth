@@ -5,7 +5,7 @@ import { Download, Play, Printer } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
 import { href, type Route } from '../lib/router';
 import { money } from '../lib/format';
-import { Button, ErrorBox, LinkButton, Loading, PageHead, Tabs, useToast } from '../components/ui';
+import { Button, ErrorBox, LinkButton, Loading, Notice, PageHead, Tabs, useToast } from '../components/ui';
 import { Overview } from './Overview';
 import { Questions } from './Questions';
 import { QuestionPage } from './QuestionPage';
@@ -19,7 +19,7 @@ import { Actions } from './Actions';
 import { ProjectSettings } from './ProjectSettings';
 import { ShareReport } from './ShareReport';
 
-export function ProjectPage({ id, route }: { id: number; route: Route }) {
+export function ProjectPage({ id, route }: { id: string; route: Route }) {
   const sub = route.path[2] || 'overview';
   const { data: project, error, reload } = useApi<any>(`/projects/${id}/summary?persona=`, []);
   const runs = useApi<any[]>(`/projects/${id}/runs`);
@@ -31,7 +31,7 @@ export function ProjectPage({ id, route }: { id: number; route: Route }) {
   usePoll(() => { runs.reload(true); }, 2000, !!active && !liveRuns);
   const wasActive = useRef<number | null>(null);
   useEffect(() => {
-    if (active) { wasActive.current = active.id; return; }
+    if (active) { wasActive.current = active.number ?? active.id; return; }
     if (wasActive.current) { toast({ title: `Run #${wasActive.current} finished` }); wasActive.current = null; reload(true); }
   }, [active?.id, runs.data]);
 
@@ -60,22 +60,30 @@ export function ProjectPage({ id, route }: { id: number; route: Route }) {
       {active && (
         <div className="mb-4 flex items-center gap-3.5 rounded-lg border border-info/30 bg-info/8 px-4 py-2.5 text-info-foreground">
           <Mote pose="search" size={36} motion={['flutter']} className="-my-1.5" />
-          <a href={href('p', id, 'runs', active.id)} className="font-semibold no-underline">Run #{active.id}</a>
+          <a href={href('p', id, 'runs', active.id)} className="font-semibold no-underline">Run #{active.number ?? active.id}</a>
           <div className="h-1.5 flex-1 overflow-hidden rounded bg-info/16"><div className="h-full bg-info transition-all" style={{ width: `${(active.completed / active.total) * 100}%` }} /></div>
           <span className="tabular-nums">{active.completed}/{active.total}{active.failed ? ` · ${active.failed} failed` : ''} · {money(active.cost)}</span>
           <Button size="sm" onClick={() => api(`/runs/${active.id}/cancel`, { method: 'POST' }).then(() => toast({ title: 'Cancelling…' }))}>Cancel</Button>
         </div>
       )}
+      {p.archived_at && (
+        <Notice tone="info" className="mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2" data-testid="archived-notice">
+            <span>This project is archived: it's hidden from the sidebar and scheduled runs are off.</span>
+            <Button size="sm" onClick={() => api(`/projects/${id}/unarchive`, { body: {} }).then(() => { reload(true); toast({ title: `Restored ${p.name}` }); window.dispatchEvent(new Event('mm:projects-changed')); })}>Restore project</Button>
+          </div>
+        </Notice>
+      )}
       <Tabs items={tabs} active={tabKey} />
       {sub === 'overview' && <Overview id={id} route={route} onRun={() => setRunOpen(true)} />}
       {sub === 'questions' && <Questions id={id} project={p} onChange={() => reload(true)} />}
-      {sub === 'q' && <QuestionPage id={id} qid={Number(route.path[3])} project={p} />}
-      {sub === 'a' && <AnswerPage id={id} rid={Number(route.path[3])} />}
-      {sub === 'runs' && (route.path[3] ? <RunDetail id={id} runId={Number(route.path[3])} onChange={() => runs.reload(true)} /> : <Runs id={id} runs={runs.data || []} />)}
+      {sub === 'q' && <QuestionPage id={id} qid={route.path[3]} project={p} />}
+      {sub === 'a' && <AnswerPage id={id} rid={route.path[3]} />}
+      {sub === 'runs' && (route.path[3] ? <RunDetail id={id} runId={route.path[3]} onChange={() => runs.reload(true)} /> : <Runs id={id} runs={runs.data || []} />)}
       {sub === 'reports' && <Reports id={id} project={p} report={route.path[3] || 'digest'} route={route} />}
       {sub === 'c' && <CompetitorPage id={id} name={route.path[3]} />}
       {sub === 'ai' && <AIPage id={id} project={p} />}
-      {sub === 'actions' && <Actions id={id} actionId={route.path[3] ? Number(route.path[3]) : undefined} />}
+      {sub === 'actions' && <Actions id={id} actionId={route.path[3] || undefined} />}
       {sub === 'settings' && <ProjectSettings id={id} onSaved={() => reload(true)} />}
       <RunModal open={runOpen} onClose={() => setRunOpen(false)} project={project} onStarted={() => { setRunOpen(false); runs.reload(true); }} />
     </>

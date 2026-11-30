@@ -12,18 +12,18 @@ async function main(args) {
   const [command, label, projectIds, modeOrDays, days = '30', ...extra] = args;
   if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL explicitly to the intended instance. No default database is used by this CLI.');
   if (command === 'create' && label && projectIds && args.length <= 4) {
-    const grant = await createCredential({ label, projectIds: projectIds.split(',').map(Number), days: Number(modeOrDays ?? '30') });
+    const grant = await createCredential({ label, projectIds: projectIds.split(',').map((s) => s.trim()), days: Number(modeOrDays ?? '30') });
     console.log(JSON.stringify(grant)); // Only visible on creation; never stored in plaintext.
   } else if (command === 'create-writer' && label && projectIds && !extra.length
     && ['create', 'edit', 'create,edit'].includes(modeOrDays)) {
     const scopes = modeOrDays.split(',');
     const grant = await createCredential({
-      label, projectIds: projectIds === 'none' ? [] : projectIds.split(',').map(Number), days: Number(days),
+      label, projectIds: projectIds === 'none' ? [] : projectIds.split(',').map((s) => s.trim()), days: Number(days),
       canCreateProjects: scopes.includes('create'), canEditProjects: scopes.includes('edit'),
     });
     console.log(JSON.stringify(grant));
   } else if (command === 'revoke' && label && !projectIds) {
-    const revoked = await revokeCredential(Number(label));
+    const revoked = await revokeCredential(String(label).trim());
     console.log(revoked ? 'Credential revoked.' : 'No active credential found.');
     if (!revoked) process.exitCode = 1;
   } else if (command === 'list' && !label) {

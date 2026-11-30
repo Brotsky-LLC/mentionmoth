@@ -6,7 +6,7 @@ import { Table } from '../components/Table';
 import { Card, CardHead, Crumbs, ErrorBox, Kpi, Loading, Pill } from '../components/ui';
 
 // Competitor profile (#18)
-export function CompetitorPage({ id, name }: { id: number; name: string }) {
+export function CompetitorPage({ id, name }: { id: string; name: string }) {
   const { data: d, error } = useApi<any>(`/projects/${id}/competitors/${encodeURIComponent(name)}?persona=`);
   if (error) return <ErrorBox error={error} />;
   if (!d) return <Loading />;

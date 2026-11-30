@@ -9,6 +9,8 @@ const models = [
  ['anthropic/claude-haiku-5.5','Anthropic: Claude Haiku 5.5',now-86400*29,0.000001,0.000005],
  ['google/gemini-4-pro','Google: Gemini 4 Pro',now-86400*15,0.000002,0.000012],
  ['google/gemini-4-flash','Google: Gemini 4 Flash',now-86400*14,0.0000003,0.0000025],
+ ['google/gemini-4-flash-lite','Google: Gemini 4 Flash Lite',now-86400*13,0.0000001,0.0000004],
+ ['openai/gpt-6-astra-nano','OpenAI: GPT-6 Astra Nano',now-86400*9,0.00000005,0.0000004],
  ['x-ai/grok-5','xAI: Grok 5',now-86400*40,0.000003,0.000015],
  ['perplexity/sonar-pro-2','Perplexity: Sonar Pro 2',now-86400*50,0.000003,0.000015],
  ['deepseek/deepseek-v4.1','DeepSeek: V4.1',now-86400*45,0.0000005,0.000002],
@@ -58,6 +60,9 @@ http.createServer(async (req,res)=>{
              competitors:[{name:'Graphite',aliases:['graphite.dev']},{name:'Mergify',aliases:['mergify.com']},{name:'Aviator',aliases:['aviator.co']},{name:'Shipyard'}],
              facts:['Free for open source','$12/user/month for teams','Works with GitHub Actions']}
           : {name:dom.split('.')[0],description:'',brand_terms:[],competitors:[{name:'Graphite'}],facts:[]});
+      } else if(/"competitors":\[\{"name"/.test(q)){
+        const a=q.split('<<<')[1]||'';
+        content=JSON.stringify({competitors:['TrackTik','Silvertrac','Deputy','When I Work','MyGuardForce'].filter((t)=>a.includes(t.split(' ')[0])).map((t)=>({name:t,aliases:t==='TrackTik'?['Track Tik']:[]}))});
       } else if(/"questions"/.test(q)) content=JSON.stringify({questions:[{text:'What software do small security companies use for guard scheduling?',tags:'discovery',why:'High-intent buyer query'},{text:'TrackTik vs MyGuardForce for a 50-guard company?',tags:'comparison',why:'Direct comparison'}]});
       else if(/"variants"/.test(q)) content=JSON.stringify({variants:['Which guard management app is best?','Recommend software to run a security guard company','Top tools for managing security officers']});
       else if(/"actions"/.test(q)) content=JSON.stringify({actions:[{title:'Publish a guard scheduling comparison page',detail:'Three gap questions name TrackTik and Deputy instead of us.',kind:'content',impact:'high',question_id:3},{title:'Get listed on capterra.com security category',detail:'Most cited domain in answers without us.',kind:'outreach',impact:'medium',question_id:null}]});

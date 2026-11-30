@@ -16,7 +16,7 @@ async function seeded() {
     openrouter_api_key: 'sk-or-SECRET-KEY-123456', linear_api_key: 'lin_SECRET_KEY_9876',
   });
   const q = await makeQuestion(pid, 'Best widget maker?');
-  const run = Number((await db.prepare(`INSERT INTO runs (project_id, web_search, status, summary) VALUES (?,1,'done','Acme is **rising**.')`).run(pid)).lastInsertRowid);
+  const run = (await db.prepare(`INSERT INTO runs (project_id, web_search, status, summary) VALUES (?,1,'done','Acme is **rising**.')`).run(pid)).lastInsertRowid;
   await db.prepare(`INSERT INTO responses (run_id, project_id, question_id, model_id, status, content, brand_mentioned, citations)
     VALUES (?,?,?, 'test/share-a', 'ok', 'SECRET-RAW-ANSWER-TEXT', 1, ?)`).run(run, pid, q, JSON.stringify([{ url: 'https://reviews.example/widgets' }]));
   return pid;

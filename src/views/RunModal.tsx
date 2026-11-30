@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { money } from '../lib/format';
 import { Button, Check, Field, Input, Modal, Select, useToast } from '../components/ui';
@@ -7,7 +7,9 @@ import { useApp } from '../lib/app';
 // Run dialog: partial runs (#46), samples (#37), personas (#39), settings (#42), estimate + budgets (#47)
 export function RunModal({ open, onClose, project, onStarted }: { open: boolean; onClose: () => void; project: any; onStarted: () => void }) {
   const toast = useToast();
-  const { status } = useApp();
+  const { status, reloadStatus } = useApp();
+  const priorRequest = useRef<{ payload: string; id: string } | null>(null);
+  const quota = status?.free_quota;
   const [models, setModels] = useState<any[]>([]);
   const [modelIds, setModelIds] = useState<string[]>([]);
   const [web, setWeb] = useState(false);
@@ -44,11 +46,19 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
   }, [open, body, p?.id]);
 
   if (!p) return null;
+  const requestPayload = JSON.stringify([p.id, body]);
   const overRun = est && p.budget_run > 0 && est.cost > p.budget_run;
   const overMonth = est && p.budget_month > 0 && est.month_spend + est.cost > p.budget_month;
   const start = async () => {
     setStarting(true);
-    try { const r: any = await api(`/projects/${p.id}/runs`, { body }); toast({ title: `Run #${r.run_id} started (${r.total} calls)` }); onStarted(); }
+    if (priorRequest.current?.payload !== requestPayload) priorRequest.current = { payload: requestPayload, id: crypto.randomUUID() };
+    try {
+      const r: any = await api(`/projects/${p.id}/runs`, { body, idempotencyKey: priorRequest.current.id });
+      priorRequest.current = null;
+      toast({ title: r.replayed ? `Run #${r.run_number ?? r.run_id} was already started` : `Run #${r.run_number ?? r.run_id} started (${r.total} calls)` });
+      reloadStatus();
+      onStarted();
+    }
     catch (e: any) { toast({ title: e.message, variant: 'destructive' }); }
     finally { setStarting(false); }
   };
@@ -58,11 +68,18 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
     <Modal open={open} onClose={onClose} title="Run questions" wide
       footer={<>
         <span className="mr-auto self-center text-xs text-muted-foreground">
-          {est ? <>{est.calls} calls ({est.questions} q × {est.models} models{est.personas > 1 ? ` × ${est.personas} personas` : ''}{est.samples > 1 ? ` × ${est.samples} samples` : ''}) · est. ~{money(est.cost)}{status?.key?.limit ? '' : ''}</> : estErr || '…'}
+          {est ? <span data-testid="run-estimate">{est.calls} calls ({est.questions} q × {est.models} models{est.personas > 1 ? ` × ${est.personas} personas` : ''}{est.samples > 1 ? ` × ${est.samples} samples` : ''}) · est. ~{money(est.cost)}{est.tokens ? ` · ~${Math.round(est.tokens).toLocaleString()} tokens` : ''}
+            {est.sources && <span className="block" title="Same question on the same model uses what it cost before; otherwise the model's average answer; otherwise list prices.">
+              {est.sources.same_question ? `${est.sources.same_question} priced from past answers to the same question` : 'No past answers to these questions yet'}
+              {est.sources.model_history ? ` · ${est.sources.model_history} from each model's average` : ''}{est.sources.list_price ? ` · ${est.sources.list_price} from list prices` : ''}</span>}</span> : estErr || '…'}
         </span>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="primary" onClick={start} loading={starting} disabled={!est || !modelIds.length || ((overRun || overMonth) && !force)}>Start run</Button>
+        <Button variant="primary" onClick={start} loading={starting} disabled={!est || !modelIds.length || (quota?.remaining === 0 && priorRequest.current?.payload !== requestPayload) || ((overRun || overMonth) && !force)}>Start run</Button>
       </>}>
+      {quota && <p className="mb-3 text-sm text-muted-foreground">
+        {quota.remaining ? <>{quota.remaining} of {quota.limit} free runs remaining. This run uses one allowance and your organization’s OpenRouter key.</>
+          : <>No free runs remaining. Ask a platform admin to increase the allowance.</>}
+      </p>}
       <div className="grid gap-x-6 md:grid-cols-2">
         <div>
           <Field label="Questions">

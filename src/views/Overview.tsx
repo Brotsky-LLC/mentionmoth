@@ -44,7 +44,7 @@ export function FilterBar({ s, f }: { s: any; f: ReturnType<typeof useFilters> }
   );
 }
 
-export function Overview({ id, route, onRun }: { id: number; route: Route; onRun: () => void }) {
+export function Overview({ id, route, onRun }: { id: string; route: Route; onRun: () => void }) {
   const f = useFilters(route);
   const { data: s, loading } = useApi<any>(`/projects/${id}/summary${filterQuery(f)}`);
   if (!s) return loading ? <Loading /> : null;
@@ -141,7 +141,7 @@ export function Overview({ id, route, onRun }: { id: number; route: Route; onRun
 
 const Legend = ({ c, t }: { c: string; t: string }) => <span className="inline-flex items-center gap-1.5"><i className={cn('inline-block size-2.5 rounded-sm border', c)} />{t}</span>;
 
-function Cell({ c, pid }: { c: any; pid: number }) {
+function Cell({ c, pid }: { c: any; pid: string }) {
   if (!c) return <td className="p-1 text-center text-muted-foreground/50">·</td>;
   const tone = c.mentions ? 'bg-hit-soft text-hit' : c.competitor_names.length ? 'bg-comp-soft text-comp' : 'bg-miss-soft text-muted-foreground font-normal';
   const label = c.mentions
