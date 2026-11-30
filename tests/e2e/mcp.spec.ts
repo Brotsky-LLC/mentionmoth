@@ -72,3 +72,65 @@ test('an MCP client discovers reports, reads granted evidence, and cannot read o
     }
   }
 });
+
+test('a writer creates and edits only granted projects, without scheduling a run', async ({ baseURL, request }) => {
+  const url = new URL('/api/mcp', baseURL);
+  const name = process.env.E2E_DB_NAME || '';
+  if (!/^aqt_e2e_\d+_[a-z0-9]+$/.test(name)) throw new Error('Refusing to seed a non-test database.');
+  const dbUrl = new URL(process.env.TEST_DATABASE_URL || 'postgres://mentionmoth:mentionmoth@127.0.0.1:5433/postgres');
+  dbUrl.pathname = '/' + name;
+  const db = new pg.Client({ connectionString: dbUrl.href });
+  const client = new Client({ name: 'mentionmoth-writer-e2e', version: '1.0.0' });
+  const token = 'mm_mcp_' + randomBytes(32).toString('base64url');
+  const headers = { Authorization: 'Bearer ' + token };
+  await db.connect();
+  const projectIds: number[] = [];
+  let grantId: number | undefined;
+  try {
+    const existing = (await db.query("INSERT INTO projects (name,target_domain) VALUES ('Other project','scoped.example') RETURNING id")).rows[0].id;
+    projectIds.push(existing);
+    grantId = (await db.query(`
+      INSERT INTO mcp_read_tokens (label,token_hash,expires_at,can_create_projects,can_edit_projects)
+      VALUES ('writer fixture',$1,now()+interval '1 hour',1,1) RETURNING id
+    `, [createHash('sha256').update(token).digest('hex')])).rows[0].id;
+    await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers } }));
+    const { tools } = await client.listTools();
+    expect(tools.filter((t) => t.annotations?.readOnlyHint === false).map((t) => t.name).sort())
+      .toEqual(['add_draft_question', 'create_project', 'update_project_description']);
+    expect((await client.callTool({ name: 'list_projects' })).structuredContent).toMatchObject({ projects: [] });
+    const args = { name: 'New project', domain: 'SCOPED.example', requestKey: 'test-creation-key' };
+    const first = await client.callTool({ name: 'create_project', arguments: args });
+    expect(first.structuredContent).toMatchObject({ created: true, project: { name: 'New project', target_domain: 'scoped.example' } });
+    const project = first.structuredContent?.project as { id: number };
+    projectIds.push(project.id);
+    expect(project.id).not.toBe(existing);
+    const retry = await client.callTool({ name: 'create_project', arguments: args });
+    expect(retry.structuredContent).toMatchObject({ created: false, project: { id: project.id } });
+    expect((await client.callTool({ name: 'list_projects' })).structuredContent).toMatchObject({ projects: [{ id: project.id }] });
+    const outside = await client.callTool({ name: 'update_project_description', arguments: { projectId: existing, description: 'No' } });
+    expect(outside.isError).toBe(true);
+    expect((await client.callTool({ name: 'update_project_description', arguments: { projectId: project.id, description: 'Set by test' } })).structuredContent)
+      .toMatchObject({ project: { id: project.id, description: 'Set by test' } });
+    const prompt = { projectId: project.id, text: 'Which tools suit the test?' };
+    expect((await client.callTool({ name: 'add_draft_question', arguments: prompt })).structuredContent)
+      .toMatchObject({ created: true, question: { active: false } });
+    expect((await client.callTool({ name: 'add_draft_question', arguments: prompt })).structuredContent)
+      .toMatchObject({ created: false, question: { active: false } });
+    expect((await client.callTool({ name: 'list_tracked_questions', arguments: { projectId: project.id } })).structuredContent)
+      .toMatchObject({ items: [] });
+    expect((await client.callTool({ name: 'list_tracked_questions', arguments: { projectId: project.id, activeOnly: false } })).structuredContent)
+      .toMatchObject({ items: [{ text: prompt.text, active: false }] });
+    expect((await db.query('SELECT schedule FROM projects WHERE id=$1', [project.id])).rows[0].schedule).toBe('{}');
+    expect((await db.query('SELECT count(*)::int count FROM runs WHERE project_id=$1', [project.id])).rows[0].count).toBe(0);
+    await db.query('UPDATE mcp_read_tokens SET revoked_at=now() WHERE id=$1', [grantId]);
+    expect((await request.post(url.href, { headers, data: {} })).status()).toBe(401);
+  } finally {
+    await client.close();
+    try {
+      if (grantId) await db.query('DELETE FROM mcp_read_tokens WHERE id=$1', [grantId]);
+      if (projectIds.length) await db.query('DELETE FROM projects WHERE id=ANY($1)', [projectIds]);
+    } finally {
+      await db.end();
+    }
+  }
+});

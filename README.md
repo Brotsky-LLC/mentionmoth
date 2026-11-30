@@ -54,12 +54,12 @@ docker-compose database). Migrations in `lib/schema.js` run on startup. Coming f
 Postgres, `data/tracker.db` is imported automatically (ids kept; the SQLite file is left as a backup). To import by hand:
 `npm run db:import-sqlite [path/to/tracker.db] [--force]`.
 
-## Read-only MCP
+## MentionMoth MCP
 
 MentionMoth exposes a stateless Streamable HTTP MCP endpoint at `/api/mcp`. It is **off by default**. Set
 `MM_MCP_ENABLED=true` on the intended environment and use HTTPS outside localhost. Existing Clerk sign-in
 and web API permissions are unchanged. Today's app has no per-user organization or team memberships;
-each MCP credential is independently granted access to **only** its explicit project IDs.
+each MCP credential is independently granted access to **only** its explicit project IDs and projects it creates.
 
 After the instance has applied its migrations, an operator with database access can manage credentials.
 Set `DATABASE_URL` securely for the intended instance; store the token returned by `create` in your secret
@@ -68,9 +68,30 @@ store immediately. It is shown once and only its hash is kept in the database.
 ```bash
 npm run mcp:credential -- projects
 npm run mcp:credential -- create claude-code 1,2 30
+# Optional: isolated writer, with no access to existing projects:
+npm run mcp:credential -- create-writer claude-pilot none create,edit 7
+# Optional: edit only one existing project, without permission to create:
+npm run mcp:credential -- create-writer claude-editor 2 edit 7
 npm run mcp:credential -- list
 npm run mcp:credential -- revoke <credential-id>
 ```
+
+Credentials made with `create` always remain read-only, including existing credentials. To expose
+write tools to a permitted client, also set `MM_MCP_WRITE_ENABLED=true`. Turn it off to stop MCP writes
+without disabling reports. `create` and `edit` are independent capabilities on writer credentials.
+A create-capable credential never gains access to existing projects by creating one with the same domain.
+It gets access to its newly created projects only, with a maximum of 25 creations per credential; it can
+edit them only if it also has the edit capability. Do not use shared tokens across clients.
+
+| Write tool | Effect |
+| --- | --- |
+| `create_project` | Create an unscheduled project. Reuse the same request key and inputs on retry. |
+| `update_project_description` | Change the description within a granted project. |
+| `add_draft_question` | Save an inactive question. Matching existing text is left unchanged. Activate manually in the app. |
+
+These tools do not launch, schedule, or retry runs, call a model, fetch the domain, change credentials
+or budgets, publish reports, or delete data. This is an operator-managed, single-instance pilot, not an
+organization membership, OAuth, or interactive client consent flow.
 
 Use a different credential for each client, with the smallest project scope and lifetime (1–90 days).
 Revocation takes effect on the next request without a redeploy. MCP does not accept Clerk sessions,

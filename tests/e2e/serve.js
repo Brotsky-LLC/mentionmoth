@@ -36,6 +36,7 @@ const env = {
   DATABASE_URL: dbUrl,
   DATABASE_URL_UNPOOLED: dbUrl,
   MM_MCP_ENABLED: 'true',
+  MM_MCP_WRITE_ENABLED: 'true',
   OPENROUTER_BASE_URL: `http://127.0.0.1:${MOCK_PORT}/api/v1`,
   OPENROUTER_API_KEY: 'test-key',
   DISABLE_SCHEDULER: '1',
