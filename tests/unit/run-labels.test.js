@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 const { db, makeProject, makeQuestion } = require('./helpers');
-const { competitorTrend, heatmap, cost } = require('../../lib/reports');
+const { competitorTrend, competitorProfile, heatmap, cost } = require('../../lib/reports');
 const { runNumberLabel, runReference } = require('../../lib/runLabels');
 
 test('display labels never substitute an opaque ID for a missing run number', () => {
@@ -13,7 +13,7 @@ test('display labels never substitute an opaque ID for a missing run number', ()
 });
 
 test('report rows carry the persisted per-project number independently of links and filters', async () => {
-  const p = await makeProject();
+  const p = await makeProject({ competitor_terms: JSON.stringify([{ name: 'TrackTik', terms: ['TrackTik'] }]) });
   const q = await makeQuestion(p);
   const other = await makeProject();
   await db.prepare("INSERT INTO runs (project_id, status, number) VALUES (?, 'done', 7)").run(other);
@@ -27,5 +27,8 @@ test('report rows carry the persisted per-project number independently of links 
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({ id: newer, number: 7, web_search: 1 });
   }
+  const profile = await competitorProfile(p, 'TrackTik', { web: 'on', models: ['test/report-number'] });
+  expect(profile.trend).toHaveLength(1);
+  expect(profile.trend[0]).toMatchObject({ id: newer, number: 7 });
   expect((await cost(p)).byRun.map(({ id, number }) => [id, number])).toEqual([[newer, 7], [older, 4]]);
 });
