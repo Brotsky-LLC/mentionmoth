@@ -4,6 +4,7 @@ import { href } from '../lib/router';
 import { ago, pct } from '../lib/format';
 import { Sparkline } from '../components/charts';
 import { Button, Card, Empty, Loading, PageHead, Pill } from '../components/ui';
+import { ProjectIcon } from '../components/ProjectIcon';
 import { Mote } from '../components/mote/Mote';
 
 // Multi-project home (#49)
@@ -21,7 +22,10 @@ export function Home({ onNew }: { onNew: () => void }) {
         {projects.map((p) => (
           <a key={p.id} href={href('p', p.id)} className="block rounded-2xl border bg-card p-4 no-underline hover:border-ring">
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0"><div className="truncate text-base font-semibold">{p.name}</div><div className="truncate text-xs text-muted-foreground">{p.description || `${p.questions} questions`}</div></div>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <ProjectIcon project={p} />
+                <div className="min-w-0"><div className="truncate text-base font-semibold">{p.name}</div><div className="truncate text-xs text-muted-foreground">{p.description || `${p.questions} questions`}</div></div>
+              </div>
               <Sparkline values={p.trend.map((t: any) => t.visibility)} />
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2">

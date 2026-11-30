@@ -32,6 +32,14 @@ http.createServer(async (req,res)=>{
   // Fake websites for project auto-fill (SITE_FETCH_BASE=http://127.0.0.1:<port>/site): /site/<domain>
   if(req.url.startsWith('/site/')){
     const d=decodeURIComponent(req.url.slice(6));
+    if(d === 'fixture-project-icon.png') {
+      res.writeHead(200, {'content-type':'image/png'});
+      return res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP42uQJRAwQCgAzvgcBg4scogAAAABJRU5ErkJggg==', 'base64'));
+    }
+    if(d === 'icon-fixture.dev') {
+      res.writeHead(200, {'content-type':'text/html'});
+      return res.end('<head><link rel="icon" sizes="48x48" href="./fixture-project-icon.png"></head>' + 'x'.repeat(300_000));
+    }
     if(d.startsWith('down.')) { res.writeHead(503); return res.end('down'); }
     res.writeHead(200,{'content-type':'text/html'});
     return res.end(`<html><head><title>Shipyard — merge queues for busy teams</title><meta name="description" content="Shipyard keeps main green with a fast merge queue for GitHub."><style>.x{}</style></head><body><h1>Ship every PR without breaking main</h1><h2>Works with GitHub Actions</h2><p>Free for open source. $12/user/month for teams.</p><script>var secret=1</script></body></html>`);
