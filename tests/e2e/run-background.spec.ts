@@ -10,7 +10,7 @@ test('Start run closes the dialog at once and the run continues in the backgroun
   await request.post(`/api/projects/${p.id}/questions`, { data: { items: Array.from({ length: 12 }, (_, i) => ({ text: `Background question ${i + 1}?` })) } });
 
   await page.goto(`/app#/p/${p.id}`);
-  await page.getByRole('button', { name: 'Run questions' }).click();
+  await page.getByRole('button', { name: 'Run questions' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Run questions' });
   await expect(dialog.getByText(/24 calls/)).toBeVisible();
   const t0 = Date.now();
