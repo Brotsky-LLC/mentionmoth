@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Mote } from '../components/mote/Mote';
 import { RotateCcw, Sparkles } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
 import { href } from '../lib/router';
@@ -69,8 +70,23 @@ export function RunDetail({ id, runId, onChange }: { id: number; runId: number; 
           {r.status === 'running' && <Button onClick={() => api(`/runs/${r.id}/cancel`, { body: {} })}>Cancel</Button>}
         </div>
       </div>
+      <RunMote run={r} responses={data.responses} />
       {r.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> Summary</span>} /><Markdown md={r.summary} /></Card>}
       <Table label="Run answers" rows={rows} columns={columns} onRowClick={(x) => (location.hash = href('p', id, 'a', x.id))} />
     </>
+  );
+}
+
+/** Mote on a finished run that found mentions. (While a run is going, the project's run banner shows Mote searching.)
+ *  The text next to Mote states the result, so the art stays decorative. Nothing for runs without mentions. */
+function RunMote({ run, responses }: { run: any; responses: any[] }) {
+  const answered = responses.filter((x) => x.status === 'ok');
+  const mentioned = answered.filter((x) => x.brand_mentioned).length;
+  if (run.status !== 'done' || mentioned === 0) return null;
+  return (
+    <div className="mb-4 flex items-center gap-3 rounded-lg border border-success/30 bg-success/8 px-4 py-2.5 text-sm" data-testid="run-mote">
+      <Mote pose="found" size={44} motion={['blink']} />
+      <span><strong>Mentioned in {mentioned} of {answered.length} answers.</strong></span>
+    </div>
   );
 }

@@ -4,13 +4,14 @@ import { href } from '../lib/router';
 import { ago, pct } from '../lib/format';
 import { Sparkline } from '../components/charts';
 import { Button, Card, Empty, Loading, PageHead, Pill } from '../components/ui';
+import { Mote } from '../components/mote/Mote';
 
 // Multi-project home (#49)
 export function Home({ onNew }: { onNew: () => void }) {
   const { data, loading } = useApi<{ projects: any[] }>('/home');
   if (loading && !data) return <Loading />;
   const projects = data?.projects || [];
-  if (!projects.length) return <Empty title="Track what AI says about your projects" action={<Button variant="primary" onClick={onNew} icon={<Plus className="size-4" />}>Create your first project</Button>}>Create a project, add the questions your customers ask AI assistants, pick the models to watch, and run.</Empty>;
+  if (!projects.length) return <Empty media={<Mote pose="hello" size={120} motion={['wave', 'blink']} />} title="Track what AI says about your projects" action={<Button variant="primary" onClick={onNew} icon={<Plus className="size-4" />}>Create your first project</Button>}>Create a project, add the questions your customers ask AI assistants, pick the models to watch, and run.</Empty>;
   return (
     <>
       <PageHead title="All projects" sub="Headline numbers from the latest answer to each question × model." actions={<Button onClick={onNew} icon={<Plus className="size-4" />}>New project</Button>} />

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Mote } from '../components/mote/Mote';
 import { Download, Play, Printer } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
 import { href, type Route } from '../lib/router';
@@ -55,6 +56,7 @@ export function ProjectPage({ id, route }: { id: number; route: Route }) {
       />
       {active && (
         <div className="mb-4 flex items-center gap-3.5 rounded-lg border border-info/30 bg-info/8 px-4 py-2.5 text-info-foreground">
+          <Mote pose="search" size={36} motion={['flutter']} className="-my-1.5" />
           <a href={href('p', id, 'runs', active.id)} className="font-semibold no-underline">Run #{active.id}</a>
           <div className="h-1.5 flex-1 overflow-hidden rounded bg-info/16"><div className="h-full bg-info transition-all" style={{ width: `${(active.completed / active.total) * 100}%` }} /></div>
           <span className="tabular-nums">{active.completed}/{active.total}{active.failed ? ` · ${active.failed} failed` : ''} · {money(active.cost)}</span>

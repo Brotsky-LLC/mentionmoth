@@ -410,3 +410,26 @@ mark.c { @apply rounded-sm bg-amber-100 px-0.5 text-amber-900 dark:bg-amber-500/
 .mm-wing-l { --mm-flap-skew: -6deg; }
 .mm-wing-r { --mm-flap-skew: 6deg; }
 @media (prefers-reduced-motion: reduce) { .mm-moth.is-flapping .mm-wing { animation: none; } }
+
+/* Mote, the mascot (src/components/mote/Mote.tsx). Motion is borrowed from the kit's mote-animated.svg and only
+   runs where a placement opts in; parts are addressed by the kit's group names (data-part). */
+.mote { position: relative; display: inline-block; flex: none; vertical-align: middle; }
+.mote-layer { position: absolute; inset: 0; display: block; overflow: visible; opacity: 1; transition: opacity 240ms ease; }
+@starting-style { .mote-layer { opacity: 0; } }
+.mote-layer[data-leaving] { opacity: 0; }
+.mote [data-part="mote"] { transform-box: view-box; transform-origin: 160px 160px; }
+.mote [data-part="wings"] { transform-box: view-box; transform-origin: 160px 155px; }
+.mote [data-part="arm-right"] { transform-box: view-box; transform-origin: 195px 207px; }
+.mote [data-part="eye-left"], .mote [data-part="eye-right"] { transform-box: fill-box; transform-origin: center; }
+.mote[data-motion~="bob"] [data-part="mote"] { animation: mote-bob 2.4s ease-in-out infinite; }
+.mote[data-motion~="flutter"] [data-part="wings"] { animation: mote-flutter .55s ease-in-out infinite; }
+.mote[data-motion~="wave"] [data-part="arm-right"] { animation: mote-wave 2.4s ease-in-out 2; }
+.mote[data-motion~="blink"] [data-part="eye-left"], .mote[data-motion~="blink"] [data-part="eye-right"] { animation: mote-blink 5s infinite; }
+@keyframes mote-bob { 50% { transform: translateY(-7px); } }
+@keyframes mote-flutter { 50% { transform: scaleX(.94); } }
+@keyframes mote-wave { 45%, 65% { transform: rotate(-8deg); } 55%, 75% { transform: rotate(8deg); } }
+@keyframes mote-blink { 0%, 47%, 53%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .mote [data-part] { animation: none !important; }
+  .mote-layer { transition: none; }
+}

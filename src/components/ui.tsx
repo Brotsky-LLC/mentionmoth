@@ -12,7 +12,7 @@ import { Select as CossSelect, SelectItem, SelectPopup, SelectTrigger, SelectVal
 import { Dialog, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from '@coss/ui/components/dialog';
 import { Tabs as CossTabs, TabsList, TabsTab } from '@coss/ui/components/tabs';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@coss/ui/components/breadcrumb';
-import { Empty as CossEmpty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@coss/ui/components/empty';
+import { Empty as CossEmpty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@coss/ui/components/empty';
 import { Alert, AlertDescription } from '@coss/ui/components/alert';
 import { Spinner as CossSpinner } from '@coss/ui/components/spinner';
 import { ToastProvider as CossToastProvider, toastManager } from '@coss/ui/components/toast';
@@ -167,10 +167,10 @@ export function Tabs({ items, active }: { items: { key: string; label: ReactNode
 
 export const Spinner = ({ className }: { className?: string }) => <CossSpinner className={cn('text-muted-foreground', className)} />;
 export const Loading = ({ label = 'Loading…' }: { label?: string }) => <div className="flex items-center gap-2 py-12 text-muted-foreground"><Spinner /> {label}</div>;
-export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+export function Empty({ title, children, action, media }: { title: string; children?: ReactNode; action?: ReactNode; media?: ReactNode }) {
   return (
     <CossEmpty>
-      <EmptyHeader><EmptyTitle>{title}</EmptyTitle>{children && <EmptyDescription>{children}</EmptyDescription>}</EmptyHeader>
+      <EmptyHeader>{media && <EmptyMedia>{media}</EmptyMedia>}<EmptyTitle>{title}</EmptyTitle>{children && <EmptyDescription>{children}</EmptyDescription>}</EmptyHeader>
       {action && <EmptyContent>{action}</EmptyContent>}
     </CossEmpty>
   );
