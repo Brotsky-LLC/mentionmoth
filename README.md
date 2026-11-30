@@ -61,6 +61,12 @@ Postgres, `data/tracker.db` is imported automatically (rows get new ids and ever
 keep their OpenRouter model id and settings keep their key. Old numeric ids are kept in `legacy_ids`, so old links
 (`#/p/2/a/242`) redirect to the new ones and runs that were in progress during the switch still finish.
 
+**Public answer links.** Answers are private until an admin chooses **Share → Create public link**. The link publishes a
+read-only snapshot of one question, model, and answer. **Add project context** opts that link into displaying the
+project name, public HTTPS homepage, and whether the snapshot mentions the project. An admin can add or hide this
+context without changing the link; existing links are not enriched automatically. **Debug with AI** is copy-only
+and does not send the snapshot to a provider.
+
 ## MentionMoth MCP
 
 MentionMoth exposes a stateless Streamable HTTP MCP endpoint at `/api/mcp`. It is **off by default**. Set

@@ -28,3 +28,12 @@ test('project, question and answer are quoted on every line, separate from the e
   expect(prompt).toContain('### Question asked\n> Best project tracker?\n> For a small team?');
   expect(prompt).toEndWith('### AI answer (verbatim)\n> The answer opens here.\n> \n> ## A heading\n> - A bullet\n> Last line.');
 });
+
+test('a shared homepage is quoted as project context, not mixed into the instructions', () => {
+  const prompt = buildAnswerDebugPrompt({
+    instruction: 'Compare alternatives.', project: 'MyGuardForce',
+    website: 'https://myguardforce.com/', question: 'Which tools help?', answer: 'A competitor.',
+  });
+  expect(prompt).toContain('### Project\n> MyGuardForce\n> Website: https://myguardforce.com/');
+  expect(prompt).toStartWith('## My instructions\n\nCompare alternatives.');
+});

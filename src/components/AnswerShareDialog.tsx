@@ -10,12 +10,14 @@ type ShareState = {
   canManage: boolean;
   canPublish: boolean;
   token?: string;
+  includesProjectContext?: boolean;
 };
 
 export function AnswerShareDialog({ projectId, answerId, onClose }: { projectId: string; answerId: string; onClose: () => void }) {
   const endpoint = `/projects/${encodeURIComponent(projectId)}/answers/${encodeURIComponent(answerId)}/share`;
   const { data, setData, error, loading } = useApi<ShareState>(endpoint);
-  const [confirm, setConfirm] = useState<'publish' | 'revoke' | null>(null);
+  const [confirm, setConfirm] = useState<'publish' | 'revoke' | 'context' | null>(null);
+  const [includeProjectContext, setIncludeProjectContext] = useState(false);
   const { busy, run } = useAction();
   const toast = useToast();
   const privateUrl = `${location.origin}/app${href('p', projectId, 'a', answerId)}`;
@@ -25,7 +27,14 @@ export function AnswerShareDialog({ projectId, answerId, onClose }: { projectId:
     catch { toast({ title: 'Could not copy automatically. Select and copy the URL.', variant: 'destructive' }); }
   };
   async function publish() {
-    const updated = await run('publish', () => api<ShareState>(endpoint, { body: { visibility: 'anyone', confirmed: true } }), 'Public link created');
+    const updated = await run('publish', () => api<ShareState>(endpoint, { body: { visibility: 'anyone', confirmed: true, includeProjectContext } }), 'Public link created');
+    if (updated) { setData(updated); setConfirm(null); }
+  }
+  async function updateProjectContext() {
+    const next = !data?.includesProjectContext;
+    const updated = await run('context', () => api<ShareState>(endpoint, {
+      method: 'PATCH', body: { token: data?.token, confirmed: true, includeProjectContext: next },
+    }), next ? 'Project context added' : 'Project context hidden');
     if (updated) { setData(updated); setConfirm(null); }
   }
   async function revoke() {
@@ -52,7 +61,11 @@ export function AnswerShareDialog({ projectId, answerId, onClose }: { projectId:
                     : confirm !== 'publish' && <Button size="sm" onClick={() => setConfirm('publish')}>Create public link</Button>}
                 {confirm === 'publish' && (
                   <div className="space-y-2" aria-live="polite">
-                    <p className="text-sm">Anyone who gets this link can read a snapshot of the question, model name, and answer text without signing in. No other answers, project settings, or internal scoring are included. Review the question and answer for anything sensitive before sharing. The link stays active until revoked or the answer is deleted.</p>
+                    <p className="text-sm">Anyone who gets this link can read a snapshot of the question, model name, and answer text without signing in. No other answers or internal scoring are included. Review the question and answer for anything sensitive before sharing. The link stays active until revoked or the answer is deleted.</p>
+                    <label className="flex items-start gap-2 text-sm">
+                      <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={includeProjectContext} onChange={(event) => setIncludeProjectContext(event.target.checked)} />
+                      Show the project name, website, and whether the answer mentions it. This also adds a copy-only Debug with AI button.
+                    </label>
                     <div className="flex flex-wrap gap-2">
                       <Button size="sm" variant="primary" loading={busy === 'publish'} onClick={publish}>Publish to anyone with the link</Button>
                       <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setConfirm(null)}>Cancel</Button>
@@ -67,9 +80,21 @@ export function AnswerShareDialog({ projectId, answerId, onClose }: { projectId:
                   <ShareUrl label="Public answer link" url={publicUrl} onCopy={() => copyLink(publicUrl, 'Public link copied')} />
                   <div className="mt-2 flex flex-wrap gap-2">
                     <LinkButton href={publicUrl} target="_blank" rel="noopener noreferrer"><ExternalLink className="size-3.5" /> Open public link</LinkButton>
-                    {confirm !== 'revoke' && <Button size="sm" variant="danger" onClick={() => setConfirm('revoke')}>Revoke public link</Button>}
+                    {!confirm && <Button size="sm" onClick={() => setConfirm('context')}>{data.includesProjectContext ? 'Hide project context' : 'Add project context'}</Button>}
+                    {!confirm && <Button size="sm" variant="danger" onClick={() => setConfirm('revoke')}>Revoke public link</Button>}
                   </div>
                 </> : <p className="text-sm text-muted-foreground">Only admins can copy or revoke the public link.</p>}
+                {confirm === 'context' && (
+                  <div className="mt-2 space-y-2" aria-live="polite">
+                    <p className="text-sm">{data.includesProjectContext
+                      ? 'Remove the project name, website, mention status, and Debug with AI button from this public page. The link and original answer stay the same.'
+                      : 'Anyone who has this link will see the project name, website, and whether the answer mentions it, with a copy-only Debug with AI button. The link and original answer stay the same.'}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="primary" loading={busy === 'context'} onClick={updateProjectContext}>{data.includesProjectContext ? 'Hide from this link' : 'Show on this public link'}</Button>
+                      <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setConfirm(null)}>Cancel</Button>
+                    </div>
+                  </div>
+                )}
                 {confirm === 'revoke' && (
                   <div className="mt-2 space-y-2" aria-live="polite">
                     <p className="text-sm">The public URL will stop working for everyone. The private answer stays available to your team.</p>
