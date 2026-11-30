@@ -250,6 +250,12 @@ docker-compose.yml   local Postgres
 Data lives in Postgres (Docker volume `pgdata`); back it up with `docker exec mentionmoth-db pg_dump -U mentionmoth mentionmoth > backup.sql`.
 Screenshots stay in `data/screenshots`, which is ignored by git.
 
+### Competitor history
+
+Completed runs show competitors named across all saved models and samples, with links to example answers. **Reports → Competitor history** charts how often each competitor appears by the UTC run date and lists its first and latest appearance. An observation means a model named the competitor, not that it independently verified the business. Historical tool-only observations are marked as candidates. Answers without scoring contribute tracked-name matches only; these reports do not rerun models.
+
+Competitors are saved as project records. Project administrators can explicitly ask the scoring model to find an icon (one request may charge OpenRouter). The app only accepts icons from verified same-site metadata. It serves safe SVG artwork as PNG and uses initials if no safe asset is available.
+
 ### Organization Stripe environments
 
 Platform admins can search the Clerk organization directory at **Admin → Organization billing** and save **Off**, **Sandbox**, or **Live** for each organization. New organizations default to Off. This does not change Clerk membership, tenant access to app data, or the free BYOK quota. The admin shows only whether mode-specific values are present and have the expected shape, not their values or verified payment readiness.

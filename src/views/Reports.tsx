@@ -10,18 +10,19 @@ import { Table, type Col } from '../components/Table';
 import { Button, Card, CardHead, Empty, Kpi, Loading, Pill, Select, useAction } from '../components/ui';
 import { FilterBar, filterQuery, useFilters } from './Overview';
 import { CitationDrill } from '../components/CitationDrill';
+import { CompetitorHistory } from './CompetitorHistory';
 
 const REPORTS: [string, string][] = [
   ['digest', 'Weekly digest'], ['diff', 'Run diff'], ['gaps', 'Gaps'], ['head-to-head', 'Head-to-head'], ['competitors', 'Competitor trends'],
   ['heatmap', 'Model heatmap'], ['tags', 'By tag'], ['positions', 'Positions'], ['web', 'Training vs. live web'], ['citations', 'Citations & outreach'],
-  ['framing', 'How you’re described'], ['accuracy', 'Accuracy & broken links'], ['discovery', 'Competitor discovery'], ['cost', 'Cost'],
+  ['framing', 'How you’re described'], ['accuracy', 'Accuracy & broken links'], ['discovery', 'Competitor discovery'], ['competitor-history', 'Competitor history'], ['cost', 'Cost'],
 ];
 
 export function Reports({ id, project, report, route }: { id: string; project: any; report: string; route: Route }) {
   const f = useFilters(route);
-  const { data: s } = useApi<any>(`/projects/${id}/summary${filterQuery(f)}`);
+  const { data: s } = useApi<any>(report === 'competitor-history' ? null : `/projects/${id}/summary${filterQuery(f)}`);
   const fq = (extra: Record<string, any> = {}) => filterQuery(f, extra);
-  const noFilter = ['digest', 'diff', 'cost'].includes(report);
+  const noFilter = ['digest', 'diff', 'cost', 'competitor-history'].includes(report);
   return (
     <div className="grid gap-5 lg:grid-cols-[200px_1fr]">
       <nav className="flex flex-col gap-0.5 lg:sticky lg:top-4 lg:self-start">
@@ -45,6 +46,7 @@ export function Reports({ id, project, report, route }: { id: string; project: a
         {report === 'framing' && <Framing id={id} fq={fq} />}
         {report === 'accuracy' && <Accuracy id={id} fq={fq} />}
         {report === 'discovery' && <Discovery id={id} fq={fq} project={project} />}
+        {report === 'competitor-history' && <CompetitorHistory key={id} projectId={id} />}
         {report === 'cost' && <Cost id={id} />}
       </div>
     </div>

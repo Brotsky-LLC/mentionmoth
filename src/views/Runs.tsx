@@ -10,6 +10,8 @@ import { Markdown } from '../components/Markdown';
 import { Table, type Col } from '../components/Table';
 import { Button, Card, CardHead, Crumbs, Empty, ErrorBox, Loading, Pill, useAction } from '../components/ui';
 
+import { RunCompetitors } from './CompetitorHistory';
+
 const statusTone = (s: string) => (s === 'done' || s === 'ok' ? 'ok' : s === 'running' ? 'info' : s === 'pending' ? 'warn' : 'err') as any;
 
 /** Pending reads as a warning at a glance: a solid amber badge, not the faint default tint. */
@@ -101,6 +103,7 @@ export function RunDetail({ id, runId, onChange }: { id: string; runId: string; 
       </div>
       <RunMote run={r} responses={data.responses} />
       {r.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> Summary</span>} /><Markdown md={r.summary} /></Card>}
+      {data.run.id === runId && r.status !== 'running' && <RunCompetitors key={runId} projectId={id} runId={runId} revision={[r.completed, r.failed, data.responses.length].join(':')} />}
       <Table label="Run answers" rows={rows} columns={columns} onRowClick={(x) => (location.hash = href('p', id, 'a', x.id))} />
     </>
   );
