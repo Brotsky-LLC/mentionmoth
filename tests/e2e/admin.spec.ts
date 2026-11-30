@@ -60,3 +60,17 @@ test('owners are locked in the table', async ({ page }) => {
   await expect(owner.getByRole('switch')).toBeDisabled();
   await expect(owner.getByRole('button', { name: /Remove/ })).toBeDisabled();
 });
+
+test('billing analytics distinguishes unattributed model costs from unknown org margin', async ({ page, request }) => {
+  const blocked = await request.get('/api/admin/billing/economics');
+  expect(blocked.status()).toBe(503); // Local unauthenticated owner shortcut is not allowed.
+  await page.route('**/api/admin/billing/economics', (route) => route.fulfill({
+    json: { currency: 'USD', windowDays: 30, unattributedModelCost: 12.34, orgRevenue: null, orgProviderCost: null },
+  }));
+  await page.goto('/admin');
+  const analytics = page.getByRole('region', { name: 'Billing analytics' });
+  await expect(analytics.getByText('Recorded model costs without an organization', { exact: false })).toBeVisible();
+  await expect(analytics.getByText('$12.34', { exact: true })).toBeVisible();
+  await expect(analytics.getByText(/margin aren’t available/)).toBeVisible();
+  await expect(analytics.getByText(/not our provider bill/)).toBeVisible();
+});

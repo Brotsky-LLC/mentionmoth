@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('Plans & usage renders the free quota and clearly marks paid pricing as unavailable', async ({ page }) => {
+test('Plans & usage renders the existing allowance and clearly marks paid pricing as unavailable', async ({ page }) => {
   await page.route('**/api/status', (route) => route.fulfill({
     json: {
       key_configured: false, key_source: null, key_hint: null, key: null, unread: 0,
@@ -10,11 +10,21 @@ test('Plans & usage renders the free quota and clearly marks paid pricing as una
   }));
   await page.goto('/app#/plans');
   await expect(page.getByText('97 of 100 runs remaining · 3 used')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Free · Bring your own key' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your current run allowance' })).toBeVisible();
   await expect(page.getByText('$39 / month')).toBeVisible();
   await expect(page.getByText('$99 / month')).toBeVisible();
-  await expect(page.getByText('$10 once')).toBeVisible();
-  await expect(page.getByText(/Paid plans are not available yet\. No automatic overages\./)).toBeVisible();
+  const packs = page.getByRole('region', { name: 'Prepaid credit packs' });
+  await expect(packs.getByText('Optional one-time add-ons for subscribers.')).toBeVisible();
+  for (const [credits, price, discount] of [
+    ['100', '$10 once', null],
+    ['500', '$45 once', '10%'],
+    ['1,000', '$85 once', '15%'],
+  ] as const) {
+    const pack = packs.getByRole('listitem').filter({ has: page.getByRole('heading', { name: credits + ' check credits', exact: true }) });
+    await expect(pack.getByText(price)).toBeVisible();
+    if (discount) await expect(pack.getByText('Save ' + discount + ' vs. the 100-credit pack')).toBeVisible();
+  }
+  await expect(page.getByText(/Subscriptions and packs are not available yet\. No automatic overages\./)).toBeVisible();
   await expect(page.getByRole('button', { name: /subscribe|buy credits|checkout/i })).toHaveCount(0);
 });
 
@@ -37,6 +47,7 @@ test('org admin can launch a sandbox-only plan and refresh its simulated allowan
   await page.route('https://checkout.stripe.com/c/pay/**', (route) => route.fulfill({ body: 'Fake Stripe test checkout' }));
   await page.route('https://billing.stripe.com/p/session/**', (route) => route.fulfill({ body: 'Fake Stripe test portal' }));
   await page.goto('/app#/plans');
+  await expect(page.getByRole('heading', { name: 'Your current run allowance' })).toHaveCount(0);
   const section = page.getByRole('region', { name: 'Stripe sandbox' });
   await expect(section.getByText(/do not change your usage limits/)).toBeVisible();
   await section.getByRole('button', { name: 'Test Team checkout' }).click();

@@ -318,3 +318,40 @@ policy, implement a durable credit ledger and enforce paid credits and project
 limits atomically before starting work, reconcile failures and provider costs,
 and verify the lifecycle end-to-end in a dedicated sandbox. No submitted real
 payments or packs are supported by this implementation.
+
+### Planned subscription-only billing (not enabled)
+
+Plans & usage previews monthly Starter and Team subscriptions and optional,
+one-time subscriber add-ons: 100 credits for $10, 500 for $45 (10% less
+per credit), and 1,000 for $85 (15% less per credit). These are not Checkout
+links. An existing organization allowance remains visible until migration.
+
+Do not add an OpenRouter key to a customer-facing deployment or turn off its
+legacy BYOK access controls to switch providers today. The legacy env-key
+fallback is not a subscription or credit gate. For cutover:
+
+- Verify that the live catalog belongs to MentionMoth and that the separate
+  signed live and sandbox endpoints deliver successfully. Keep all Stripe
+  `price_…` IDs in server code and all provider credentials out of the catalog.
+- Derive active paid access and renewal credits from verified Stripe state.
+  Grant a pack once only after confirming payment, plan eligibility, account,
+  organization, and the exact one-time Price. Settle duplicates idempotently.
+- Atomically reserve credits and enforce plan project limits before provider
+  calls. Apply this to web and MCP starts, schedules, comparisons, extra models,
+  retries, and auxiliary AI features. Reconcile reservations once; reject
+  insufficient credit and inactive subscriptions without charging overages.
+- Use only the server-side Vercel `OPENROUTER_API_KEY` for billable work once
+  those gates have been exercised end to end in an isolated Stripe sandbox.
+  Keep the production key separate from the sandbox and independently
+  spending-limited at OpenRouter. Remove BYOK inputs and retire stored keys
+  only after the replacement is ready, with a planned cutover for existing orgs.
+
+Admin → Billing analytics separates historical unassigned model costs from
+future organization economics. For the latter, record the verified organization
+and provider generation ID when reserving for each managed call, then reconcile
+its final provider cost once. Do not charge customer-paid history to our account.
+Record real subscription and pack cash receipts, refunds and Stripe fees
+idempotently, excluding sandbox and taxes. Show net receipts after refunds and
+Stripe fees, managed OpenRouter cost, and their difference (contribution before
+other operating costs) for matching time windows. If sources are incomplete,
+show that explicitly rather than calculating a margin from partial data.
