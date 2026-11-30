@@ -1,3 +1,4 @@
+import { StripeSandboxBilling } from './StripeSandboxBilling';
 import { Card, CardHead, Pill } from '../components/ui';
 
 type FreeQuota = { limit: number; used: number; remaining: number };
@@ -40,6 +41,7 @@ export function PlansAndUsage({ quota }: { quota?: FreeQuota | null }) {
       <p className="mt-3 text-sm text-muted-foreground">
         One check is one question on one model. Credit rates depend on the model and web search, and will be shown before a run. Paid plans are not available yet. No automatic overages.
       </p>
+      <StripeSandboxBilling />
     </Card>
   );
 }
