@@ -7,14 +7,17 @@ import { Button, Check, Field, Input, Modal, Select, useToast } from '../compone
 import { useApp } from '../lib/app';
 
 // Run dialog: partial runs (#46), samples (#37), personas (#39), settings (#42), estimate + budgets (#47)
-export function RunModal({ open, onClose, project, onStarted }: { open: boolean; onClose: () => void; project: any; onStarted: () => void }) {
+export function RunModal({ open, onClose, project, onStarted, comparisonModelId }: {
+  open: boolean; onClose: () => void; project: any; onStarted: () => void; comparisonModelId?: string;
+}) {
   const toast = useToast();
   const { status, reloadStatus } = useApp();
   const priorRequest = useRef<{ payload: string; id: string } | null>(null);
   const quota = status?.free_quota;
   const [models, setModels] = useState<any[]>([]);
   const [modelIds, setModelIds] = useState<string[]>([]);
-  const [search, setSearch] = useState<'off' | 'on' | 'both'>('off');
+  const [search, setSearch] = useState<'off' | 'on' | 'both'>(comparisonModelId ? 'both' : 'off');
+  const [modelLoadError, setModelLoadError] = useState('');
   const [samples, setSamples] = useState(1);
   const [personas, setPersonas] = useState<string[]>(['']);
   const [scope, setScope] = useState<'all' | 'tags' | 'gaps'>('all');
@@ -29,10 +32,19 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
 
   useEffect(() => {
     if (!open) return;
-    api<any[]>('/models').then((ms) => { const en = ms.filter((m) => m.enabled); setModels(en); setModelIds(en.map((m) => m.id)); });
+    let current = true;
+    setModelLoadError('');
+    api<any[]>('/models').then((ms) => {
+      if (!current) return;
+      const en = ms.filter((m) => m.enabled && (!comparisonModelId || m.id === comparisonModelId));
+      setModels(en);
+      setModelIds(en.map((m) => m.id));
+      if (comparisonModelId && !en.length) setModelLoadError('This model is no longer enabled. Check Models and try again.');
+    }).catch((e) => { if (current) setModelLoadError(e.message); });
     setForce(false);
     setQuote(null);
-  }, [open]);
+    return () => { current = false; };
+  }, [open, comparisonModelId]);
 
   const body = useMemo(() => ({
     model_ids: modelIds, search_mode: search, samples, personas, tags: scope === 'tags' ? tags : undefined, gaps_only: scope === 'gaps',
@@ -81,7 +93,7 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
   const toggle = (arr: string[], v: string, set: (x: string[]) => void) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
   return (
-    <Modal open={open} onClose={onClose} title="Run questions" wide
+    <Modal open={open} onClose={onClose} title={comparisonModelId ? 'A/B test web tools' : 'Run questions'} wide
       footer={<>
         <span className="mr-auto self-center text-xs text-muted-foreground">
           {est ? <span data-testid="run-estimate">
@@ -91,11 +103,12 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
               <strong>{r.mode === 'on' ? 'Web search' : 'No web search'}</strong>: {r.calls} calls · ~{money(r.cost)}
               <EstimateSource estimate={r} />
             </span>) : <EstimateSource estimate={est} />}
-          </span> : <span role="status">{estErr || (modelIds.length ? 'Updating estimate…' : 'Select at least one model.')}</span>}
+          </span> : <span role="status">{modelLoadError || estErr || (modelIds.length || comparisonModelId ? 'Updating estimate…' : 'Select at least one model.')}</span>}
         </span>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="primary" onClick={start} loading={starting} disabled={!est || !modelIds.length || (shortQuota && priorRequest.current?.payload !== requestPayload) || ((overRun || overMonth) && !force)}>{both ? 'Start both runs' : 'Start run'}</Button>
+        <Button variant="primary" onClick={start} loading={starting} disabled={!est || !!modelLoadError || !modelIds.length || (shortQuota && priorRequest.current?.payload !== requestPayload) || ((overRun || overMonth) && !force)}>{both ? 'Start both runs' : 'Start run'}</Button>
       </>}>
+      {comparisonModelId && <p className="mb-3 text-sm text-muted-foreground">Project: <strong>{p.name}</strong></p>}
       {quota && <p className="mb-3 text-sm text-muted-foreground">
         {quota.remaining} of {quota.limit} free runs remaining. {both ? 'Both uses two allowances' : 'This run uses one allowance'} and your organization’s OpenRouter key.
         {shortQuota && ' Ask a platform admin to increase the allowance or choose an option within your limit.'}
@@ -112,17 +125,17 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
           {scope === 'tags' && <div className="-mt-1.5 mb-3.5 flex flex-wrap gap-x-4 gap-y-1">{allTags.map((t) => <Check key={t} label={t} checked={tags.includes(t)} onChange={() => toggle(tags, t, setTags)} />)}</div>}
           <Field label="Models" hint={`${modelIds.length}/${models.length}`}>
             <div className="max-h-48 overflow-auto rounded-md border border-border px-2.5 py-1.5">
-              {models.map((m) => <Check key={m.id} className="py-1" label={<>{m.name} <span className="font-mono text-xs text-muted-foreground">{m.id}</span></>} checked={modelIds.includes(m.id)} onChange={() => toggle(modelIds, m.id, setModelIds)} />)}
+              {models.map((m) => comparisonModelId ? <p key={m.id} className="py-1 text-sm">{m.name} <span className="font-mono text-xs text-muted-foreground">{m.id}</span></p> : <Check key={m.id} className="py-1" label={<>{m.name} <span className="font-mono text-xs text-muted-foreground">{m.id}</span></>} checked={modelIds.includes(m.id)} onChange={() => toggle(modelIds, m.id, setModelIds)} />)}
             </div>
           </Field>
         </div>
         <div>
           <Field label="Search mode">
-            <Select aria-label="Search mode" value={search} onChange={(e) => setSearch(e.target.value as typeof search)}>
+            {comparisonModelId ? <p className="text-sm font-medium">Without web tools vs. with web tools</p> : <Select aria-label="Search mode" value={search} onChange={(e) => setSearch(e.target.value as typeof search)}>
               <option value="off">No web search</option>
               <option value="on">Web search</option>
               <option value="both">Both</option>
-            </Select>
+            </Select>}
             <p className="text-xs text-muted-foreground">
               {both ? 'Two separately numbered runs with the same eligible questions, models and samples. This doubles answer calls compared with one run.'
                 : search === 'on' ? 'Enables live web search and records citations when available.'
