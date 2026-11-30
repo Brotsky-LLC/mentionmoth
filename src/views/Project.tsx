@@ -1,6 +1,7 @@
 import { useLive } from '../lib/realtime';
 import { useEffect, useRef, useState } from 'react';
 import { AnalysisExportButton } from '../components/AnalysisExportButton';
+import { ProjectIcon } from '../components/ProjectIcon';
 import { Mote } from '../components/mote/Mote';
 import { Download, Play, Printer } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
@@ -51,6 +52,7 @@ export function ProjectPage({ id, route, admin = false }: { id: string; route: R
       <PageHead
         crumbs={[{ label: 'All projects', href: '#/' }, { label: p.name }]}
         title={p.name}
+        icon={<ProjectIcon project={p} />}
         sub={p.description}
         actions={<>
           <LinkButton href={href('p', id, 'share')} variant="ghost"><Printer className="size-4" /> Report</LinkButton>

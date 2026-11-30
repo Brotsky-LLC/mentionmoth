@@ -150,13 +150,22 @@ export function Crumbs({ items }: { items: { label: ReactNode; href?: string }[]
   );
 }
 
-export function PageHead({ title, sub, actions, crumbs }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; crumbs?: { label: string; href?: string }[] }) {
+export function PageHead({ title, icon, sub, actions, crumbs }: {
+  title: ReactNode;
+  icon?: ReactNode;
+  sub?: ReactNode;
+  actions?: ReactNode;
+  crumbs?: { label: string; href?: string }[];
+}) {
   return (
     <div className="mb-6">
       {crumbs && crumbs.length > 0 && <Crumbs items={crumbs} />}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-heading font-semibold text-2xl tracking-tight">{title}</h1>
+          <div className="flex items-center gap-2.5">
+            {icon}
+            <h1 className="min-w-0 break-words font-heading font-semibold text-2xl tracking-tight">{title}</h1>
+          </div>
           {sub && <div className="mt-1 max-w-[75ch] text-muted-foreground">{sub}</div>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
