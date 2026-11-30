@@ -57,7 +57,7 @@ export function OrgBillingAdmin() {
   return (
     <section id="organizations" aria-label="Organization billing" className="mb-6 rounded-xl border p-4 sm:p-6">
       <h2 className="text-lg font-semibold">Organizations</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Choose a Stripe mode for each Clerk organization. This saves a preference only. Test checkout requires an explicitly enabled sandbox instance. Live payments are not active.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Choose a Stripe mode for each Clerk organization. Sandbox allows test checkout for that organization when the sandbox is configured. It never grants spendable credits. Live mode is a saved preference only; live payments aren’t active.</p>
       {data && !error && <div className="my-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
         {(['sandbox', 'live'] as const).map((mode) => {
           const setup = data.configuration[mode];
