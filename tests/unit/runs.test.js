@@ -112,3 +112,26 @@ describe('runs: Workflow engine', () => {
     } finally { delete process.env.MM_WORKFLOW; delete globalThis.__mmLaunchWorkflow; }
   });
 });
+
+describe('run estimates use past answers', () => {
+  test('same question on the same model is priced from what it cost before; new questions fall back', async () => {
+    const pid = await makeProject({ name: 'Estimate Co' });
+    const old = await makeQuestion(pid, 'asked before');
+    await makeQuestion(pid, 'brand new question');
+    const runId = Number((await db.prepare(`INSERT INTO runs (project_id, total, status) VALUES (?, 1, 'done')`).run(pid)).lastInsertRowid);
+    for (const cost of [0.05, 0.07]) {
+      await db.prepare(`INSERT INTO responses (run_id, project_id, question_id, model_id, status, cost, prompt_tokens, completion_tokens)
+        VALUES (?,?,?,'test/model','ok',?,100,900)`).run(runId, pid, old, cost);
+    }
+    const est = await runner.estimate(pid, {});
+    expect(est.calls).toBe(2);
+    expect(est.sources).toEqual({ same_question: 1, model_history: 1, list_price: 0 });
+    // the asked-before question costs its own average (0.06); the new one costs the model's average answer
+    const { perAnswer } = require('../../lib/modelSets');
+    const model = await db.prepare(`SELECT * FROM tracked_models WHERE id='test/model'`).get();
+    const fallback = perAnswer(model, await runner.modelUsage());
+    expect(est.cost).toBeCloseTo(0.06 + fallback.cost, 6);
+    expect(est.tokens).toBe(1000 + fallback.prompt_tokens + fallback.completion_tokens);
+    expect(est.by_model[0]).toMatchObject({ id: 'test/model', source: 'history' });
+  });
+});

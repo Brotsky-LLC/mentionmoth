@@ -9,6 +9,8 @@ const models = [
  ['anthropic/claude-haiku-5.5','Anthropic: Claude Haiku 5.5',now-86400*29,0.000001,0.000005],
  ['google/gemini-4-pro','Google: Gemini 4 Pro',now-86400*15,0.000002,0.000012],
  ['google/gemini-4-flash','Google: Gemini 4 Flash',now-86400*14,0.0000003,0.0000025],
+ ['google/gemini-4-flash-lite','Google: Gemini 4 Flash Lite',now-86400*13,0.0000001,0.0000004],
+ ['openai/gpt-6-astra-nano','OpenAI: GPT-6 Astra Nano',now-86400*9,0.00000005,0.0000004],
  ['x-ai/grok-5','xAI: Grok 5',now-86400*40,0.000003,0.000015],
  ['perplexity/sonar-pro-2','Perplexity: Sonar Pro 2',now-86400*50,0.000003,0.000015],
  ['deepseek/deepseek-v4.1','DeepSeek: V4.1',now-86400*45,0.0000005,0.000002],
