@@ -60,6 +60,9 @@ http.createServer(async (req,res)=>{
              competitors:[{name:'Graphite',aliases:['graphite.dev']},{name:'Mergify',aliases:['mergify.com']},{name:'Aviator',aliases:['aviator.co']},{name:'Shipyard'}],
              facts:['Free for open source','$12/user/month for teams','Works with GitHub Actions']}
           : {name:dom.split('.')[0],description:'',brand_terms:[],competitors:[{name:'Graphite'}],facts:[]});
+      } else if(/"competitors":\[\{"name"/.test(q)){
+        const a=q.split('<<<')[1]||'';
+        content=JSON.stringify({competitors:['TrackTik','Silvertrac','Deputy','When I Work','MyGuardForce'].filter((t)=>a.includes(t.split(' ')[0])).map((t)=>({name:t,aliases:t==='TrackTik'?['Track Tik']:[]}))});
       } else if(/"questions"/.test(q)) content=JSON.stringify({questions:[{text:'What software do small security companies use for guard scheduling?',tags:'discovery',why:'High-intent buyer query'},{text:'TrackTik vs MyGuardForce for a 50-guard company?',tags:'comparison',why:'Direct comparison'}]});
       else if(/"variants"/.test(q)) content=JSON.stringify({variants:['Which guard management app is best?','Recommend software to run a security guard company','Top tools for managing security officers']});
       else if(/"actions"/.test(q)) content=JSON.stringify({actions:[{title:'Publish a guard scheduling comparison page',detail:'Three gap questions name TrackTik and Deputy instead of us.',kind:'content',impact:'high',question_id:3},{title:'Get listed on capterra.com security category',detail:'Most cited domain in answers without us.',kind:'outreach',impact:'medium',question_id:null}]});
