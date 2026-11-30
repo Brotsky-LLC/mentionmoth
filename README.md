@@ -385,6 +385,26 @@ Stripe fees, managed OpenRouter cost, and their difference (contribution before
 other operating costs) for matching time windows. If sources are incomplete,
 show that explicitly rather than calculating a margin from partial data.
 
+### Organization workspace and team invitations
+
+Approved Clerk users can open **Organization** from the app sidebar to choose
+one of their organizations and view its team and Clerk roles. This does not
+make existing project or run data multi-tenant, or grant platform-admin access.
+
+Member invitations are off by default and blocked on Vercel Production and
+the public MentionMoth domains. To pilot them in a dedicated non-production
+deployment, first verify that the Clerk organization and database are isolated,
+that the database is already bound via `MM_FREE_BYOK_ORG_ID`, and that the
+deployment URL is allowed for Clerk invitation redirects. Then set
+`MM_ORG_TEAM_INVITES_ENABLED=true` and set `MM_ORG_TEAM_INVITES_ORIGIN` to the
+exact HTTPS origin (no path) of that pilot. Only verified administrators of that
+active organization can send an invitation. Clerk sends it to an already
+app-approved address, for its member role only, valid for seven days. App
+admission still requires the recipient’s verified Clerk sign-in and existing
+platform access rules. Team invitations are not a shared-production signup
+flow; product data must be partitioned by organization before enabling that.
+
+
 ### Internal notification email (Resend, opt-in)
 
 MentionMoth's existing alerts still appear in the app. Optionally send one plain

@@ -3,7 +3,7 @@ import { MothMark } from './components/MothLogo';
 import { AccountButton } from './components/AccountButton';
 import { ThemeToggle } from './components/ThemeToggle';
 import { useEffect, useState } from 'react';
-import { Bell, Boxes, CreditCard, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react';
+import { Bell, Boxes, CreditCard, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon, ShieldCheck, UsersRound } from 'lucide-react';
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger,
@@ -118,6 +118,9 @@ export function App({ admin = false }: { admin?: boolean }) {
                   <SidebarMenuButton render={<a href="/admin" />} tooltip="Admin"><ShieldCheck /><span>Admin</span></SidebarMenuButton>
                 </SidebarMenuItem>
               )}
+              {process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && <SidebarMenuItem>
+                <SidebarMenuButton render={<a href="/app/organization" />} tooltip="Organization"><UsersRound /><span>Organization</span></SidebarMenuButton>
+              </SidebarMenuItem>}
               <SidebarMenuItem>
                 <SidebarMenuButton isActive={section === 'plans'} render={<a href="#/plans" />} tooltip="Plans & usage"><CreditCard /><span>Plans &amp; usage</span></SidebarMenuButton>
               </SidebarMenuItem>
