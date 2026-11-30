@@ -1,7 +1,7 @@
 // Next.js 16 proxy (formerly middleware): every page and API call needs a Clerk session, except the sign-in pages.
 // Without Clerk keys (your localhost) the app runs in local mode and nothing is gated.
 import { clerkMiddleware } from '@clerk/nextjs/server';
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server';
 
 const clerkOn = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY);
 // Pages and API routes also check access themselves (lib/currentAccess.ts); this only sends signed-out visitors to sign-in.
@@ -15,7 +15,11 @@ const gated = clerkMiddleware(async (auth, req) => {
   return redirectToSignIn({ returnBackUrl: req.url });
 }, { signInUrl: '/sign-in', signUpUrl: '/sign-up' }); // our branded pages, not Clerk's hosted accounts.* portal
 
-export default clerkOn ? gated : () => NextResponse.next();
+export default function proxy(req: NextRequest, event: NextFetchEvent) {
+  // MCP has its own bearer auth; do not send its credentials through Clerk.
+  if (!clerkOn || req.nextUrl.pathname === '/api/mcp') return NextResponse.next();
+  return gated(req, event);
+}
 
 export const config = {
   matcher: [

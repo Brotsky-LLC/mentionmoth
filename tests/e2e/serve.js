@@ -1,7 +1,6 @@
 // Playwright webServer: boots the fake OpenRouter + the app on a fresh temp DB.
 // Never touches data/tracker.db or the real OpenRouter API.
 const { spawn, execSync } = require('node:child_process');
-const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..', '..');
@@ -10,7 +9,8 @@ const MOCK_PORT = process.env.E2E_MOCK_PORT || '4998';
 
 const pg = require('pg');
 const admin = process.env.TEST_DATABASE_URL || 'postgres://mentionmoth:mentionmoth@127.0.0.1:5433/postgres';
-const dbName = `aqt_e2e_${Date.now().toString(36)}`;
+const dbName = process.env.E2E_DB_NAME || `aqt_e2e_${process.pid}_${Date.now().toString(36)}`;
+if (!/^aqt_e2e_\d+_[a-z0-9]+$/.test(dbName)) throw new Error('Invalid e2e database name');
 const dbUrl = Object.assign(new URL(admin), { pathname: `/${dbName}` }).toString();
 const adminQuery = async (sql) => { const c = new pg.Client({ connectionString: admin }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };
 
@@ -34,6 +34,8 @@ const env = {
   MOCK_PORT,
   PORT,
   DATABASE_URL: dbUrl,
+  DATABASE_URL_UNPOOLED: dbUrl,
+  MM_MCP_ENABLED: 'true',
   OPENROUTER_BASE_URL: `http://127.0.0.1:${MOCK_PORT}/api/v1`,
   OPENROUTER_API_KEY: 'test-key',
   DISABLE_SCHEDULER: '1',

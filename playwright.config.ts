@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = process.env.E2E_PORT || '3838';
+// Share the throwaway database name with the web server and the MCP fixture test.
+process.env.E2E_DB_NAME ||= `aqt_e2e_${process.pid}_${Date.now().toString(36)}`;
 
 // Uses your installed Google Chrome (no browser download needed).
 // Set PW_CHROME_PATH to point at a specific Chrome/Chromium binary.
