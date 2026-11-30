@@ -26,11 +26,26 @@ export async function GET(_request: Request, context: Params) {
   }
 }
 
+function sameOrigin(request: Request, local: boolean) {
+  const origin = request.headers.get('origin');
+  if (!origin || (request.headers.get('sec-fetch-site') || 'same-origin') !== 'same-origin') return false;
+  const target = new URL(request.url);
+  if (origin === target.origin) return true;
+  // Next dev may canonicalize localhost and 127.0.0.1, even though Chrome sent
+  // the exact origin of the open local page. Never accept this aliasing in prod.
+  if (!local || process.env.NODE_ENV !== 'development') return false;
+  try {
+    const from = new URL(origin);
+    return from.origin === origin && ['127.0.0.1', 'localhost', '[::1]'].includes(from.hostname)
+      && ['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname) && from.protocol === target.protocol && from.port === target.port;
+  } catch { return false; }
+}
+
 export async function POST(request: Request, context: Params) {
   const access = await currentAccess();
   if (!access.ok) return fail('Sign in to find competitor logos.', access.reason === 'signed-out' ? 401 : 403);
   if (!(access.admin || access.orgAdmin)) return fail('Only project administrators can run AI logo discovery.', 403);
-  if (request.headers.get('origin') !== new URL(request.url).origin || (request.headers.get('sec-fetch-site') || 'same-origin') !== 'same-origin') {
+  if (!sameOrigin(request, !!access.local)) {
     return fail('Use the MentionMoth page to request logo discovery.', 403);
   }
   if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return fail('Send a JSON request.', 415);
