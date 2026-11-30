@@ -71,13 +71,23 @@ export function Select({ value, onChange, children, className, title, 'aria-labe
   );
 }
 
-export function Field({ label, hint, children, className }: { label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string }) {
+export function Field({ label, hint, action, children, className }: { label: ReactNode; hint?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className={cn('mb-4 flex flex-col gap-2', className)}>
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <Label>{label}</Label>
-        {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
-      </div>
+      {action ? (
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <Label>{label}</Label>
+            {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
+          </div>
+          <span className="shrink-0">{action}</span>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <Label>{label}</Label>
+          {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
+        </div>
+      )}
       {children}
     </div>
   );
