@@ -13,7 +13,7 @@ const SUGGESTED = [
   'What changed between the last two runs?',
 ];
 
-export function AIPage({ id, project }: { id: number; project: any }) {
+export function AIPage({ id, project }: { id: string; project: any }) {
   return (
     <div className="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
       <Chat id={id} project={project} />
@@ -26,7 +26,7 @@ export function AIPage({ id, project }: { id: number; project: any }) {
 }
 
 // #33 chat with your data
-function Chat({ id, project }: { id: number; project: any }) {
+function Chat({ id, project }: { id: string; project: any }) {
   const [messages, setMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -67,7 +67,7 @@ function Chat({ id, project }: { id: number; project: any }) {
 }
 
 // #25 AI scoring status + backfill
-function Scoring({ id }: { id: number }) {
+function Scoring({ id }: { id: string }) {
   const { data, reload } = useApi<any>(`/projects/${id}/judge`);
   const { busy, run } = useAction();
   const live = useLive('project-scoring', id, () => reload(true));
@@ -91,7 +91,7 @@ function Scoring({ id }: { id: number }) {
 }
 
 // #29 why not us — project-wide
-function WhyNotUs({ id, project }: { id: number; project: any }) {
+function WhyNotUs({ id, project }: { id: string; project: any }) {
   const { data, reload } = useApi<any[]>(`/projects/${id}/insights?kind=why_not_us`);
   const { busy, run } = useAction();
   const latest = data?.find((x) => !x.ref);

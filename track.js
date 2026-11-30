@@ -17,7 +17,7 @@ const filter = arg('--project');
 
 (async () => {
   await db.init();
-  let projects = await db.prepare('SELECT * FROM projects ORDER BY id').all();
+  let projects = await db.prepare('SELECT * FROM projects ORDER BY seq').all();
   if (filter) projects = projects.filter((p) => String(p.id) === filter || p.name.toLowerCase() === filter.toLowerCase());
   if (!projects.length) { console.error('No matching projects.'); process.exit(1); }
 

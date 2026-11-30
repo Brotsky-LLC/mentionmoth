@@ -21,7 +21,7 @@ test('find competitors in an answer with AI and add them to the project', async 
   const list = dialog.getByTestId('competitor-suggestions');
   await expect(list.getByText('Silvertrac', { exact: true })).toBeVisible();
   await expect(list.getByText('MyGuardForce')).toHaveCount(0); // never suggests the brand itself
-  if (/TrackTik|Track Tik/.test(target.content)) await expect(list.getByText(/already tracked/).first()).toBeVisible();
+  if (/TrackTik/.test(target.content)) await expect(list.getByText(/already tracked/).first()).toBeVisible();
 
   await dialog.getByRole('button', { name: /^Add \d+ competitors?$/ }).click();
   await expect(page.getByText(/Added \d+ competitors?/)).toBeVisible();

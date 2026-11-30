@@ -5,7 +5,7 @@ export type Status = {
   key_configured: boolean; key_source: string | null; key_hint: string | null; key: any; unread: number;
   free_quota?: FreeQuota | null; can_manage_key?: boolean; can_manage_free_quota?: boolean;
 };
-export type ProjectLite = { id: number; name: string; question_count: number; archived_at?: string | null; position?: number | null };
+export type ProjectLite = { id: string; name: string; target_domain?: string; question_count: number; archived_at?: string | null; position?: number | null };
 
 export const AppCtx = createContext<{
   status: Status | null;

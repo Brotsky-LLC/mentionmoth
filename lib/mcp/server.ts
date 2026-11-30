@@ -5,7 +5,8 @@ import { authenticate } from './credentials';
 import { createProject, updateProjectDescription, addDraftQuestion } from './actions';
 import { projectList, questionList, visibility, evidence, dateWindow } from './reports';
 
-const id = z.number().int().min(1).max(2_147_483_647);
+// Prefixed ids, e.g. prj_Ab3dE9xK (see lib/schema.js migration 10).
+const id = z.string().regex(/^[a-z]+_[A-Za-z0-9]{8}$/, 'Use an id like prj_Ab3dE9xK.');
 const projectId = id.describe('Project ID returned by list_projects.');
 const filterShape = {
   projectId,
@@ -30,7 +31,7 @@ function makeServer(principal: NonNullable<Awaited<ReturnType<typeof authenticat
   const server = new McpServer({ name: 'mentionmoth', version: '1.0.0' }, { instructions: notice });
   const permitted = new Set(grants);
   type ReadResult = ReturnType<typeof ok> | ReturnType<typeof fail>;
-  const read = (work: () => Promise<ReadResult>, requested?: number) => async () => {
+  const read = (work: () => Promise<ReadResult>, requested?: string) => async () => {
     if (requested !== undefined && !permitted.has(requested)) {
       // An unavailable project is indistinguishable from a nonexistent one.
       return fail('Project is not available to this credential.');

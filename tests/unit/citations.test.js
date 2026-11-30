@@ -8,9 +8,9 @@ test('citations() returns per-URL items linked to answers', async () => {
   const pid = await makeProject({ target_domain: 'acme.dev' });
   const q1 = await makeQuestion(pid, 'Best merge tool?');
   const q2 = await makeQuestion(pid, 'What is Acme?', { ignored: 1 });
-  const run = Number((await db.prepare('INSERT INTO runs (project_id, web_search, status) VALUES (?,1,?)').run(pid, 'done')).lastInsertRowid);
-  const resp = async (q, model, mentioned, cites) => Number((await db.prepare(`INSERT INTO responses (run_id, project_id, question_id, model_id, status, content, brand_mentioned, citations)
-    VALUES (?,?,?,?, 'ok', 'answer', ?, ?)`).run(run, pid, q, model, mentioned ? 1 : 0, JSON.stringify(cites))).lastInsertRowid);
+  const run = (await db.prepare('INSERT INTO runs (project_id, web_search, status) VALUES (?,1,?)').run(pid, 'done')).lastInsertRowid;
+  const resp = async (q, model, mentioned, cites) => (await db.prepare(`INSERT INTO responses (run_id, project_id, question_id, model_id, status, content, brand_mentioned, citations)
+    VALUES (?,?,?,?, 'ok', 'answer', ?, ?)`).run(run, pid, q, model, mentioned ? 1 : 0, JSON.stringify(cites))).lastInsertRowid;
   const ra = await resp(q1, 'test/model-a', false, [{ url: 'https://docs.github.com/en/merge-queue', title: 'Merge queue' }, { url: 'https://acme.dev/blog' }]);
   const rb = await resp(q1, 'test/model-b', true, [{ url: 'https://docs.github.com/en/rulesets' }]);
   await resp(q2, 'test/model-a', true, [{ url: 'https://docs.github.com/en/ignored' }]); // ignored question

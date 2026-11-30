@@ -11,7 +11,7 @@ import { Button, Check, Field, Input, LinkButton, Modal, Pill, Textarea, useActi
 
 type Row = { id: string; q: any; mentioned: number; cells: number; rate: number | null; branded: boolean };
 
-export function Questions({ id, project, onChange }: { id: number; project: any; onChange: () => void }) {
+export function Questions({ id, project, onChange }: { id: string; project: any; onChange: () => void }) {
   const { data: s, reload } = useApi<any>(`/projects/${id}/summary?persona=`);
   const [selected, setSelected] = useState<string[]>([]);
   const [text, setText] = useState('');
@@ -141,7 +141,7 @@ function EditModal({ q, onClose, onSaved, toast }: any) {
 }
 
 // #26 AI question generator
-function SuggestModal({ id, open, onClose, onAdded }: { id: number; open: boolean; onClose: () => void; onAdded: () => void }) {
+function SuggestModal({ id, open, onClose, onAdded }: { id: string; open: boolean; onClose: () => void; onAdded: () => void }) {
   const [focus, setFocus] = useState('');
   const [count, setCount] = useState(15);
   const [items, setItems] = useState<any[] | null>(null);

@@ -51,8 +51,15 @@ signed-in allowed user); the browser subscribes with `useLive` (`src/lib/realtim
 
 **Database.** Postgres, via `DATABASE_URL` (default `postgres://mentionmoth:mentionmoth@127.0.0.1:5433/mentionmoth`, the
 docker-compose database). Migrations in `lib/schema.js` run on startup. Coming from the SQLite version? On first start against an empty
-Postgres, `data/tracker.db` is imported automatically (ids kept; the SQLite file is left as a backup). To import by hand:
+Postgres, `data/tracker.db` is imported automatically (rows get new ids and every reference is rewired; the SQLite file is left as a backup). To import by hand:
 `npm run db:import-sqlite [path/to/tracker.db] [--force]`.
+
+**IDs.** Every row has a prefixed id like MyGuardForce: `prj_` projects, `qst_` questions, `run_` runs, `ans_` answers,
+`ins_` insights, `act_` actions, `anote_` action notes, `ntf_` notifications, `fbk_` feedback, `mcp_` MCP tokens and
+`mem_` members, followed by 8 random letters and digits (`generate_prefixed_id()` in Postgres; prefixes live in
+`id_prefixes`). Each table also keeps a `seq` number for creation order, so sort by `seq`, never by `id`. Tracked models
+keep their OpenRouter model id and settings keep their key. Old numeric ids are kept in `legacy_ids`, so old links
+(`#/p/2/a/242`) redirect to the new ones and runs that were in progress during the switch still finish.
 
 ## MentionMoth MCP
 
@@ -248,3 +255,9 @@ Screenshots stay in `data/screenshots`, which is ignored by git.
 Platform admins can search the Clerk organization directory at **Admin → Organization billing** and save **Off**, **Sandbox**, or **Live** for each organization. New organizations default to Off. This does not change Clerk membership, tenant access to app data, or the free BYOK quota. The admin shows only whether mode-specific values are present and have the expected shape, not their values or verified payment readiness.
 
 Use the `STRIPE_SANDBOX_*` and `STRIPE_LIVE_*` server-only settings listed in `.env.example`. Each mode needs its own Stripe key, price IDs, and a separate signing secret when its webhook exists. The unqualified Stripe variable names are not read by this admin. Sandbox can be used in Preview, or for a designated test organization on the Production deployment once payments are implemented. Never add live credentials to Preview. Selecting a mode is a stored preference only: checkout, webhook processing, credit grants, and live activation are not implemented here.
+
+### Export data for AI analysis
+
+Platform administrators can use **Export project for AI** on a project or **Admin → Export all projects for AI** for the entire instance, including archived projects. The download contains a guide, a versioned manifest with dataset counts, and JSON Lines files for project context, prompts/questions, runs, model answers with citations and costs, insights, actions, and action notes. Existing CSV and project-template exports are unchanged.
+
+These are downloadable snapshots, not backups or public links. Credentials, user accounts, billing internals, raw provider errors, shared-report tokens, and unrelated feedback stay out. The export also redacts common credential patterns in text, but cannot know which prompts, answer text, or notes are confidential. Review the archive and only upload it to an AI service you are authorized to use. For very large exports or slow connections, try downloading project by project.

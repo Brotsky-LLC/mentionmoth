@@ -8,7 +8,7 @@ import { Markdown } from '../components/Markdown';
 import { Table, type Col } from '../components/Table';
 import { Button, Card, CardHead, Crumbs, ErrorBox, Loading, Pill, useAction, useToast } from '../components/ui';
 
-export function QuestionPage({ id, qid, project }: { id: number; qid: number; project: any }) {
+export function QuestionPage({ id, qid, project }: { id: string; qid: string; project: any }) {
   const { data: d, error, reload } = useApi<any>(`/questions/${qid}`);
   const { busy, run } = useAction();
   const toast = useToast();
@@ -18,13 +18,15 @@ export function QuestionPage({ id, qid, project }: { id: number; qid: number; pr
   const q = d.question;
 
   // runs × models heatmap for this question
-  const runs = [...new Set(d.history.filter((h: any) => h.status === 'ok').map((h: any) => h.run_id))].sort((a: any, b: any) => a - b) as number[];
+  // history is newest first (server orders by creation): oldest run on the left
+  const runs = ([...new Set(d.history.filter((h: any) => h.status === 'ok').map((h: any) => h.run_id))] as string[]).reverse();
+  const runNumber = Object.fromEntries(d.history.map((h: any) => [h.run_id, h.run_number ?? h.run_id]));
   const models = [...new Set(d.history.map((h: any) => h.model_id))] as string[];
-  const rate = (m: string, r: number) => {
+  const rate = (m: string, r: string) => {
     const xs = d.history.filter((h: any) => h.model_id === m && h.run_id === r && h.status === 'ok');
     return xs.length ? xs.filter((h: any) => h.brand_mentioned).length / xs.length : null;
   };
-  const latestId = (m: string, r: number) => d.history.find((h: any) => h.model_id === m && h.run_id === r && h.status === 'ok')?.id;
+  const latestId = (m: string, r: string) => d.history.find((h: any) => h.model_id === m && h.run_id === r && h.status === 'ok')?.id;
 
   const columns: Col<any>[] = [
     { key: 'created_at', header: 'When', sortable: true, render: (v) => fmtDate(v), width: 130 },
@@ -63,8 +65,8 @@ export function QuestionPage({ id, qid, project }: { id: number; qid: number; pr
       {runs.length > 0 && (
         <div className="mb-4">
           <CardHead title="Mentions by run" sub="click a cell to open that answer" />
-          <Heatmap rows={models.map((m) => ({ key: m, label: shortModel(m) }))} cols={runs.map((r) => ({ key: String(r), label: `#${r}` }))}
-            value={(m, r) => rate(m, Number(r))} cellHref={(m, r) => { const x = latestId(m, Number(r)); return x ? href('p', id, 'a', x) : undefined; }} />
+          <Heatmap rows={models.map((m) => ({ key: m, label: shortModel(m) }))} cols={runs.map((r) => ({ key: r, label: `#${runNumber[r]}` }))}
+            value={(m, r) => rate(m, r)} cellHref={(m, r) => { const x = latestId(m, r); return x ? href('p', id, 'a', x) : undefined; }} />
         </div>
       )}
 

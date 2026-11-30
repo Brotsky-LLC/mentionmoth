@@ -26,9 +26,9 @@ test('typing a domain and pressing Auto-fill drafts the whole form, then creates
   // You can still edit before creating
   await dlg.getByRole('textbox', { name: 'Name' }).fill('Shipyard (test)');
   await dlg.getByRole('button', { name: 'Create' }).click();
-  await expect(page).toHaveURL(/#\/p\/\d+\/questions$/);
+  await expect(page).toHaveURL(/#\/p\/prj_[A-Za-z0-9]{8}\/questions$/);
 
-  const id = Number(/#\/p\/(\d+)/.exec(page.url())![1]);
+  const id = /#\/p\/(prj_[A-Za-z0-9]{8})/.exec(page.url())![1];
   const { project: p } = await (await request.get(`/api/projects/${id}/export.json`)).json();
   expect(p.name).toBe('Shipyard (test)');
   expect(p.target_domain).toBe('shipyard.dev');

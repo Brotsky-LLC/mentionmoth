@@ -1,55 +1,106 @@
-import { ArrowLeft, Printer } from 'lucide-react';
-import { useApi } from '../lib/api';
+import { useState } from 'react';
+import { ArrowLeft, Copy, Link2, Printer } from 'lucide-react';
+import { api, useApi } from '../lib/api';
 import { href } from '../lib/router';
-import { fmtDate, fmtDay, pct } from '../lib/format';
-import { Bars, LineChart } from '../components/charts';
-import { Markdown } from '../components/Markdown';
-import { Button, Loading } from '../components/ui';
+import { ago, copy, fmtDay } from '../lib/format';
+import { ReportDocument, type ReportData } from '../components/ReportDocument';
+import { Button, ErrorBox, Field, Input, Loading, Modal, Pill, Select, useAction, useToast } from '../components/ui';
 
-// Shareable / printable report (#15) — print to PDF from the browser.
-export function ShareReport({ id }: { id: number }) {
-  const s = useApi<any>(`/projects/${id}/summary?persona=`);
-  const d = useApi<any>(`/projects/${id}/reports/digest?days=30`);
-  const g = useApi<any[]>(`/projects/${id}/reports/gaps?persona=`);
-  const c = useApi<any>(`/projects/${id}/reports/citations?persona=`);
-  if (!s.data || !d.data || !g.data) return <Loading />;
-  const sum = s.data, k = sum.kpis, p = sum.project;
-  const trend = sum.trend.filter((t: any) => t.visibility != null);
+type Share = { id: string; token: string; label: string; created_by: string | null; created_at: string; expires_at: string | null; revoked_at: string | null; last_viewed_at: string | null; views: number; active: boolean };
+export const shareUrl = (token: string) => `${location.origin}/r/${token}`;
+
+// Shareable / printable report (#15): print to PDF from the browser, or share a public read-only link.
+export function ShareReport({ id }: { id: string }) {
+  const r = useApi<ReportData>(`/projects/${id}/report`);
+  const [sharing, setSharing] = useState(false);
+  if (r.error) return <ErrorBox error={r.error} />;
+  if (!r.data) return <Loading />;
   return (
     <div className="mx-auto max-w-[900px]">
-      <div className="no-print mb-4 flex justify-between">
+      <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
         <a href={href('p', id)} className="inline-flex items-center gap-1 no-underline"><ArrowLeft className="size-4" /> Back</a>
-        <Button variant="primary" icon={<Printer className="size-4" />} onClick={() => window.print()}>Print / Save as PDF</Button>
+        <div className="flex gap-2">
+          <Button icon={<Link2 className="size-4" />} onClick={() => setSharing(true)}>Share link</Button>
+          <Button variant="primary" icon={<Printer className="size-4" />} onClick={() => window.print()}>Print / Save as PDF</Button>
+        </div>
       </div>
-      <article className="rounded-lg border border-border bg-white p-10 print:border-0 print:p-0">
-        <header className="mb-6 border-b border-border pb-4">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">AI visibility report · {fmtDay(new Date().toISOString())}</div>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight">{p.name}</h1>
-          <p className="text-muted-foreground">How {sum.models.length} AI assistants answer {sum.questions.filter((q: any) => q.active).length} questions buyers ask{p.target_domain ? ` · ${p.target_domain}` : ''}</p>
-        </header>
-        <section className="mb-6 grid grid-cols-4 gap-4">
-          {[['Visibility', pct(k.visibility)], ['Recommended', pct(k.recommended_rate)], ['Avg. position', k.avg_position ? `#${k.avg_position.toFixed(1)}` : '—'], ['Cited as source', pct(k.cited_rate)]].map(([l, v]) => (
-            <div key={l}><div className="text-xs text-muted-foreground">{l}</div><div className="text-3xl font-semibold tabular-nums">{v}</div></div>
-          ))}
-        </section>
-        {d.data.summary && <section className="mb-6"><h2 className="mb-2 text-base font-semibold">Summary</h2><Markdown md={d.data.summary} /></section>}
-        {trend.length > 1 && <section className="mb-6 break-inside-avoid"><h2 className="mb-2 text-base font-semibold">Visibility over time</h2><LineChart series={[{ name: 'Visibility', bold: true, points: trend.map((t: any) => ({ x: fmtDay(t.created_at), y: t.visibility })) }]} height={170} /></section>}
-        <section className="mb-6 grid grid-cols-2 gap-8 break-inside-avoid">
-          <div><h2 className="mb-2 text-base font-semibold">By assistant</h2><Bars rows={sum.perModel.filter((m: any) => m.cells).sort((a: any, b: any) => (b.visibility ?? 0) - (a.visibility ?? 0)).map((m: any) => ({ key: m.id, label: m.name, value: m.visibility }))} /></div>
-          <div><h2 className="mb-2 text-base font-semibold">Share of voice</h2><Bars format={(v) => String(v ?? 0)} rows={[...sum.shareOfVoice].sort((a: any, b: any) => b.cells - a.cells).map((x: any) => ({ key: x.name, label: x.name, value: x.cells, you: !!x.you }))} /></div>
-        </section>
-        <section className="mb-6 break-inside-avoid">
-          <h2 className="mb-2 text-base font-semibold">Biggest gaps</h2>
-          {g.data.length ? <ol className="list-decimal pl-5 text-sm">{g.data.slice(0, 8).map((x: any) => <li key={x.question_id} className="mb-1">{x.question} <span className="text-muted-foreground">— assistants name {x.competitors.slice(0, 3).map((c: any) => c.name).join(', ') || 'no one in particular'}</span></li>)}</ol> : <p>Every question gets at least one mention.</p>}
-        </section>
-        {c.data?.outreach?.length > 0 && (
-          <section className="mb-6 break-inside-avoid">
-            <h2 className="mb-2 text-base font-semibold">Sources assistants cite where you're missing</h2>
-            <p className="text-sm">{c.data.outreach.slice(0, 10).map((x: any) => `${x.domain} (${x.answers_without_you})`).join(' · ')}</p>
-          </section>
-        )}
-        <footer className="mt-8 border-t border-border pt-3 text-xs text-muted-foreground">Latest run #{d.data.latest?.number ?? d.data.latest?.id} · {fmtDate(d.data.latest?.created_at)} · Models: {sum.models.map((m: any) => m.name).join(', ')}</footer>
-      </article>
+      <ReportDocument data={r.data} />
+      <ShareLinks id={id} open={sharing} onClose={() => setSharing(false)} />
     </div>
+  );
+}
+
+function ShareLinks({ id, open, onClose }: { id: string; open: boolean; onClose: () => void }) {
+  const shares = useApi<Share[]>(open ? `/projects/${id}/shares` : null);
+  const [label, setLabel] = useState('');
+  const [days, setDays] = useState('');
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const { busy, run } = useAction();
+  const toast = useToast();
+  const copyLink = async (s: Share) => {
+    try { await copy(shareUrl(s.token)); toast({ title: 'Link copied' }); } catch { toast({ title: 'Copy failed: select the link and copy it', variant: 'destructive' }); }
+  };
+  const create = () => run('create', async () => {
+    const s = await api<Share>(`/projects/${id}/shares`, { body: { label, days: days ? Number(days) : null } });
+    setLabel(''); setDays('');
+    await shares.reload(true);
+    await copyLink(s);
+  });
+  const revoke = (s: Share) => run(`revoke-${s.id}`, async () => {
+    await api(`/projects/${id}/shares/${s.id}`, { method: 'DELETE' });
+    setConfirming(null);
+    await shares.reload(true);
+  }, 'Link revoked');
+  const list = shares.data || [];
+  return (
+    <Modal open={open} onClose={onClose} title="Share this report" wide>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Anyone with a link can view this report without signing in. They see exactly what&apos;s on this page, updated as new runs finish, and never the AI answers themselves, prompts, keys or settings. Revoke a link to turn it off.
+      </p>
+      <div className="mb-5 grid grid-cols-[1fr_160px_auto] items-end gap-2 max-sm:grid-cols-1">
+        <Field label="Label (only you see this)"><Input value={label} maxLength={100} placeholder="e.g. Acme leadership team" onChange={(e) => setLabel(e.target.value)} /></Field>
+        <Field label="Expires">
+          <Select value={days} onChange={(e) => setDays(e.target.value)} aria-label="Expires">
+            <option value="">Never</option>
+            <option value="7">In 7 days</option>
+            <option value="30">In 30 days</option>
+            <option value="90">In 90 days</option>
+          </Select>
+        </Field>
+        <Button variant="primary" icon={<Link2 className="size-4" />} loading={busy === 'create'} onClick={create}>Create link</Button>
+      </div>
+      {shares.error && <ErrorBox error={shares.error} />}
+      {shares.loading && !shares.data ? <Loading /> : list.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No links yet.</p>
+      ) : (
+        <ul className="flex flex-col gap-3" data-testid="share-links">
+          {list.map((s) => (
+            <li key={s.id} className={s.active ? 'rounded-lg border border-border p-3' : 'rounded-lg border border-border p-3 opacity-60'}>
+              <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+                <span className="font-medium">{s.label || 'Untitled link'}</span>
+                {!s.active && <Pill>{s.revoked_at ? 'revoked' : 'expired'}</Pill>}
+                <span className="text-muted-foreground">
+                  Created {fmtDay(s.created_at)}{s.created_by && s.created_by !== 'local' ? ` by ${s.created_by}` : ''}
+                  {' · '}{s.views ? `${s.views} view${s.views === 1 ? '' : 's'}, last ${ago(s.last_viewed_at)}` : 'not opened yet'}
+                  {s.active && s.expires_at ? ` · expires ${fmtDay(s.expires_at)}` : ''}
+                </span>
+              </div>
+              {s.active && (
+                <div className="flex flex-wrap gap-2">
+                  <Input readOnly value={shareUrl(s.token)} className="min-w-0 flex-1 font-mono text-xs" onFocus={(e) => e.target.select()} aria-label="Share link" />
+                  <Button icon={<Copy className="size-4" />} onClick={() => copyLink(s)}>Copy</Button>
+                  {confirming === s.id ? (
+                    <>
+                      <Button variant="danger" loading={busy === `revoke-${s.id}`} onClick={() => revoke(s)}>Revoke for everyone</Button>
+                      <Button variant="ghost" onClick={() => setConfirming(null)}>Keep</Button>
+                    </>
+                  ) : <Button variant="ghost" onClick={() => setConfirming(s.id)}>Revoke</Button>}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
   );
 }

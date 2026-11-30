@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 const { db, makeProject, makeQuestion } = require('./helpers');
 const or = require('../../lib/openrouter');
 const runner = require('../../lib/runner');
@@ -7,6 +7,8 @@ const schema = require('../../lib/schema');
 // Answers come from a stub: "fail" in the question makes the call fail (like a provider error).
 const calls = [];
 let failing = true;
+const realChat = or.chat;
+afterAll(() => { or.chat = realChat; }); // other files (free-tier guard) need the real client
 beforeAll(async () => {
   await db.setSetting('judge_enabled', '0');
   or.chat = async ({ question, model }) => {
@@ -18,7 +20,7 @@ beforeAll(async () => {
   await db.prepare(`UPDATE tracked_models SET enabled=0 WHERE id<>'test/model'`).run();
 });
 const runRow = (id) => db.prepare('SELECT * FROM runs WHERE id=?').get(id);
-const answers = (id) => db.prepare('SELECT id, status, error, question_id FROM responses WHERE run_id=? ORDER BY id').all(id);
+const answers = (id) => db.prepare('SELECT id, status, error, question_id FROM responses WHERE run_id=? ORDER BY seq').all(id);
 
 describe('runs: per-answer execution and retry', () => {
   test('a run asks every answer, records failures, and closes itself', async () => {
@@ -35,7 +37,7 @@ describe('runs: per-answer execution and retry', () => {
   });
 
   test('one failed answer can be retried on its own; counts and status add up', async () => {
-    const run = (await db.prepare(`SELECT id FROM runs ORDER BY id DESC LIMIT 1`).get()).id;
+    const run = (await db.prepare(`SELECT id FROM runs ORDER BY seq DESC LIMIT 1`).get()).id;
     const failed = (await answers(run)).find((a) => a.status === 'error');
     failing = false;
     const before = calls.length;
@@ -51,13 +53,13 @@ describe('runs: per-answer execution and retry', () => {
   });
 
   test('retrying an answer that is not failed is refused', async () => {
-    const run = (await db.prepare(`SELECT id FROM runs ORDER BY id DESC LIMIT 1`).get()).id;
+    const run = (await db.prepare(`SELECT id FROM runs ORDER BY seq DESC LIMIT 1`).get()).id;
     const ok = (await answers(run))[0];
     await expect(runner.retryResponses(run, [ok.id])).rejects.toThrow(/only failed answers/);
   });
 
   test('executeResponse is idempotent: an answer no longer pending is skipped (a re-delivered Workflow step pays nothing)', async () => {
-    const run = (await db.prepare(`SELECT id FROM runs ORDER BY id DESC LIMIT 1`).get()).id;
+    const run = (await db.prepare(`SELECT id FROM runs ORDER BY seq DESC LIMIT 1`).get()).id;
     const before = calls.length;
     expect(await runner.executeResponse((await answers(run))[0].id)).toBe('skipped');
     expect(calls.length).toBe(before);
@@ -66,9 +68,9 @@ describe('runs: per-answer execution and retry', () => {
   test('cancel is read from the database, so steps in other functions stop too', async () => {
     const pid = await makeProject({ name: 'Cancel Co' });
     await makeQuestion(pid, 'one');
-    const runId = Number((await db.prepare(`INSERT INTO runs (project_id, total, settings) VALUES (?, 1, '{}')`).run(pid)).lastInsertRowid);
+    const runId = (await db.prepare(`INSERT INTO runs (project_id, total, settings) VALUES (?, 1, '{}')`).run(pid)).lastInsertRowid;
     const qid = (await db.prepare('SELECT id FROM questions WHERE project_id=?').get(pid)).id;
-    const rid = Number((await db.prepare(`INSERT INTO responses (run_id, project_id, question_id, model_id) VALUES (?,?,?,'test/model')`).run(runId, pid, qid)).lastInsertRowid);
+    const rid = (await db.prepare(`INSERT INTO responses (run_id, project_id, question_id, model_id) VALUES (?,?,?,'test/model')`).run(runId, pid, qid)).lastInsertRowid;
     await runner.cancelRun(runId);
     require('../../lib/runner'); // same module
     expect(await runner.executeResponse(rid)).toBe('cancelled');
@@ -81,10 +83,10 @@ describe('runs: stale detection follows progress, not age', () => {
   test('an old run reopened by a retry is not swept; a Workflow run gets longer before it is', async () => {
     const pid = await makeProject({ name: 'Stale Co' });
     const mk = (settings, activeMinsAgo) => db.prepare(`INSERT INTO runs (project_id, status, settings, created_at, active_at) VALUES (?, 'running', ?, now() - interval '3 hours', now() - make_interval(mins => ?))`).run(pid, JSON.stringify(settings), activeMinsAgo);
-    const reopened = Number((await mk({}, 1)).lastInsertRowid);
-    const dead = Number((await mk({}, 20)).lastInsertRowid);
-    const wfBusy = Number((await mk({ engine: 'workflow' }, 20)).lastInsertRowid);
-    const wfDead = Number((await mk({ engine: 'workflow' }, 90)).lastInsertRowid);
+    const reopened = (await mk({}, 1)).lastInsertRowid;
+    const dead = (await mk({}, 20)).lastInsertRowid;
+    const wfBusy = (await mk({ engine: 'workflow' }, 20)).lastInsertRowid;
+    const wfDead = (await mk({ engine: 'workflow' }, 90)).lastInsertRowid;
     await schema.markStale(db);
     const st = async (id) => (await runRow(id)).status;
     expect([await st(reopened), await st(dead), await st(wfBusy), await st(wfDead)]).toEqual(['running', 'interrupted', 'running', 'interrupted']);
@@ -118,7 +120,7 @@ describe('run estimates use past answers', () => {
     const pid = await makeProject({ name: 'Estimate Co' });
     const old = await makeQuestion(pid, 'asked before');
     await makeQuestion(pid, 'brand new question');
-    const runId = Number((await db.prepare(`INSERT INTO runs (project_id, total, status) VALUES (?, 1, 'done')`).run(pid)).lastInsertRowid);
+    const runId = (await db.prepare(`INSERT INTO runs (project_id, total, status) VALUES (?, 1, 'done')`).run(pid)).lastInsertRowid;
     for (const cost of [0.05, 0.07]) {
       await db.prepare(`INSERT INTO responses (run_id, project_id, question_id, model_id, status, cost, prompt_tokens, completion_tokens)
         VALUES (?,?,?,'test/model','ok',?,100,900)`).run(runId, pid, old, cost);
@@ -146,7 +148,7 @@ describe('run numbers', () => {
     const b1 = await runner.startRun(b, { force: true }); await b1.done;
     const a2 = await runner.startRun(a, { force: true }); await a2.done;
     expect([a1.number, b1.number, a2.number]).toEqual([1, 1, 2]);
-    expect(a2.runId).toBeGreaterThan(b1.runId); // internal ids stay global
+    expect(a2.runId).toMatch(/^run_[A-Za-z0-9]{8}$/); // prefixed ids; numbers are per project
   });
   test('two runs started at the same moment still get distinct numbers', async () => {
     const p = await makeProject({ name: 'Numbers Race' });

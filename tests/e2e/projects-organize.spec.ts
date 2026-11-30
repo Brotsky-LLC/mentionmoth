@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 // Sidebar order (drag or Alt+arrows), archiving and the Danger zone.
-const sidebarNames = async (page: any) => (await page.getByTestId('sidebar-project').allInnerTexts()).map((t: string) => t.split('\n')[0].trim());
+const sidebarNames = async (page: any) => await page.getByTestId('sidebar-project-name').allInnerTexts();
 
 test('reorder projects in the sidebar by dragging or with Alt+arrow keys', async ({ page, request }) => {
   const stamp = Date.now();
