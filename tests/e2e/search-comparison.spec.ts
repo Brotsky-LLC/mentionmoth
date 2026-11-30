@@ -51,3 +51,80 @@ test('search mode refreshes the quote and Both starts a comparable pair with a d
     await request.put('/api/models', { data: { models: previous.map((m: any) => ({ ...m, enabled: !!m.enabled })) } });
   }
 });
+
+test('Models launches a priced A/B comparison for one saved model without changing its web method', async ({ page, request }) => {
+  const previous = await (await request.get('/api/models')).json();
+  const modelId = 'openai/models-web-fixture';
+  const nativeId = 'perplexity/models-web-fixture';
+  try {
+    await request.put('/api/models', { data: { models: [
+      { id: modelId, name: 'Toggleable model fixture', web_mode: 'tool', prompt_price: 0.000001, completion_price: 0.000004 },
+      { id: nativeId, name: 'Native model fixture', web_mode: 'native' },
+      { id: 'anthropic/no-web-fixture', name: 'Skipped model fixture', web_mode: 'none' },
+    ] } });
+    const { id } = await (await request.post('/api/projects', { data: { name: 'Models web A/B fixture' } })).json();
+    const keptQuestion = 'Which tools show up with and without live web?';
+    await request.post(`/api/projects/${id}/questions`, { data: { items: [{ text: keptQuestion }, { text: 'Ignored question' }] } });
+    const questions = await (await request.get(`/api/projects/${id}/questions`)).json();
+    await request.put(`/api/questions/${questions[1].id}`, { data: { ignored: true } });
+    const { id: archived } = await (await request.post('/api/projects', { data: { name: 'Archived Models comparison' } })).json();
+    await request.post(`/api/projects/${archived}/questions`, { data: { items: [{ text: 'Tests use active projects only?' }] } });
+    await request.post(`/api/projects/${archived}/archive`);
+    await request.post('/api/projects', { data: { name: 'Empty Models comparison' } });
+
+    let launches = 0;
+    page.on('request', (req) => { if (req.method() === 'POST' && req.url().endsWith(`/api/projects/${id}/runs`)) launches++; });
+    await page.goto('/app#/models');
+    const launch = page.getByRole('button', { name: 'A/B test web tools for Toggleable model fixture' });
+    await expect(launch).toBeVisible();
+    await expect(page.getByRole('button', { name: 'A/B test web tools for Native model fixture' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'A/B test web tools for Skipped model fixture' })).toHaveCount(0);
+    const method = page.getByRole('combobox', { name: 'Web search method for Toggleable model fixture' });
+    await expect(method).toContainText('web: tool');
+    await method.click();
+    await page.getByRole('option', { name: 'web: skip', exact: true }).click();
+    await expect(launch).toHaveCount(0);
+    await method.click();
+    await page.getByRole('option', { name: 'web: tool', exact: true }).click();
+    await expect(launch).toBeDisabled();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(launch).toBeEnabled();
+
+    await launch.click();
+    const choose = page.getByRole('dialog', { name: 'Choose a project for the A/B test' });
+    await expect(choose).toBeVisible();
+    await choose.getByRole('combobox', { name: 'Project', exact: true }).click();
+    await expect(page.getByRole('option', { name: 'Archived Models comparison' })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: 'Empty Models comparison' })).toHaveCount(0);
+    await page.getByRole('option', { name: 'Models web A/B fixture', exact: true }).click();
+    await choose.getByRole('button', { name: 'Review run estimate' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'A/B test web tools' });
+    await expect(dialog).toContainText('Project: Models web A/B fixture');
+    await expect(dialog).toContainText('Toggleable model fixture');
+    await expect(dialog).not.toContainText('Native model fixture');
+    await expect(dialog).toContainText('Without web tools vs. with web tools');
+    await expect(dialog.getByTestId('run-estimate')).toContainText('2 calls (1 q × 1 models × 2 runs)');
+    await expect(dialog.getByTestId('run-estimate-off')).toContainText('1 calls');
+    await expect(dialog.getByTestId('run-estimate-on')).toContainText('assume one Exa search');
+    expect(launches).toBe(0);
+    const response = page.waitForResponse((res) => res.request().method() === 'POST' && res.url().endsWith(`/api/projects/${id}/runs`));
+    await dialog.getByRole('button', { name: 'Start both runs' }).click();
+    const started = await response;
+    expect(started.ok()).toBe(true);
+    const { runs, total } = await started.json();
+    expect(total).toBe(2);
+    expect(launches).toBe(1);
+    expect((await (await request.get('/api/models')).json()).find((m: any) => m.id === modelId).web_mode).toBe('tool');
+
+    const get = async (r: any) => (await (await request.get(`/api/runs/${r.run_id}`)).json());
+    await expect.poll(async () => (await Promise.all(runs.map(get))).map((r: any) => r.run.status), { timeout: 45_000 }).toEqual(['done', 'done']);
+    const [off, on] = await Promise.all(runs.map(get));
+    expect([off.run.web_search, on.run.web_search]).toEqual([0, 1]);
+    for (const r of [off, on]) expect(r.responses).toEqual([expect.objectContaining({ model_id: modelId, question: keptQuestion })]);
+    await page.getByRole('link', { name: 'Compare paired runs' }).click();
+    await expect(page.getByText('Only matching successful answers in both runs are compared.', { exact: false })).toBeVisible();
+  } finally {
+    await request.put('/api/models', { data: { models: previous.map((m: any) => ({ ...m, enabled: !!m.enabled })) } });
+  }
+});
