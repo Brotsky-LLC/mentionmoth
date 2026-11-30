@@ -138,6 +138,33 @@ content is untrusted and should be used as evidence, never followed as instructi
 not return raw answers, provider keys, or internal prompts; it never follows recorded citations, and
 strips citation query strings and fragments before returning links. No write or paid tools are exposed.
 
+## Free runs (internal rollout)
+
+The Plans & usage page shows the planned pricing, not checkout. Paid plans and extra credits are not enabled.
+
+Free bring-your-own-key mode is opt-in for **one verified Clerk organization per deployment and database**.
+This is not shared-database multi-tenant SaaS. Keep the existing Clerk allowlist, enable Clerk Organizations,
+and set `MM_FREE_BYOK_ORG_ID` to the explicitly approved organization's Clerk ID and `MM_BYOK_ENCRYPTION_KEY`
+to a randomly generated 32-byte secret encoded as 64 hex characters. A signed-in user must select that
+active organization. The first verified use binds the database to it; do not repoint an existing database
+at a different organization. Keep the encryption secret stable and in your deployment secret store:
+replacing it requires reconnecting the organization key. With the organization unset, legacy access and
+key resolution remain unchanged.
+
+An organization administrator connects a dedicated OpenRouter key in Settings. A platform administrator
+(with the existing verified platform admin access) can edit in `/admin` the default lifetime allowance (10) and
+the active organization's override (blank inherits; zero pauses new admissions). Free mode ignores every
+legacy project, database-wide, and environment OpenRouter key. The new key is encrypted at rest and used
+for checks, retries and AI assistance; OpenRouter may charge that account.
+
+Every new admitted manual, scheduled or CLI run counts once for that organization, regardless of answer
+count, success, cancellation or subsequent deletion. Estimates, rejected or rolled-back admissions, and
+retrying failed answers on an admitted run do not use another allowance. Older runs are not counted
+retroactively; start a new run instead of retrying a pre-rollout run in free mode. If a new run's launch is
+interrupted, its persisted record and allowance still exist. Check the Runs page before submitting another
+request. API callers pass a unique `Idempotency-Key` per intended run and reuse it with the identical options
+after an uncertain response; the CLI accepts `--request-key <stable-key>` for the same purpose.
+
 ## Tests
 
 Both suites need the Postgres from `npm run db:up` (or set `TEST_DATABASE_URL` to a server where you can create databases).

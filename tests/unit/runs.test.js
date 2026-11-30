@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 const { db, makeProject, makeQuestion } = require('./helpers');
 const or = require('../../lib/openrouter');
 const runner = require('../../lib/runner');
@@ -7,6 +7,8 @@ const schema = require('../../lib/schema');
 // Answers come from a stub: "fail" in the question makes the call fail (like a provider error).
 const calls = [];
 let failing = true;
+const realChat = or.chat;
+afterAll(() => { or.chat = realChat; }); // other files (free-tier guard) need the real client
 beforeAll(async () => {
   await db.setSetting('judge_enabled', '0');
   or.chat = async ({ question, model }) => {

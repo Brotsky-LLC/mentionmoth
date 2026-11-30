@@ -5,9 +5,10 @@ import { AccountButton } from './components/AccountButton';
 import { ThemeToggle } from './components/ThemeToggle';
 import { MothMark } from './components/MothLogo';
 import { ToastProvider } from './components/ui';
+import { FreeQuotaAdmin } from './views/FreeQuotaAdmin';
 import { AdminUsers } from './views/AdminUsers';
 
-export default function AdminRoot({ me }: { me: string }) {
+export default function AdminRoot({ me, freeQuotaEnabled }: { me: string; freeQuotaEnabled: boolean }) {
   return (
     <ToastProvider>
       <div className="min-h-svh bg-background">
@@ -23,6 +24,7 @@ export default function AdminRoot({ me }: { me: string }) {
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+          {freeQuotaEnabled && <FreeQuotaAdmin />}
           <AdminUsers me={me} />
         </main>
       </div>
