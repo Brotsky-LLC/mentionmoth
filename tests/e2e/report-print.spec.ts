@@ -6,7 +6,9 @@ test('dark-theme reports print the matrix and every sample without clipping, on 
   const models = Array.from({ length: 9 }, (_, i) => ({ id: `fixture-${i}`, name: `Assistant ${i + 1}` }));
   const yes = { mentions: 2, samples: 2, position: 1, cited: true, inaccurate: false, competitors: [] };
   const long = 'Beginning of first answer\n' + 'Verbatim long answer with a readable line.\n'.repeat(165) + 'End of first answer';
-  const answers = [long, 'Second complete answer ends here.'].map((content, sample_idx) => ({
+  const longLine = 'A long code line ' + 'without-breaks'.repeat(20) + ' with a visible end.';
+  const codeBlock = ['Second complete answer ends here.', '', '```text', longLine, '```'].join('\n');
+  const answers = [long, codeBlock].map((content, sample_idx) => ({
     id: `ans-${sample_idx}`, content, sample_idx, created_at: latest.created_at, web_search: 1, run_number: latest.number,
   }));
   await page.route(`**/api/projects/${project.id}/report`, (r) => r.fulfill({ json: {
@@ -32,6 +34,11 @@ test('dark-theme reports print the matrix and every sample without clipping, on 
   await expect(page.getByRole('columnheader', { name: 'Assistant 9' })).toBeVisible();
   await expect(page.getByText('Beginning of first answer', { exact: false })).toContainText('End of first answer');
   await expect(page.getByText('Second complete answer ends here.')).toBeVisible();
+  const code = page.getByTestId('evidence-page').last().locator('pre');
+  await expect(code).toHaveText(longLine);
+  await expect(code).toHaveCSS('white-space', 'pre-wrap');
+  await expect(code).toHaveCSS('overflow', 'visible');
+  expect(await code.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(page.locator('.report-document').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(page.locator('.report-document header .text-muted-foreground').first()).toHaveCSS('color', 'rgb(69, 69, 82)');
   await page.pdf({ path: info.outputPath('private-report.pdf'), format: 'Letter', printBackground: false });

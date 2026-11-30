@@ -1,10 +1,43 @@
 import DOMPurify from 'dompurify';
-import { marked } from 'marked';
+import { Marked, marked } from 'marked';
 
 marked.setOptions({ gfm: true, breaks: false });
 
-export function renderMarkdown(md: string): string {
-  const html = marked.parse(md || '', { async: false }) as string;
+const reportMarkdown = new Marked({
+  gfm: true,
+  breaks: true,
+  renderer: {
+    // Evidence is model output. Keep HTML literal and never load embedded remote media in a report.
+    html: ({ text }) => escapeHtml(text),
+    image: ({ text }) => escapeHtml(text.trim() || '[Image]'),
+    checkbox: ({ checked }) => checked ? '[x] ' : '[ ] ',
+    heading({ depth, tokens }) {
+      // The evidence question is an h2 and "Full answer" is an h3.
+      const level = Math.min(depth + 3, 6);
+      return `<h${level}>${this.parser.parseInline(tokens)}</h${level}>\n`;
+    },
+  },
+});
+
+/** Compile evidence Markdown; the browser must still sanitize it before inserting it into the DOM. */
+export function parseReportMarkdown(md: string): string {
+  return reportMarkdown.parse(md, { async: false });
+}
+
+export function renderMarkdown(md: string, variant: 'default' | 'report' = 'default'): string {
+  if (variant === 'report') {
+    const clean = DOMPurify.sanitize(parseReportMarkdown(md || ''), {
+      ALLOWED_TAGS: ['a', 'blockquote', 'br', 'code', 'del', 'em', 'h4', 'h5', 'h6', 'hr',
+        'li', 'ol', 'p', 'pre', 'strong', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'ul'],
+      ALLOWED_ATTR: ['href', 'title', 'start', 'align'],
+      ADD_URI_SAFE_ATTR: ['start', 'align'],
+      ALLOW_DATA_ATTR: false,
+      ALLOW_ARIA_ATTR: false,
+      ALLOWED_URI_REGEXP: /^https?:\/\//i,
+    });
+    return clean.replace(/<a(?= href=)/g, '<a target="_blank" rel="noopener noreferrer nofollow"');
+  }
+  const html = marked.parse(md || '', { async: false });
   const clean = DOMPurify.sanitize(html, { ADD_ATTR: ['target', 'rel'] });
   return clean.replace(/<a /g, '<a target="_blank" rel="noopener noreferrer" ');
 }
