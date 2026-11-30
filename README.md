@@ -32,6 +32,12 @@ decides who gets in. Without Clerk keys the app runs in local mode with no sign-
 **Hosting.** Vercel project `mentionmoth` (team Trixie) deploys `main` to app.mentionmoth.com. Postgres there is Neon:
 queries use the pooled `DATABASE_URL`, migrations use `DATABASE_URL_UNPOOLED`.
 
+**Runs.** On Vercel, runs use [Vercel Workflow](https://vercel.com/docs/workflow) (`workflows/run-answers.ts`): every answer is its
+own step, so a run of any size never depends on one function staying under its time limit, and a step that crashes is retried
+without asking (or billing) the same answer twice. Locally, runs go through the same per-answer code in the server process;
+`MM_WORKFLOW=1` uses Workflow's local world instead (`npx workflow web` to inspect). Any failed answer can be retried on its own
+(Retry on its row, or *Retry this answer*), or all at once with *Retry N failed*.
+
 **Database.** Postgres, via `DATABASE_URL` (default `postgres://mentionmoth:mentionmoth@127.0.0.1:5433/mentionmoth`, the
 docker-compose database). Migrations in `lib/schema.js` run on startup. Coming from the SQLite version? On first start against an empty
 Postgres, `data/tracker.db` is imported automatically (ids kept; the SQLite file is left as a backup). To import by hand:

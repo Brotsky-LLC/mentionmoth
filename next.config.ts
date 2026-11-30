@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { withWorkflow } from 'workflow/next';
 
 const config: NextConfig = {
   // Server code in lib/ uses pg; keep it as a real Node dependency rather than bundling it.
@@ -14,4 +15,5 @@ const config: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
 };
 
-export default config;
+// Durable runs (workflows/run-answers.ts): one step per answer, so no run depends on one function's time limit.
+export default withWorkflow(config);

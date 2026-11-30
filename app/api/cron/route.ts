@@ -1,6 +1,12 @@
 // Vercel Cron (vercel.json, every 5 minutes): scheduled runs, resuming cut-off runs, scoring leftovers.
 // Vercel sends `Authorization: Bearer $CRON_SECRET`; without CRON_SECRET configured this route does nothing.
 import { cronTick } from '../../../lib/cron';
+import { start } from 'workflow/api';
+import { runAnswers } from '../../../workflows/run-answers';
+// Runs go to Vercel Workflow when available (lib/runner.launch). start() lives here, in an entrypoint, so withWorkflow() finds it.
+const g = globalThis as unknown as { __mmLaunchWorkflow?: (runId: number, ids: number[], concurrency: number) => Promise<string> };
+g.__mmLaunchWorkflow ||= async (runId, ids, concurrency) => (await start(runAnswers, [runId, ids, concurrency])).runId;
+
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

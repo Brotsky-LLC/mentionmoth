@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Copy, ExternalLink, GitCompare, Link2, RefreshCw, Sparkles, XCircle } from 'lucide-react';
-import { api, useApi } from '../lib/api';
+import { AlertTriangle, CheckCircle2, Copy, ExternalLink, GitCompare, Link2, RefreshCw, RotateCcw, Sparkles, XCircle } from 'lucide-react';
+import { api, useApi, usePoll } from '../lib/api';
 import { href } from '../lib/router';
 import { cn } from '../lib/cn';
 import { copy, favicon, fmtDate, hostOf, money } from '../lib/format';
@@ -14,6 +14,7 @@ export function AnswerPage({ id, rid }: { id: number; rid: number }) {
   const other = useApi<any>(cmp ? `/responses/${cmp}` : null);
   const { busy, run } = useAction();
   const toast = useToast();
+  usePoll(() => reload(true), 2000, r?.status === 'pending');
   if (error) return <ErrorBox error={error} />;
   if (!r) return <Loading />;
   const p = r.project;
@@ -30,7 +31,7 @@ export function AnswerPage({ id, rid }: { id: number; rid: number }) {
         <div className="font-mono text-xs text-muted-foreground">{r.model_id}{r.resolved_model && r.resolved_model !== r.model_id ? ` → ${r.resolved_model}` : ''}</div>
         <h1 className="mt-0.5 text-xl font-semibold tracking-tight"><a href={href('p', id, 'q', r.question_id)} className="no-underline hover:underline">{r.question}</a></h1>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          {r.status !== 'ok' ? <Pill tone="err">Error</Pill> : r.brand_mentioned ? <Pill tone="ok">Mentioned · #{r.brand_position ?? '?'}</Pill> : <Pill>Not mentioned</Pill>}
+          {r.status === 'pending' ? <Pill tone="warn">Asking…</Pill> : r.status !== 'ok' ? <Pill tone="err">Error</Pill> : r.brand_mentioned ? <Pill tone="ok">Mentioned · #{r.brand_position ?? '?'}</Pill> : <Pill>Not mentioned</Pill>}
           {r.recommended ? <Pill tone="ok">Recommended</Pill> : null}
           {r.sentiment && <Pill tone={r.sentiment === 'positive' ? 'ok' : r.sentiment === 'negative' ? 'err' : 'default'}>{r.sentiment}</Pill>}
           {r.brand_cited ? <Pill tone="ok">Cited as source ★</Pill> : null}
@@ -45,6 +46,7 @@ export function AnswerPage({ id, rid }: { id: number; rid: number }) {
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" icon={<Link2 className="size-3.5" />} onClick={() => copy(permalink).then(() => toast({ title: 'Permalink copied' }))}>Copy link</Button>
+          {r.status === 'error' && <Button size="sm" icon={<RotateCcw className="size-3.5" />} loading={busy === 'retry'} onClick={() => run('retry', () => api(`/responses/${r.id}/retry`, { body: {} }), 'Asking again').then(() => reload(true))}>Retry this answer</Button>}
           {r.status === 'ok' && <Button size="sm" variant="ai" icon={<RefreshCw className="size-3.5" />} loading={busy === 'j'} onClick={() => run('j', () => api(`/responses/${r.id}/judge`, { body: {} }), 'Re-scored').then(() => reload(true))}>{r.judged ? 'Re-score with AI' : 'Score with AI'}</Button>}
           {r.generation_id && (
             <Button size="sm" variant="ghost" title="OpenRouter generation ID — find it in your OpenRouter activity log" icon={<Copy className="size-3.5" />} onClick={() => copy(r.generation_id).then(() => toast({ title: 'Generation ID copied' }))}>

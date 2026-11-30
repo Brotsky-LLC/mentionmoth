@@ -1,6 +1,12 @@
 // Every /api/* request goes to the shared route table in lib/api.js.
 import { dispatch } from '../../../lib/api';
 import { currentAccess } from '../../../lib/currentAccess';
+import { start } from 'workflow/api';
+import { runAnswers } from '../../../workflows/run-answers';
+// Runs go to Vercel Workflow when available (lib/runner.launch). start() lives here, in an entrypoint, so withWorkflow() finds it.
+const g = globalThis as unknown as { __mmLaunchWorkflow?: (runId: number, ids: number[], concurrency: number) => Promise<string> };
+g.__mmLaunchWorkflow ||= async (runId, ids, concurrency) => (await start(runAnswers, [runId, ids, concurrency])).runId;
+
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

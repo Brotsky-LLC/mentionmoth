@@ -9,3 +9,7 @@ next-env.d.ts
 *.tsbuildinfo
 .next-e2e/
 .next-build/
+/.swc
+
+# Workflow local world (next dev)
+.workflow-data/

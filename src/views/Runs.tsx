@@ -60,7 +60,20 @@ export function RunDetail({ id, runId, onChange }: { id: number; runId: number; 
     { key: 'question', header: 'Question', sortable: true, render: (v) => <span className="line-clamp-2">{v}</span> },
     { key: 'model', header: 'Model', sortable: true, render: (v, x) => <span title={x.resolved_model || x.model_id}>{v}</span> },
     { key: 'persona', header: 'Persona / sample', render: (v, x) => <span className="text-muted-foreground">{v || 'default'}{r.settings.samples > 1 ? ` · #${x.sample_idx + 1}` : ''}</span> },
-    { key: 'status', header: 'Status', sortable: true, render: (v, x) => <AnswerStatus status={v} error={x.error} /> },
+    { key: 'status', header: 'Status', sortable: true, render: (v, x) => (
+      <div className="flex flex-col items-start gap-1">
+        <div className="flex items-center gap-1.5">
+          <AnswerStatus status={v} error={x.error} />
+          {v === 'error' && (
+            <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs" aria-label={`Retry answer #${x.id}`} loading={busy === `retry-${x.id}`}
+              onClick={(e: any) => { e.stopPropagation(); run(`retry-${x.id}`, () => api(`/responses/${x.id}/retry`, { body: {} }), 'Asking again').then(() => { reload(true); onChange(); }); }}>
+              <RotateCcw className="size-3" />Retry
+            </Button>
+          )}
+        </div>
+        {v === 'error' && x.error && <span className="line-clamp-2 max-w-64 text-xs text-muted-foreground" title={x.error}>{x.error}</span>}
+      </div>
+    ) },
     { key: 'brand_mentioned', header: 'You', sortable: true, render: (v, x) => (x.status !== 'ok' ? '' : v ? <Pill tone="ok">#{x.brand_position ?? '?'}{x.brand_cited ? ' ★' : ''}</Pill> : <span className="text-muted-foreground">—</span>) },
     { key: 'competitors', header: 'Competitors', render: (v: string[]) => <div className="flex flex-wrap gap-1">{v.map((c) => <Pill key={c} tone="warn">{c}</Pill>)}</div> },
     { key: 'latency_ms', header: 'Latency', sortable: true, className: 'text-right tabular-nums', render: (v) => (v ? `${(v / 1000).toFixed(1)}s` : '') },
