@@ -41,9 +41,9 @@ const COLORS: Record<Tone, { moth: string; word: string }> = {
   'mono-dark': { moth: '#FFFFFF', word: '#FFFFFF' },
 };
 
-function Moth({ fill }: { fill: string }) {
+function Moth({ fill, loop = false }: { fill: string; loop?: boolean }) {
   return (
-    <g className="mm-moth" fill={fill}>
+    <g className={loop ? 'mm-moth is-looping' : 'mm-moth'} fill={fill}>
       <g className="mm-wing mm-wing-l">
         <path fillRule="evenodd" d={UPPER} />
         <path fillRule="evenodd" d={LOWER} />
@@ -59,13 +59,16 @@ function Moth({ fill }: { fill: string }) {
 }
 
 /** The moth alone (use below 160px wide, per the brand guide). */
-export function MothMark({ tone = 'light', size = 32, flap = true, className, title = 'MentionMoth' }: {
-  tone?: Tone; size?: number; flap?: boolean; className?: string; title?: string | null;
+export function MothMark({ tone = 'light', size = 32, flap = true, loop = false, className, title = 'MentionMoth' }: {
+  tone?: Tone | 'current'; size?: number; flap?: boolean;
+  /** Flap continuously, as a loading indicator (static under prefers-reduced-motion). */
+  loop?: boolean;
+  className?: string; title?: string | null;
 }) {
-  const ref = useFlap(flap);
+  const ref = useFlap(flap && !loop);
   return (
     <svg ref={ref} viewBox="0 0 112 112" width={size} height={size} className={className} role={title ? 'img' : undefined} aria-label={title || undefined} aria-hidden={title ? undefined : true}>
-      <g transform="translate(0 -1)"><Moth fill={COLORS[tone].moth} /></g>
+      <g transform="translate(0 -1)"><Moth fill={tone === 'current' ? 'currentColor' : COLORS[tone].moth} loop={loop} /></g>
     </svg>
   );
 }

@@ -409,7 +409,8 @@ mark.c { @apply rounded-sm bg-amber-100 px-0.5 text-amber-900 dark:bg-amber-500/
 }
 .mm-wing-l { --mm-flap-skew: -6deg; }
 .mm-wing-r { --mm-flap-skew: 6deg; }
-@media (prefers-reduced-motion: reduce) { .mm-moth.is-flapping .mm-wing { animation: none; } }
+.mm-moth.is-looping .mm-wing { animation: mm-flap 900ms var(--ease-in-out) infinite; }
+@media (prefers-reduced-motion: reduce) { .mm-moth.is-flapping .mm-wing, .mm-moth.is-looping .mm-wing { animation: none; } }
 
 /* Mote, the mascot (src/components/mote/Mote.tsx). Motion is borrowed from the kit's mote-animated.svg and only
    runs where a placement opts in; parts are addressed by the kit's group names (data-part). */

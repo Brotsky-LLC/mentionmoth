@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Mote } from '../components/mote/Mote';
+import { MothMark } from '../components/MothLogo';
 import { RotateCcw, Sparkles } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
 import { href } from '../lib/router';
@@ -8,7 +9,17 @@ import { Markdown } from '../components/Markdown';
 import { Table, type Col } from '../components/Table';
 import { Button, Card, CardHead, Crumbs, Empty, ErrorBox, Loading, Pill, useAction } from '../components/ui';
 
-const statusTone = (s: string) => (s === 'done' ? 'ok' : s === 'running' ? 'info' : s === 'error' ? 'err' : s === 'ok' ? 'ok' : 'err') as any;
+const statusTone = (s: string) => (s === 'done' || s === 'ok' ? 'ok' : s === 'running' ? 'info' : s === 'pending' ? 'warn' : 'err') as any;
+
+/** An answer's status. Pending answers get the warning tone and the brand moth flapping as a loader. */
+function AnswerStatus({ status, error }: { status: string; error?: string }) {
+  return (
+    <Pill tone={statusTone(status)} title={error || ''}>
+      {status === 'pending' && <MothMark tone="current" size={14} loop title={null} className="-ms-0.5" />}
+      {status}
+    </Pill>
+  );
+}
 
 export function Runs({ id, runs }: { id: number; runs: any[] }) {
   const rows = useMemo(() => runs.map((r) => ({ ...r, id: String(r.id), rid: r.id })), [runs]);
@@ -49,7 +60,7 @@ export function RunDetail({ id, runId, onChange }: { id: number; runId: number; 
     { key: 'question', header: 'Question', sortable: true, render: (v) => <span className="line-clamp-2">{v}</span> },
     { key: 'model', header: 'Model', sortable: true, render: (v, x) => <span title={x.resolved_model || x.model_id}>{v}</span> },
     { key: 'persona', header: 'Persona / sample', render: (v, x) => <span className="text-muted-foreground">{v || 'default'}{r.settings.samples > 1 ? ` · #${x.sample_idx + 1}` : ''}</span> },
-    { key: 'status', header: 'Status', sortable: true, render: (v, x) => <Pill tone={statusTone(v)} title={x.error || ''}>{v}</Pill> },
+    { key: 'status', header: 'Status', sortable: true, render: (v, x) => <AnswerStatus status={v} error={x.error} /> },
     { key: 'brand_mentioned', header: 'You', sortable: true, render: (v, x) => (x.status !== 'ok' ? '' : v ? <Pill tone="ok">#{x.brand_position ?? '?'}{x.brand_cited ? ' ★' : ''}</Pill> : <span className="text-muted-foreground">—</span>) },
     { key: 'competitors', header: 'Competitors', render: (v: string[]) => <div className="flex flex-wrap gap-1">{v.map((c) => <Pill key={c} tone="warn">{c}</Pill>)}</div> },
     { key: 'latency_ms', header: 'Latency', sortable: true, className: 'text-right tabular-nums', render: (v) => (v ? `${(v / 1000).toFixed(1)}s` : '') },

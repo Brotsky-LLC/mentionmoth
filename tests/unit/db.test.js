@@ -20,3 +20,19 @@ describe('migrations', () => {
     } finally { await c.end(); }
   });
 });
+
+describe('stale runs', () => {
+  test('runs left running past the limit are marked interrupted, recent ones are left alone', async () => {
+    const { markStale } = require('../../lib/schema');
+    const p = await db.prepare(`INSERT INTO projects (name) VALUES ('Stale Co')`).run();
+    const pid = p.lastInsertRowid;
+    const old = (await db.prepare(`INSERT INTO runs (project_id, status, created_at) VALUES (?, 'running', now() - interval '30 minutes')`).run(pid)).lastInsertRowid;
+    const fresh = (await db.prepare(`INSERT INTO runs (project_id, status) VALUES (?, 'running')`).run(pid)).lastInsertRowid;
+    const q = (await db.prepare(`INSERT INTO questions (project_id, text) VALUES (?, 'q?')`).run(pid)).lastInsertRowid;
+    await db.prepare(`INSERT INTO responses (run_id, project_id, question_id, model_id, status) VALUES (?, ?, ?, 'm', 'pending')`).run(old, pid, q);
+    expect(await markStale(db, 15)).toBe(1);
+    expect((await db.prepare('SELECT status FROM runs WHERE id=?').get(old)).status).toBe('interrupted');
+    expect((await db.prepare('SELECT status FROM runs WHERE id=?').get(fresh)).status).toBe('running');
+    expect((await db.prepare('SELECT status FROM responses WHERE run_id=?').get(old)).status).toBe('error');
+  });
+});
