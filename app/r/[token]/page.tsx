@@ -13,8 +13,11 @@ const load = cache(async (token: string) => shares.publicReport(token));
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const data = await load((await params).token);
+  const title = data ? `${data.project.name}: AI visibility report` : 'Report not found';
   return {
-    title: data ? `${data.project.name}: AI visibility report` : 'Report not found',
+    title,
+    // The share card image comes from ./opengraph-image.tsx; leaving `images` unset lets Next fill it in.
+    ...(data ? { openGraph: { type: 'website', siteName: 'MentionMoth', title, description: `How often ChatGPT, Claude, Gemini and other AI assistants mention ${data.project.name}.` } } : {}),
     robots: { index: false, follow: false },
     referrer: 'no-referrer', // keep the token out of Referer headers when someone follows a link in the report
   };

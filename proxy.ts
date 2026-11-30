@@ -6,7 +6,9 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server
 const clerkOn = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY);
 // Pages and API routes also check access themselves (lib/currentAccess.ts); this only sends signed-out visitors to sign-in.
 // /r/<token> is a shared report link (lib/shares.js): the page checks the token itself and needs no sign-in.
-const isPublic = (path: string) => /^\/(sign-in|sign-up)(\/|$)/.test(path) || path === '/api/health' || /^\/r\/[^/]+$/.test(path);
+// Social share cards (opengraph-image) must load signed out too, since link unfurlers fetch them.
+const isPublic = (path: string) => /^\/(sign-in|sign-up)(\/|$)/.test(path) || path === '/api/health' ||
+  /^\/r\/[^/]+(\/opengraph-image)?$/.test(path) || path === '/opengraph-image';
 
 const gated = clerkMiddleware(async (auth, req) => {
   if (isPublic(req.nextUrl.pathname)) return;

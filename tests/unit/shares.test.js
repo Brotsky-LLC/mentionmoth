@@ -40,12 +40,22 @@ describe('report share links', () => {
     const raw = JSON.stringify(r);
     for (const secret of ['SECRET-SYSTEM-PROMPT', 'SECRET-FACTS', 'SECRET-KEY', 'SECRET_KEY', 'SECRET-RAW-ANSWER-TEXT', 'sk-or-', 'lin_']) expect(raw).not.toContain(secret);
 
+    const card = await shares.shareCard(s.token);
+    expect(card).toEqual({
+      project: { name: 'Acme', target_domain: 'acme.dev' }, questions: 1,
+      kpis: { visibility: 1, recommended_rate: null, cited_rate: 0 },
+      per_model: [{ name: 'Share A', visibility: 1 }],
+      updated_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
+    });
+    for (const secret of ['SECRET', 'sk-or-', 'lin_', 'Best widget maker?']) expect(JSON.stringify(card)).not.toContain(secret);
+
     const [listed] = (await shares.list(pid)).filter((x) => x.id === s.id);
-    expect(listed.views).toBe(1);
+    expect(listed.views).toBe(1); // the share card does not count as a view
     expect(listed.last_viewed_at).toBeTruthy();
 
     expect((await shares.revoke(pid, s.id)).active).toBe(false);
     expect(await shares.publicReport(s.token)).toBeNull();
+    expect(await shares.shareCard(s.token)).toBeNull();
     expect((await shares.revoke(pid, s.id)).revoked_at).toBeTruthy(); // revoking twice is fine
     expect(await shares.publicReport(other.token)).not.toBeNull(); // other links keep working
   });

@@ -40,6 +40,16 @@ test('private dark-theme reports print the matrix and every sample without clipp
   await page.goto(`/r/${link.token}`);
   await expect(page.getByRole('heading', { name: 'Print Audit' })).toBeVisible();
   await expect(page.locator('.report-appendix')).toHaveCount(0);
+  // Link previews get a dynamic report card, which unfurlers can load signed out and nobody caches.
+  const cardPath = `/r/${link.token}/opengraph-image`;
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', new RegExp(`${cardPath}(\\?|$)`));
+  await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute('content', new RegExp(`${cardPath}(\\?|$)`));
+  const card = await request.get(cardPath);
+  expect(card.headers()['content-type']).toBe('image/png');
+  expect(card.headers()['cache-control']).toContain('no-store');
+  const png = await card.body();
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+  expect((await request.get(`/r/${'A'.repeat(32)}/opengraph-image`)).status()).toBe(404);
   await expect(page.locator('.report-document')).toHaveCSS('color', 'rgb(24, 24, 27)');
   await page.pdf({ path: info.outputPath('public-report.pdf'), format: 'A4', printBackground: false });
 });
