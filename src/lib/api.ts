@@ -10,10 +10,10 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; raw?: string; contentType?: string } = {}): Promise<T> {
+export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; raw?: string; contentType?: string; idempotencyKey?: string } = {}): Promise<T> {
   const res = await fetch('/api' + path, {
     method: opts.method || (opts.body !== undefined || opts.raw !== undefined ? 'POST' : 'GET'),
-    headers: { 'Content-Type': opts.contentType || 'application/json' },
+    headers: { 'Content-Type': opts.contentType || 'application/json', ...(opts.idempotencyKey ? { 'Idempotency-Key': opts.idempotencyKey } : {}) },
     body: opts.raw !== undefined ? opts.raw : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));

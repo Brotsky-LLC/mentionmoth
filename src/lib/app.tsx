@@ -1,6 +1,10 @@
 import { createContext, useContext } from 'react';
 
-export type Status = { key_configured: boolean; key_source: string | null; key_hint: string | null; key: any; unread: number };
+export type FreeQuota = { defaultLimit: number; overrideLimit: number | null; limit: number; used: number; remaining: number };
+export type Status = {
+  key_configured: boolean; key_source: string | null; key_hint: string | null; key: any; unread: number;
+  free_quota?: FreeQuota | null; can_manage_key?: boolean; can_manage_free_quota?: boolean;
+};
 export type ProjectLite = { id: number; name: string; question_count: number };
 
 export const AppCtx = createContext<{

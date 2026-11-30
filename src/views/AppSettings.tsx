@@ -13,21 +13,25 @@ export function AppSettings({ firstRun }: { firstRun?: boolean }) {
   const saveKey = (value: string) => run('key', () => api('/settings/key', { method: 'PUT', body: { openrouter_api_key: value } }), value ? 'Key saved' : 'Key removed')
     .then((r) => { if (r) { setKey(''); reloadStatus(); if (value && firstRun) location.hash = '#/models'; } });
 
+  const org = status?.free_quota;
+  const canManageKey = status?.can_manage_key !== false;
   return (
     <>
       <PageHead title={firstRun ? 'Connect OpenRouter' : 'Settings'} sub={<>One OpenRouter key gives the tracker every model on OpenRouter. Create one at <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">openrouter.ai/keys</a>.</>} />
       <div className="grid max-w-[1100px] gap-4 xl:grid-cols-2">
         <Card>
-          <CardHead title="OpenRouter API key (global)" sub={status?.key_configured ? <Pill tone={status.key?.error ? 'err' : 'ok'}>{status.key?.error ? 'error' : 'connected'}</Pill> : null} />
-          <p className="mb-2 text-sm text-muted-foreground">{status?.key_configured ? <>Current key: <span className="font-mono">{status.key_hint}</span>{status.key_source === 'env' ? ' (from .env)' : ''}. Paste a new one to replace it.</> : 'Stored in this app’s local database. It’s never shown again in full.'}</p>
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) saveKey(key.trim()); }}>
+          <CardHead title={org ? 'Organization OpenRouter key' : 'OpenRouter API key (global)'} sub={status?.key_configured ? <Pill tone={status.key?.error ? 'err' : 'ok'}>{status.key?.error ? 'error' : 'connected'}</Pill> : null} />
+          <p className="mb-2 text-sm text-muted-foreground">{status?.key_configured ? <>{org ? 'A dedicated organization key is connected.' : <>Current key: <span className="font-mono">{status.key_hint}</span>{status.key_source === 'env' ? ' (from .env)' : ''}. Paste a new one to replace it.</>}</> : org ? 'Connect your own OpenRouter key. It is stored encrypted and is never displayed.' : 'Stored in this app’s local database. It’s never shown again in full.'}</p>
+          {canManageKey ? <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) saveKey(key.trim()); }}>
             <Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-or-v1-…" autoComplete="off" autoFocus={firstRun} />
             <Button variant="primary" type="submit" loading={busy === 'key'}>Save</Button>
-            {status?.key_source === 'app' && <Button variant="danger" type="button" onClick={() => confirm('Remove the saved key?') && saveKey('')}>Remove</Button>}
-          </form>
-          <p className="mt-3 text-muted-foreground text-xs">Projects can use their own key instead — set it in the project's Settings → API keys.</p>
+            {(status?.key_source === 'app' || status?.key_source === 'organization') && <Button variant="danger" type="button" onClick={() => confirm('Remove the saved key?') && saveKey('')}>Remove</Button>}
+          </form> : <p className="text-sm text-muted-foreground">An organization admin manages this key.</p>}
+          {org ? <p className="mt-3 text-xs text-muted-foreground">All projects use your organization’s key. OpenRouter usage is charged to that key.</p>
+            : <p className="mt-3 text-muted-foreground text-xs">Projects can use their own key instead — set it in the project's Settings → API keys.</p>}
           {status?.key?.usage != null && <p className="mt-3 text-xs text-muted-foreground">Usage on this key: {money(status.key.usage)}{status.key.limit ? ` of ${money(status.key.limit)}` : ''}</p>}
         </Card>
+        {org && status?.can_manage_free_quota && <p className="self-center text-sm text-muted-foreground"><a href="/admin#free-run-allowance">Manage the free run allowance in Admin</a></p>}
         {!firstRun && <MoreSettings toast={toast} />}
       </div>
     </>
