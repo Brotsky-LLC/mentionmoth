@@ -13,7 +13,8 @@ import { useToast } from './ui';
 
 // "Prompt this spot" (point at UI → AI-agent prompt / Linear ticket) and "Send feedback",
 // backed by this app's own endpoints: screenshots go to Vercel Blob when hosted (data/screenshots locally), feedback to Postgres.
-export function PromptThisSpot({ children }: { children: ReactNode }) {
+// Prompt this spot is an admin tool (MM_ADMIN_EMAILS); Send feedback is for everyone.
+export function PromptThisSpot({ children, admin }: { children: ReactNode; admin: boolean }) {
   const toast = useToast();
   const config = useMemo<PromptThisSpotConfig>(() => ({
     notify: (t: any) => toast({ title: t.title, description: t.description, variant: t.variant === 'destructive' ? 'destructive' : 'default' }),
@@ -41,7 +42,7 @@ export function PromptThisSpot({ children }: { children: ReactNode }) {
       <InspectPromptPreferencesProvider>
         <FloatingLauncherStackProvider>
           <div data-app-push-root className="min-h-svh">{children}</div>
-          <InspectPromptToolGate eligible />
+          <InspectPromptToolGate eligible={admin} />
           <UserFeedbackToolGate eligible />
         </FloatingLauncherStackProvider>
       </InspectPromptPreferencesProvider>

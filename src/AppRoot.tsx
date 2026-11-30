@@ -4,10 +4,11 @@ import { App } from './App';
 import { ToastProvider } from './components/ui';
 import { PromptThisSpot } from './components/PromptThisSpot';
 
-export default function AppRoot() {
+/** `admin` comes from the server (lib/access.js); it only decides which internal tools are shown. The API enforces it too. */
+export default function AppRoot({ admin = false }: { admin?: boolean }) {
   return (
     <ToastProvider>
-      <PromptThisSpot>
+      <PromptThisSpot admin={admin}>
         <App />
       </PromptThisSpot>
     </ToastProvider>

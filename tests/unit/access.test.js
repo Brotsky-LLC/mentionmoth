@@ -33,3 +33,24 @@ describe('access allow list', () => {
     if (saved.s === undefined) delete process.env.CLERK_SECRET_KEY; else process.env.CLERK_SECRET_KEY = saved.s;
   });
 });
+
+describe('admins (Prompt this spot)', () => {
+  const { isAdmin, adminList } = require('../../lib/access');
+  test('only brandon@brotskydesigns.com by default, exact email, case-insensitive', () => {
+    expect(adminList(undefined)).toEqual(['brandon@brotskydesigns.com']);
+    expect(isAdmin(['Brandon@BrotskyDesigns.com'], adminList(undefined))).toBe(true);
+    expect(isAdmin(['someone@brotskydesigns.com'], adminList(undefined))).toBe(false);
+    expect(isAdmin([], adminList(undefined))).toBe(false);
+  });
+  test('MM_ADMIN_EMAILS can list several admins, but never a whole domain', () => {
+    const list = adminList('a@x.com, b@y.com, @brotskydesigns.com');
+    expect(list).toEqual(['a@x.com', 'b@y.com']);
+    expect(isAdmin(['someone@brotskydesigns.com'], list)).toBe(false);
+  });
+  test('the API refuses Linear tickets from Prompt this spot for non-admins', async () => {
+    const { dispatch } = require('../../lib/api');
+    const req = () => new Request('http://x/api/spot/linear-issue', { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } });
+    expect((await dispatch(req(), { admin: false })).status).toBe(403);
+    expect((await dispatch(req(), { admin: true })).status).not.toBe(403); // admins get through (then fail on missing Linear setup)
+  });
+});

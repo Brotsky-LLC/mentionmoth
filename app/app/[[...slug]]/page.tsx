@@ -23,5 +23,5 @@ export default async function AppPage() {
       </AuthShell>
     );
   }
-  return <AppMount />;
+  return <AppMount admin={access.admin} />;
 }

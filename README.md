@@ -38,6 +38,9 @@ without asking (or billing) the same answer twice. Locally, runs go through the 
 `MM_WORKFLOW=1` uses Workflow's local world instead (`npx workflow web` to inspect). Any failed answer can be retried on its own
 (Retry on its row, or *Retry this answer*), or all at once with *Retry N failed*.
 
+**Admins.** `MM_ADMIN_EMAILS` (default `brandon@brotskydesigns.com`, exact emails only) lists admins. Only admins see
+Prompt this spot and can file its Linear tickets; Send feedback stays available to everyone with access.
+
 **Live updates.** With `NEON_REALTIME_URL` and `NEON_REALTIME_SECRET` set (Neon Console → Realtime on the `main` branch),
 views update the moment their rows change: runs and their answers, AI scoring, alerts and the project list. The server seals a
 few small live queries (`lib/realtime.js`, 60-second capabilities renewed through `POST /api/realtime/seal`, which requires a

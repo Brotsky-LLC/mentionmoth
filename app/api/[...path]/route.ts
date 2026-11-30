@@ -14,8 +14,9 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 800;
 
 const handle = async (req: Request) => {
+  let access: Awaited<ReturnType<typeof currentAccess>> | null = null;
   if (new URL(req.url).pathname !== '/api/health') {
-    const access = await currentAccess();
+    access = await currentAccess();
     if (!access.ok) {
       return Response.json(
         { error: access.reason === 'signed-out' ? 'Sign in to use MentionMoth.' : "This account doesn't have access to MentionMoth." },
@@ -23,6 +24,6 @@ const handle = async (req: Request) => {
       );
     }
   }
-  return dispatch(req);
+  return dispatch(req, { admin: !!(access && access.ok && access.admin) });
 };
 export { handle as GET, handle as POST, handle as PUT, handle as PATCH, handle as DELETE };
