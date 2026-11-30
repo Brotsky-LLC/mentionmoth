@@ -378,3 +378,29 @@ idempotently, excluding sandbox and taxes. Show net receipts after refunds and
 Stripe fees, managed OpenRouter cost, and their difference (contribution before
 other operating costs) for matching time windows. If sources are incomplete,
 show that explicitly rather than calculating a margin from partial data.
+
+### Internal notification email (Resend, opt-in)
+
+MentionMoth's existing alerts still appear in the app. Optionally send one plain
+text digest per hour to one authorized internal mailbox when new in-app
+notifications exist. It includes an alert count and sign-in link, not project
+names, prompts, answers, costs, or notification text. This is not a customer
+subscription, and the feature sends nothing by default.
+
+1. In Resend, verify `mentionmoth.com` or a dedicated sending subdomain under
+   it using the DNS values Resend provides. Create a sending-only API key
+   restricted to that verified domain.
+2. Set `RESEND_API_KEY` as a **Production-only sensitive** server secret in the
+   MentionMoth Vercel project. Set `MM_RESEND_FROM` to the verified sender's
+   bare address and `MM_RESEND_TO` to the one internal mailbox whose owner has
+   agreed to receive these alerts. Verify the existing `CRON_SECRET` is set.
+3. Only when ready for real delivery, set `MM_RESEND_NOTIFICATIONS_ENABLED=true`
+   in Production and deploy. The authenticated cron checks the previous complete
+   UTC hour. It does not backfill older notifications or send from previews.
+   Disable the flag and redeploy to stop future sends.
+
+Cron reports `notificationEmail` as `disabled`, `empty`, `already-claimed`,
+`accepted`, or `failed`. Accepted means Resend accepted the request, not
+that email arrived. Confirm actual delivery in Resend and at the authorized
+mailbox. Ambiguous or failed sends are not retried automatically; alerts stay
+in-app and an hour's digest is durably claimed before sending to avoid duplicates.
