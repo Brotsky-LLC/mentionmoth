@@ -162,3 +162,42 @@ test('the Stripe SDK verifies exact raw bytes with its timestamp tolerance', asy
   await expect(billing.verifiedEvent(stripe, cfg, Buffer.from('{"id":"evt_Test","livemode":false}'), sign(ts))).rejects.toThrow('Invalid Stripe');
   await expect(billing.verifiedEvent(stripe, cfg, body, sign(ts - 600))).rejects.toThrow('Invalid Stripe');
 });
+
+test('supports independent Stripe mode selection per verified org without a global BYOK binding', async () => {
+  delete process.env.MM_FREE_BYOK_ORG_ID;
+  const other = { ...access, orgId: 'org_SecondSandboxFixture' };
+  await db.prepare("INSERT INTO org_billing_modes (org_id,mode,updated_by) VALUES (?,'live','fixture')").run(other.orgId);
+  const firstStripe = fake(), otherStripe = fake();
+  try {
+    expect(await billing.status(other, cfg)).toEqual({ enabled: false });
+    await expect(billing.checkout(other, cfg, otherStripe, 'starter')).rejects.toMatchObject({ status: 404 });
+    expect(otherStripe.calls).toEqual([]);
+    expect(() => billing.assertExpectedOrg(access, other.orgId)).toThrow(/active organization changed/);
+    expect(() => billing.assertExpectedOrg(access, access.orgId)).not.toThrow();
+    expect(() => billing.assertExpectedOrg(access, undefined)).toThrow(/active organization changed/);
+    await billing.checkout(access, cfg, firstStripe, 'starter');
+    expect((await billing.status(access, cfg)).orgId).toBe(access.orgId);
+    expect((await billing.status(access, cfg)).checkoutPending).toBe(true);
+    await db.prepare("UPDATE org_billing_modes SET mode='sandbox' WHERE org_id=?").run(other.orgId);
+    expect(await billing.status(other, cfg)).toMatchObject({ orgId: other.orgId, checkoutPending: false, subscription: null });
+    firstStripe.complete();
+    const event = firstStripe.event('crossOrg', 'checkout.session.completed');
+    await expect(billing.handleEvent(firstStripe, cfg, {
+      ...event, data: { object: { ...event.data.object, metadata: { ...event.data.object.metadata, mm_org: other.orgId } } },
+    })).rejects.toMatchObject({ status: 409 });
+    expect((await billing.status(other, cfg)).subscription).toBeNull();
+    await expect(billing.handleEvent(firstStripe, cfg, { ...event, account: 'acct_Other' })).rejects.toMatchObject({ status: 400 });
+    await billing.handleEvent(firstStripe, cfg, { ...event, account: 'acct_1UhMhoEl3cj1C8zh' });
+    expect((await billing.status(access, cfg)).subscription?.status).toBe('active');
+    expect((await billing.status(other, cfg)).subscription).toBeNull();
+  } finally {
+    await db.prepare('DELETE FROM org_billing_modes WHERE org_id=?').run(other.orgId);
+  }
+});
+
+test('same-host production sandbox still requires distinct sandbox signing secret and exact origin', () => {
+  expect(billing.config({ ...env, VERCEL_ENV: 'production' })).toBeNull();
+  const hosted = { ...env, VERCEL_ENV: 'production', MM_STRIPE_SANDBOX_APP_ORIGIN: 'https://app.mentionmoth.com' };
+  expect(billing.config(hosted)?.origin).toBe('https://app.mentionmoth.com');
+  expect(billing.config({ ...hosted, STRIPE_LIVE_WEBHOOK_SECRET: env.STRIPE_SANDBOX_WEBHOOK_SECRET })).toBeNull();
+});

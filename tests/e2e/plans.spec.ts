@@ -42,7 +42,7 @@ test('org admin can launch a sandbox-only plan and refresh its simulated allowan
       if (!active) return route.fulfill({ json: { url: 'https://checkout.stripe.com/c/pay/cs_test_fake' } });
       return route.fulfill({ json: { url: 'https://billing.stripe.com/p/session/test_fake' } });
     }
-    return route.fulfill({ json: { enabled: true, canManage: true, canPortal: active, checkoutPending: !active && checkoutPending, pendingPlan: !active && checkoutPending ? 'team' : null, subscription: active ? { plan: 'team', status: 'active', cancelAtPeriodEnd: false, testCredits: 1000, testProjects: 5 } : null } });
+    return route.fulfill({ json: { enabled: true, orgId: 'org_PlaywrightSandbox', canManage: true, canPortal: active, checkoutPending: !active && checkoutPending, pendingPlan: !active && checkoutPending ? 'team' : null, subscription: active ? { plan: 'team', status: 'active', cancelAtPeriodEnd: false, testCredits: 1000, testProjects: 5 } : null } });
   });
   await page.route('https://checkout.stripe.com/c/pay/**', (route) => route.fulfill({ body: 'Fake Stripe test checkout' }));
   await page.route('https://billing.stripe.com/p/session/**', (route) => route.fulfill({ body: 'Fake Stripe test portal' }));
@@ -52,7 +52,7 @@ test('org admin can launch a sandbox-only plan and refresh its simulated allowan
   await expect(section.getByText(/do not change your usage limits/)).toBeVisible();
   await section.getByRole('button', { name: 'Test Team checkout' }).click();
   await expect(section.getByRole('alert')).toHaveText(/resume the same checkout/);
-  expect(requests).toEqual([{ action: 'checkout', plan: 'team' }]);
+  expect(requests).toEqual([{ action: 'checkout', orgId: 'org_PlaywrightSandbox', plan: 'team' }]);
   await section.getByRole('button', { name: 'Resume Team test checkout' }).click();
   await expect(page.getByText('Fake Stripe test checkout')).toBeVisible();
   await page.goto('/app#/plans');
@@ -63,12 +63,12 @@ test('org admin can launch a sandbox-only plan and refresh its simulated allowan
   await expect(section.getByRole('button', { name: /checkout/ })).toHaveCount(0);
   await section.getByRole('button', { name: 'Manage test billing in Stripe' }).click();
   await expect(page.getByText('Fake Stripe test portal')).toBeVisible();
-  expect(requests).toEqual([{ action: 'checkout', plan: 'team' }, { action: 'checkout', plan: 'team' }, { action: 'portal' }]);
+  expect(requests).toEqual([{ action: 'checkout', orgId: 'org_PlaywrightSandbox', plan: 'team' }, { action: 'checkout', orgId: 'org_PlaywrightSandbox', plan: 'team' }, { action: 'portal', orgId: 'org_PlaywrightSandbox' }]);
 });
 
 test('sandbox billing APIs fail closed when the feature switch is off', async ({ request }) => {
   const status = await request.get('/api/billing/sandbox');
   expect(await status.json()).toEqual({ enabled: false });
-  expect((await request.post('/api/billing/sandbox', { data: { action: 'checkout', plan: 'team' } })).status()).toBe(404);
+  expect((await request.post('/api/billing/sandbox', { data: { action: 'checkout', orgId: 'org_PlaywrightSandbox', plan: 'team' } })).status()).toBe(404);
   expect((await request.post('/api/billing/sandbox/webhook', { data: {} })).status()).toBe(404);
 });

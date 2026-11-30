@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { currentAccess } from '../../lib/currentAccess';
 import { AdminMount } from './mount';
+import { getAppVersion } from '../../lib/appVersion';
+import { DeployUpdateNotifier } from '../../src/components/DeployUpdateNotifier';
 
 export const metadata: Metadata = { title: 'Admin', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -11,5 +13,8 @@ export default async function AdminPage() {
   const access = await currentAccess();
   const hosted = Boolean(process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_TARGET_ENV);
   if (!access.ok || !access.admin || (hosted && access.local)) notFound();
-  return <AdminMount me={access.email || 'local'} freeQuotaEnabled={!!access.orgId} />;
+  return <>
+    <AdminMount me={access.email || 'local'} freeQuotaEnabled={!!access.orgId} />
+    <DeployUpdateNotifier loadedVersion={getAppVersion()} />
+  </>;
 }

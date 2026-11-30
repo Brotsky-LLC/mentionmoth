@@ -4,6 +4,8 @@ import { currentAccess } from '../../../lib/currentAccess';
 import { configuredOrg } from '../../../lib/freeQuota';
 import { AuthShell } from '../../_auth';
 import { AppMount } from './mount';
+import { getAppVersion } from '../../../lib/appVersion';
+import { DeployUpdateNotifier } from '../../../src/components/DeployUpdateNotifier';
 
 export const metadata: Metadata = { title: 'App', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -26,5 +28,8 @@ export default async function AppPage() {
       </AuthShell>
     );
   }
-  return <AppMount admin={access.admin} />;
+  return <>
+    <AppMount admin={access.admin} />
+    <DeployUpdateNotifier loadedVersion={getAppVersion()} />
+  </>;
 }

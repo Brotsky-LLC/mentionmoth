@@ -75,6 +75,39 @@ test('billing analytics distinguishes unattributed model costs from unknown org 
   await expect(analytics.getByText(/not our provider bill/)).toBeVisible();
 });
 
+test('platform admin saves Sandbox for one organization without switching another organization', async ({ page }) => {
+  const requests: unknown[] = [];
+  await page.route('**/api/admin/billing/organizations*', async (route) => {
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON();
+      requests.push(body);
+      return route.fulfill({ json: { id: body.orgId, mode: body.mode } });
+    }
+    return route.fulfill({ json: {
+      organizations: [
+        { id: 'org_TestFixtureA', name: 'Test organization', mode: 'disabled' },
+        { id: 'org_TestFixtureB', name: 'Customer organization', mode: 'live' },
+      ],
+      nextOffset: null,
+      configuration: {
+        sandbox: { apiKey: true, webhookSecret: true, prices: true },
+        live: { apiKey: true, webhookSecret: true, prices: false },
+      },
+    } });
+  });
+  await page.goto('/admin');
+  const testMode = page.getByRole('combobox', { name: 'Billing mode for Test organization' });
+  const customerMode = page.getByRole('combobox', { name: 'Billing mode for Customer organization' });
+  await expect(testMode).toHaveText('Off');
+  await testMode.click();
+  await page.getByRole('option', { name: 'Sandbox', exact: true }).click();
+  await page.getByRole('button', { name: 'Save billing mode for Test organization' }).click();
+  await expect(page.getByText('Test organization: Sandbox billing mode saved')).toBeVisible();
+  await expect(testMode).toHaveText('Sandbox');
+  await expect(customerMode).toHaveText('Live');
+  expect(requests).toEqual([{ orgId: 'org_TestFixtureA', mode: 'sandbox' }]);
+});
+
 test('Organizations Admin keeps details scoped, paginates members, and rejects unsigned local access to organization data', async ({ page, request }) => {
   const direct = await request.get('/api/admin/billing/organizations/org_SandboxAdminFixture');
   expect(direct.status()).toBe(503);
