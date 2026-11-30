@@ -2,10 +2,12 @@ import { useLive } from '../lib/realtime';
 import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, ExternalLink, GitCompare, Link2, RefreshCw, RotateCcw, Sparkles, UsersRound, XCircle } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
-import { href } from '../lib/router';
+import { modelChoices, preferredModelAnswer } from '../lib/answerModels';
+import { go, href } from '../lib/router';
 import { cn } from '../lib/cn';
 import { copy, favicon, fmtDate, hostOf, money } from '../lib/format';
 import { wordDiff } from '../lib/markdown';
+import { ModelPicker, type ModelGroup } from '../components/ModelPicker';
 import { Markdown } from '../components/Markdown';
 import { MothMark } from '../components/MothLogo';
 import { PENDING_PILL } from './Runs';
@@ -14,6 +16,7 @@ import { Button, Card, CardHead, Check, Crumbs, ErrorBox, Loading, Modal, Pill, 
 export function AnswerPage({ id, rid }: { id: string; rid: string }) {
   const { data: r, error, reload } = useApi<any>(`/responses/${rid}`);
   const [cmp, setCmp] = useState<string>('');
+  const [askingModel, setAskingModel] = useState(false);
   const [finding, setFinding] = useState(false);
   const other = useApi<any>(cmp ? `/responses/${cmp}` : null);
   const { busy, run } = useAction();
@@ -22,6 +25,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
   usePoll(() => reload(true), 2000, r?.status === 'pending' && !live);
   if (error) return <ErrorBox error={error} />;
   if (!r) return <Loading />;
+  if (r.project_id !== id) return <ErrorBox error="This answer belongs to another project." />;
   const p = r.project;
   const brand = p.brand_terms;
   const comps = p.competitor_terms.flatMap((c: any) => c.terms);
@@ -35,6 +39,17 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
         <Crumbs items={[{ label: 'Questions', href: href('p', id, 'questions') }, { label: `Question #${r.question_id}`, href: href('p', id, 'q', r.question_id) }, { label: `Answer #${r.id}` }]} />
         <div className="font-mono text-xs text-muted-foreground">{r.model_id}{r.resolved_model && r.resolved_model !== r.model_id ? ` → ${r.resolved_model}` : ''}</div>
         <h1 className="mt-0.5 text-xl font-semibold tracking-tight"><a href={href('p', id, 'q', r.question_id)} className="no-underline hover:underline">{r.question}</a></h1>
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 print:hidden">
+          {r.run_models?.length > 0 && (
+            <Select value={r.model_id} aria-label="Model for this question and run" onChange={(e) => {
+              const match = preferredModelAnswer(r.run_models, e.target.value, r.persona, r.sample_idx);
+              if (match) go(href('p', id, 'a', match.id));
+            }}>
+              {modelChoices(r.run_models).map((m) => <option key={m.model_id} value={m.model_id}>{m.model}</option>)}
+            </Select>
+          )}
+          <Button size="sm" onClick={() => setAskingModel(true)} disabled={!!p.archived_at}>Ask another model</Button>
+        </div>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           {r.status === 'pending' ? <Pill tone="warn" className={PENDING_PILL}><MothMark tone="current" size={16} loop title={null} className="-ms-1" />Asking…</Pill> : r.status !== 'ok' ? <Pill tone="err">Error</Pill> : r.brand_mentioned ? <Pill tone="ok">Mentioned · #{r.brand_position ?? '?'}</Pill> : <Pill>Not mentioned</Pill>}
           {r.recommended ? <Pill tone="ok">Recommended</Pill> : null}
@@ -155,8 +170,33 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
           )}
         </div>
       </div>
+      {askingModel && <AskAnotherModel responseId={r.id} onClose={() => setAskingModel(false)} onAsked={(answerId) => {
+        setAskingModel(false);
+        if (answerId !== r.id) go(href('p', id, 'a', answerId));
+        else reload(true);
+      }} />}
       {finding && <CompetitorsFromAnswer responseId={r.id} projectId={id} onClose={() => setFinding(false)} onAdded={() => { setFinding(false); reload(true); }} />}
     </>
+  );
+}
+
+function AskAnotherModel({ responseId, onClose, onAsked }: { responseId: string; onClose: () => void; onAsked: (id: string) => void }) {
+  const { data, error, loading } = useApi<{ groups: ModelGroup[] }>(`/responses/${responseId}/model-options`);
+  const [model, setModel] = useState('');
+  const { busy, run } = useAction();
+  const ask = () => run('ask', () => api<{ response_id: string; existing: boolean }>(`/responses/${responseId}/models`, { body: { model_id: model } }))
+    .then((result) => { if (result) onAsked(result.response_id); });
+  const groups = data?.groups ?? [];
+  const available = groups.some((g) => g.items.length);
+  return (
+    <Modal open onClose={onClose} title="Ask another model"
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button>
+        <Button variant="primary" disabled={!model || !available} loading={busy === 'ask'} onClick={ask}>Run model</Button></>}>
+      <p className="mb-3 text-sm text-muted-foreground">Adds one answer to this run using the current question and the run’s search setting. It uses your OpenRouter key and counts toward this run’s budget.</p>
+      {loading ? <Loading label="Loading models…" /> : error ? <ErrorBox error={error} /> : available ? (
+        <ModelPicker groups={groups} value={model} onChange={setModel} label="New model" disabled={busy === 'ask'} />
+      ) : <p className="text-sm text-muted-foreground">No other compatible models are available for this question.</p>}
+    </Modal>
   );
 }
 
