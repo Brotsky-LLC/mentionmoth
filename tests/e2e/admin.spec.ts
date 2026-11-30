@@ -133,7 +133,7 @@ test('Organizations Admin keeps details scoped, paginates members, and rejects u
     } });
   });
   await page.goto('/admin#organizations');
-  await expect(page.getByRole('heading', { name: 'Organizations' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Organizations', exact: true })).toBeVisible();
   expect(detailOffsets.size).toBe(0);
   await page.getByRole('button', { name: 'View details for Sandbox fixture' }).click();
   const panel = page.getByRole('region', { name: 'Sandbox fixture details' });
