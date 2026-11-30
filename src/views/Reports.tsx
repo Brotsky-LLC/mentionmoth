@@ -15,7 +15,7 @@ import { CompetitorHistory } from './CompetitorHistory';
 
 const REPORTS: [string, string][] = [
   ['digest', 'Weekly digest'], ['diff', 'Run diff'], ['gaps', 'Gaps'], ['head-to-head', 'Head-to-head'], ['competitors', 'Competitor trends'],
-  ['heatmap', 'Model heatmap'], ['tags', 'By tag'], ['positions', 'Positions'], ['web', 'Training vs. live web'], ['citations', 'Citations & outreach'],
+  ['heatmap', 'Model heatmap'], ['tags', 'By tag'], ['positions', 'Positions'], ['web', 'Web search on vs. off'], ['citations', 'Citations & outreach'],
   ['framing', 'How you’re described'], ['accuracy', 'Accuracy & broken links'], ['discovery', 'Competitor discovery'], ['competitor-history', 'Competitor history'], ['cost', 'Cost'],
 ];
 
@@ -129,6 +129,7 @@ function Diff({ id, route }: { id: string; route: Route }) {
         →
         <Select value={b || d?.b || ''} onChange={(e) => setQuery({ b: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>{runNumberLabel(r.number)} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
       </div>
+      {d?.paired && <p className="mb-3 text-sm text-muted-foreground">Paired comparison: no web search requested → web search enabled. Only matching successful answers in both runs are compared.</p>}
       {!d ? (loading ? <Loading /> : null) : d.empty ? <Empty title="Need two finished runs to compare" mote="compare" /> : (
         <>
           <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-4">
@@ -285,13 +286,13 @@ function Positions({ id, fq, names }: { id: string; fq: (e?: any) => string; nam
 function WebCompare({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/web-compare${fq()}`);
   if (!data) return loading ? <Loading /> : null;
-  if (!data.on.cells || !data.off.cells) return <Empty title="Run both kinds" mote="toggle">This report compares runs with web search off (training data) and on (live web). You have {data.off.cells ? 'off' : 'no off'} and {data.on.cells ? 'on' : 'no on'} runs so far.</Empty>;
+  if (!data.on.cells || !data.off.cells) return <Empty title="Run both kinds" mote="toggle">This report compares runs with web search not requested and with search enabled. You have {data.off.cells ? 'off' : 'no off'} and {data.on.cells ? 'on' : 'no on'} runs so far.</Empty>;
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-3">
-        <Kpi label="Training data (web off)" value={pct(data.off.visibility)} sub={`${data.off.cells} cells`} />
-        <Kpi label="Live web (web on)" value={pct(data.on.visibility)} sub={`${data.on.cells} cells`} />
-        <Kpi label="Difference" value={<Delta a={data.off.visibility} b={data.on.visibility} />} sub="positive = the web helps you" />
+        <Kpi label="No web search requested" value={pct(data.off.visibility)} sub={`${data.off.cells} cells`} />
+        <Kpi label="Web search enabled" value={pct(data.on.visibility)} sub={`${data.on.cells} cells`} />
+        <Kpi label="Difference" value={<Delta a={data.off.visibility} b={data.on.visibility} />} sub="change in measured visibility" />
       </div>
       <Table label="By model" rows={withIds(data.perModel, (r) => r.id)} columns={[
         { key: 'name', header: 'Model', sortable: true }, { key: 'off', header: 'Web off', sortable: true, className: 'text-right', render: (v) => pct(v) },

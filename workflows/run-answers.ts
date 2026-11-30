@@ -8,7 +8,9 @@
  * lanes run side by side, so a slow model doesn't hold up the rest. (Runs started before lanes existed passed a
  * flat id list: that's treated as a single lane.)
  */
-export async function runAnswers(runId: number, lanes: number[][] | number[], perLane: number) {
+type RunId = string | number;
+
+export async function runAnswers(runId: RunId | RunId[], lanes: number[][] | number[], perLane: number) {
   'use workflow';
   const size = Math.max(1, perLane || 4);
   const list: number[][] = Array.isArray(lanes[0]) ? (lanes as number[][]) : [lanes as number[]];
@@ -17,7 +19,7 @@ export async function runAnswers(runId: number, lanes: number[][] | number[], pe
       await Promise.all(lane.slice(i, i + size).map((id) => answerStep(id)));
     }
   }));
-  const closed = await finishStep(runId);
+  const closed = Array.isArray(runId) ? (await Promise.all(runId.map(finishStep))).every(Boolean) : await finishStep(runId);
   return { runId, answers: list.reduce((n, l) => n + l.length, 0), lanes: list.length, closed };
 }
 
@@ -27,7 +29,7 @@ async function answerStep(responseId: number) {
   return runner.executeResponse(responseId);
 }
 
-async function finishStep(runId: number) {
+async function finishStep(runId: RunId) {
   'use step';
   const runner = await import('../lib/runner');
   return runner.finishRunIfDone(runId);

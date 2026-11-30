@@ -4,7 +4,7 @@ import { currentAccess } from '../../../lib/currentAccess';
 import { start } from 'workflow/api';
 import { runAnswers } from '../../../workflows/run-answers';
 // Runs go to Vercel Workflow when available (lib/runner.launch). start() lives here, in an entrypoint, so withWorkflow() finds it.
-const g = globalThis as unknown as { __mmLaunchWorkflow?: (runId: number, lanes: number[][], perLane: number) => Promise<string> };
+const g = globalThis as unknown as { __mmLaunchWorkflow?: (runId: string | number | (string | number)[], lanes: number[][], perLane: number) => Promise<string> };
 g.__mmLaunchWorkflow ||= async (runId, lanes, perLane) => (await start(runAnswers, [runId, lanes, perLane])).runId;
 
 

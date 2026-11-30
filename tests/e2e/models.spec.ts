@@ -50,5 +50,5 @@ test('the run dialog explains where its estimate comes from', async ({ page, req
   await page.getByRole('button', { name: 'Run questions' }).first().click();
   const est = page.getByRole('dialog', { name: 'Run questions' }).getByTestId('run-estimate');
   await expect(est).toContainText(/1 calls .* est\. ~\$[\d.]+ · ~\d[\d,]* tokens/);
-  await expect(est).toContainText(/No past answers to these questions yet|priced from past answers/);
+  await expect(est).toContainText(/No past answers to these questions in this search mode yet|priced from past answers/);
 });

@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { Mote } from '../components/mote/Mote';
 import { MothMark } from '../components/MothLogo';
 import { RotateCcw, Sparkles } from 'lucide-react';
-import { api, useApi, usePoll } from '../lib/api';
+import { qs, api, useApi, usePoll } from '../lib/api';
 import { href } from '../lib/router';
 import { fmtDate, money } from '../lib/format';
 import { Markdown } from '../components/Markdown';
@@ -93,7 +93,7 @@ export function RunDetail({ id, runId, onChange }: { id: string; runId: string; 
         <div>
           <Crumbs items={[{ label: 'Runs', href: href('p', id, 'runs') }, { label: runReference(r.number) }]} />
           <h2 className="text-lg font-semibold">{runReference(r.number)} <Pill tone={statusTone(r.status)}>{r.status}</Pill></h2>
-          <div className="text-xs text-muted-foreground">{fmtDate(r.created_at)} · {r.web_search ? 'web search on · ' : ''}{r.trigger} · {money(r.cost)}
+          <div className="text-xs text-muted-foreground">{fmtDate(r.created_at)} · {r.web_search ? 'web search on · ' : r.settings.searchComparison ? 'no web search requested · ' : ''}{r.trigger} · {money(r.cost)}
             {r.settings.resolved && Object.keys(r.settings.resolved).length > 0 && <> · auto models: {Object.entries(r.settings.resolved).map(([k, v]) => `${k} → ${v}`).join(', ')}</>}</div>
         </div>
         <div className="flex gap-2">
@@ -102,6 +102,10 @@ export function RunDetail({ id, runId, onChange }: { id: string; runId: string; 
           {r.status === 'running' && <Button onClick={() => api(`/runs/${r.id}/cancel`, { body: {} })}>Cancel</Button>}
         </div>
       </div>
+      {r.settings.searchComparison && <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+        <p>This is one run in a web-search comparison. Compare the results once both runs finish.</p>
+        <a className="font-medium" href={`${href('p', id, 'reports', 'diff')}${qs({ a: r.settings.searchComparison.offRunId, b: r.settings.searchComparison.onRunId })}`}>Compare paired runs</a>
+      </div>}
       <RunMote run={r} responses={data.responses} />
       {r.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> Summary</span>} /><Markdown md={r.summary} /></Card>}
       {data.run.id === runId && r.status !== 'running' && <RunCompetitors key={runId} projectId={id} runId={runId} revision={[r.completed, r.failed, data.responses.length].join(':')} />}

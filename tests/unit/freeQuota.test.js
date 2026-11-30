@@ -184,3 +184,33 @@ describe('free-tier credential guard', () => {
     }
   });
 });
+
+test('a comparison consumes exactly two allowances atomically, and a replay does not relaunch', async () => {
+  const project = await makeProject();
+  await makeQuestion(project, 'Same question for both modes?');
+  await db.prepare("INSERT INTO tracked_models(id,name,enabled,web_mode) VALUES ('test/quota-pair','Pair model',1,'tool') ON CONFLICT DO NOTHING").run();
+  await free.saveKey(owner, dedicated);
+  await free.updatePolicy(admin, { overrideLimit: 1 });
+  const opts = { requestKey: 'two-run-quota-atomic', force: true, modelIds: ['test/quota-pair'] };
+  await assertError(runner.startComparison(project, opts), 429);
+  expect((await free.quota(org)).used).toBe(0);
+  expect(await db.prepare('SELECT COUNT(*) n FROM runs WHERE project_id=?').get(project)).toEqual({ n: 0 });
+  await free.updatePolicy(admin, { overrideLimit: 2 });
+  const beforeWorkflow = process.env.MM_WORKFLOW;
+  const beforeLaunch = globalThis.__mmLaunchWorkflow;
+  process.env.MM_WORKFLOW = '1';
+  let launches = 0;
+  globalThis.__mmLaunchWorkflow = async () => { launches++; return 'fakeQuotaComparisonWorkflow'; };
+  try {
+    const result = await runner.startComparison(project, opts);
+    const second = await runner.startComparison(project, opts);
+    expect(second.replayed).toBe(true);
+    expect(second.runs.map((r) => r.runId)).toEqual(result.runs.map((r) => r.runId));
+    for (const run of result.runs) await free.assertAdmittedRun(run.runId);
+    expect(await free.quota(org)).toMatchObject({ used: 2, remaining: 0 });
+    expect(launches).toBe(1);
+  } finally {
+    if (beforeWorkflow === undefined) delete process.env.MM_WORKFLOW; else process.env.MM_WORKFLOW = beforeWorkflow;
+    if (beforeLaunch === undefined) delete globalThis.__mmLaunchWorkflow; else globalThis.__mmLaunchWorkflow = beforeLaunch;
+  }
+});

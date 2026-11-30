@@ -1,6 +1,7 @@
 import { runReference } from '../../lib/runLabels';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
+import { go, href } from '../lib/router';
 import { money } from '../lib/format';
 import { Button, Check, Field, Input, Modal, Select, useToast } from '../components/ui';
 import { useApp } from '../lib/app';
@@ -13,15 +14,14 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
   const quota = status?.free_quota;
   const [models, setModels] = useState<any[]>([]);
   const [modelIds, setModelIds] = useState<string[]>([]);
-  const [web, setWeb] = useState(false);
+  const [search, setSearch] = useState<'off' | 'on' | 'both'>('off');
   const [samples, setSamples] = useState(1);
   const [personas, setPersonas] = useState<string[]>(['']);
   const [scope, setScope] = useState<'all' | 'tags' | 'gaps'>('all');
   const [tags, setTags] = useState<string[]>([]);
   const [temperature, setTemperature] = useState('');
   const [maxTokens, setMaxTokens] = useState('');
-  const [est, setEst] = useState<any>(null);
-  const [estErr, setEstErr] = useState('');
+  const [quote, setQuote] = useState<{ key: string; data?: any; error?: string } | null>(null);
   const [force, setForce] = useState(false);
   const [starting, setStarting] = useState(false);
   const p = project?.project;
@@ -31,24 +31,33 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
     if (!open) return;
     api<any[]>('/models').then((ms) => { const en = ms.filter((m) => m.enabled); setModels(en); setModelIds(en.map((m) => m.id)); });
     setForce(false);
+    setQuote(null);
   }, [open]);
 
   const body = useMemo(() => ({
-    model_ids: modelIds, web_search: web, samples, personas, tags: scope === 'tags' ? tags : undefined, gaps_only: scope === 'gaps',
+    model_ids: modelIds, search_mode: search, samples, personas, tags: scope === 'tags' ? tags : undefined, gaps_only: scope === 'gaps',
     temperature: temperature === '' ? undefined : Number(temperature), max_tokens: maxTokens ? Number(maxTokens) : undefined, force,
-  }), [modelIds, web, samples, personas, scope, tags, temperature, maxTokens, force]);
+  }), [modelIds, search, samples, personas, scope, tags, temperature, maxTokens, force]);
 
+  // Bind estimates to their exact selection and ignore late responses after the search mode changes.
+  const requestPayload = JSON.stringify([p?.id, body]);
   useEffect(() => {
-    if (!open || !p) return;
+    if (!open || !p || !modelIds.length) return;
+    let current = true;
     const t = setTimeout(() => {
-      api(`/projects/${p.id}/runs/estimate`, { body }).then((e) => { setEst(e); setEstErr(''); }).catch((e) => { setEst(null); setEstErr(e.message); });
+      api(`/projects/${p.id}/runs/estimate`, { body }).then((data) => { if (current) setQuote({ key: requestPayload, data }); })
+        .catch((e) => { if (current) setQuote({ key: requestPayload, error: e.message }); });
     }, 250);
-    return () => clearTimeout(t);
-  }, [open, body, p?.id]);
+    return () => { current = false; clearTimeout(t); };
+  }, [open, body, p?.id, modelIds.length, requestPayload]);
 
   if (!p) return null;
-  const requestPayload = JSON.stringify([p.id, body]);
-  const overRun = est && p.budget_run > 0 && est.cost > p.budget_run;
+  const est = quote?.key === requestPayload ? quote.data : undefined;
+  const estErr = quote?.key === requestPayload ? quote.error : undefined;
+  const both = search === 'both';
+  const allowances = both ? 2 : 1;
+  const shortQuota = quota && quota.remaining < allowances;
+  const overRun = est && p.budget_run > 0 && (est.breakdown || [est]).some((r: any) => r.cost > p.budget_run);
   const overMonth = est && p.budget_month > 0 && est.month_spend + est.cost > p.budget_month;
   const start = async () => {
     setStarting(true);
@@ -56,7 +65,13 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
     try {
       const r: any = await api(`/projects/${p.id}/runs`, { body, idempotencyKey: priorRequest.current.id });
       priorRequest.current = null;
-      toast({ title: r.replayed ? `${runReference(r.run_number)} was already started` : `${runReference(r.run_number)} started (${r.total} calls)` });
+      if (r.runs) {
+        const [off, on] = r.runs;
+        toast({ title: `${runReference(off.run_number)} and ${runReference(on.run_number, 'run')} ${r.replayed ? 'already queued' : 'started'} (${r.total} answer calls)` });
+        go(href('p', p.id, 'runs', on.run_id));
+      } else {
+        toast({ title: r.replayed ? `${runReference(r.run_number)} was already started` : `${runReference(r.run_number)} started (${r.total} calls)` });
+      }
       reloadStatus();
       onStarted();
     }
@@ -69,17 +84,21 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
     <Modal open={open} onClose={onClose} title="Run questions" wide
       footer={<>
         <span className="mr-auto self-center text-xs text-muted-foreground">
-          {est ? <span data-testid="run-estimate">{est.calls} calls ({est.questions} q × {est.models} models{est.personas > 1 ? ` × ${est.personas} personas` : ''}{est.samples > 1 ? ` × ${est.samples} samples` : ''}) · est. ~{money(est.cost)}{est.tokens ? ` · ~${Math.round(est.tokens).toLocaleString()} tokens` : ''}
-            {est.sources && <span className="block" title="Same question on the same model uses what it cost before; otherwise the model's average answer; otherwise list prices.">
-              {est.sources.same_question ? `${est.sources.same_question} priced from past answers to the same question` : 'No past answers to these questions yet'}
-              {est.sources.model_history ? ` · ${est.sources.model_history} from each model's average` : ''}{est.sources.list_price ? ` · ${est.sources.list_price} from list prices` : ''}</span>}</span> : estErr || '…'}
+          {est ? <span data-testid="run-estimate">
+            {est.calls} calls ({est.questions} q × {est.models} models{est.personas > 1 ? ` × ${est.personas} personas` : ''}{est.samples > 1 ? ` × ${est.samples} samples` : ''}{both ? ' × 2 runs' : ''}) · est. ~{money(est.cost)}
+            {est.tokens ? ` · ~${Math.round(est.tokens).toLocaleString()} tokens` : ''}
+            {both ? est.breakdown.map((r: any) => <span key={r.mode} className="block" data-testid={`run-estimate-${r.mode}`}>
+              <strong>{r.mode === 'on' ? 'Web search' : 'No web search'}</strong>: {r.calls} calls · ~{money(r.cost)}
+              <EstimateSource estimate={r} />
+            </span>) : <EstimateSource estimate={est} />}
+          </span> : <span role="status">{estErr || (modelIds.length ? 'Updating estimate…' : 'Select at least one model.')}</span>}
         </span>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="primary" onClick={start} loading={starting} disabled={!est || !modelIds.length || (quota?.remaining === 0 && priorRequest.current?.payload !== requestPayload) || ((overRun || overMonth) && !force)}>Start run</Button>
+        <Button variant="primary" onClick={start} loading={starting} disabled={!est || !modelIds.length || (shortQuota && priorRequest.current?.payload !== requestPayload) || ((overRun || overMonth) && !force)}>{both ? 'Start both runs' : 'Start run'}</Button>
       </>}>
       {quota && <p className="mb-3 text-sm text-muted-foreground">
-        {quota.remaining ? <>{quota.remaining} of {quota.limit} free runs remaining. This run uses one allowance and your organization’s OpenRouter key.</>
-          : <>No free runs remaining. Ask a platform admin to increase the allowance.</>}
+        {quota.remaining} of {quota.limit} free runs remaining. {both ? 'Both uses two allowances' : 'This run uses one allowance'} and your organization’s OpenRouter key.
+        {shortQuota && ' Ask a platform admin to increase the allowance or choose an option within your limit.'}
       </p>}
       <div className="grid gap-x-6 md:grid-cols-2">
         <div>
@@ -98,7 +117,19 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
           </Field>
         </div>
         <div>
-          <Check className="mb-1" label={<>Web search <span className="text-muted-foreground">— closer to what ChatGPT/Perplexity users see; records cited sources</span></>} checked={web} onChange={(e) => setWeb(e.target.checked)} />
+          <Field label="Search mode">
+            <Select aria-label="Search mode" value={search} onChange={(e) => setSearch(e.target.value as typeof search)}>
+              <option value="off">No web search</option>
+              <option value="on">Web search</option>
+              <option value="both">Both</option>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {both ? 'Two separately numbered runs with the same eligible questions, models and samples. This doubles answer calls compared with one run.'
+                : search === 'on' ? 'Enables live web search and records citations when available.'
+                  : 'Does not request web search. Providers may still use built-in search; this does not establish what was in training data.'}
+            </p>
+            {!!est?.skipped_models?.length && <p className="text-xs text-warning-foreground">Excluded from both runs because they cannot switch search on and off: {est.skipped_models.join(', ')}.</p>}
+          </Field>
           <div className="mb-3.5 mt-3 grid grid-cols-3 gap-3">
             <Field label="Samples" hint="per cell" className="mb-0"><Select value={samples} onChange={(e) => setSamples(Number(e.target.value))}>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</Select></Field>
             <Field label="Temperature" className="mb-0"><Input value={temperature} onChange={(e) => setTemperature(e.target.value)} placeholder="default" /></Field>
@@ -114,13 +145,24 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
           )}
           {(overRun || overMonth) && (
             <div className="rounded-md border border-warning/30 bg-warning/8 p-3 text-xs text-warning-foreground">
-              {overRun && <div>Estimate exceeds this project's per-run cap of {money(p.budget_run)}.</div>}
-              {overMonth && <div>This month's spend ({money(est.month_spend)}) plus this run would exceed the {money(p.budget_month)} monthly cap.</div>}
-              <Check className="mt-2" label="Override budget for this run" checked={force} onChange={(e) => setForce(e.target.checked)} />
+              {overRun && <div>{both ? 'At least one run exceeds' : 'Estimate exceeds'} this project's per-run cap of {money(p.budget_run)}.</div>}
+              {overMonth && <div>This month's spend ({money(est.month_spend)}) plus {both ? 'the two runs' : 'this run'} would exceed the {money(p.budget_month)} monthly cap.</div>}
+              <Check className="mt-2" label={both ? "Override budget for both runs" : "Override budget for this run"} checked={force} onChange={(e) => setForce(e.target.checked)} />
             </div>
           )}
         </div>
       </div>
     </Modal>
   );
+}
+
+
+function EstimateSource({ estimate: est }: { estimate: any }) {
+  return <span className="block text-muted-foreground">
+    {est.sources.same_question ? `${est.sources.same_question} priced from past answers to the same question in this search mode` : 'No past answers to these questions in this search mode yet'}
+    {!!est.sources.model_history && ` · ${est.sources.model_history} from each model's average in this mode`}
+    {!!est.sources.list_price && ` · ${est.sources.list_price} from model list prices`}
+    {!!est.search_assumption?.calls && ` · ${est.search_assumption.calls} assume one Exa search at ${money(est.search_assumption.per_answer)} each; routing and actual searches vary`}
+    {!!est.search_assumption?.unknown_calls && ' · Native search fees could not be estimated separately'}
+  </span>;
 }
