@@ -1,3 +1,4 @@
+import { runReference } from '../../lib/runLabels';
 import { fmtDate, fmtDay, pct } from '../lib/format';
 import { Bars, LineChart } from './charts';
 import { Markdown } from './Markdown';
@@ -60,10 +61,10 @@ export function ReportDocument({ data: r }: { data: ReportData }) {
         </section>
       )}
       <footer className="mt-8 border-t border-border pt-3 text-xs text-muted-foreground">
-        {r.latest ? <>Latest run #{r.latest.number ?? r.latest.id} · {fmtDate(r.latest.created_at)} · </> : null}Models: {r.models.join(', ')}
+        {r.latest ? <>{runReference(r.latest.number, 'Latest run')} · {fmtDate(r.latest.created_at)} · </> : null}Models: {r.models.join(', ')}
       </footer>
     </article>
-    {r.appendix && <ReportAnswers data={r.appendix} brand={r.project.name} />}
+    {r.appendix && <ReportAnswers data={r.appendix} brand={r.project.name} site={site} />}
     </>
   );
 }

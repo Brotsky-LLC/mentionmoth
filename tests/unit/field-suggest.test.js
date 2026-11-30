@@ -101,8 +101,41 @@ describe('suggestField', () => {
   });
   test('rejects unknown fields and projects, and an empty model reply', async () => {
     const pid = await makeProject();
-    await expect(F.suggestField(pid, 'facts', {}, { complete: async () => ({}) })).rejects.toMatchObject({ status: 400 });
+    await expect(F.suggestField(pid, 'budget_run', {}, { complete: async () => ({}) })).rejects.toMatchObject({ status: 400 });
     await expect(F.suggestField('prj_missing', 'name', {}, { complete: async () => ({}) })).rejects.toMatchObject({ status: 404 });
     await expect(F.suggestField(pid, 'name', {}, { complete: async () => ({ json: null }) })).rejects.toMatchObject({ status: 502 });
+  });
+});
+
+describe('fact sheet and persona suggestions', () => {
+  test('facts reproduce selected project details, skip existing lines and reject model-authored claims', () => {
+    const draft = cur({ description: 'Reviews active PRs.', facts: '- Website: shipyard.dev\n- Existing fact' });
+    const out = F.normalizeFieldSuggestion('facts', { value: ['target_domain', 'description', 'name', 'description', 'Every plan costs $0'], why: 'Invented rationale' }, draft);
+    expect(out).toEqual({ value: '- Product: Shipyard\n- Description: Reviews active PRs.', added: [], why: 'Drafted from your project details. Verify before saving.' });
+    expect(F.normalizeFieldSuggestion('facts', { value: 'Every plan costs $0' }, draft).value).toBe('');
+  });
+  test('fact prompt does not treat answers, questions, or citations as verifiable facts', () => {
+    const [_, user] = F.buildMessages('facts', cur({ facts: '- Already confirmed' }), { questions: ['Unverified question?'], tools: ['Unverified tool'], domains: ['unverified.test'], snippets: ['Unverified answer'], answers: 1 });
+    expect(user.content).toContain('Domain: shipyard.dev');
+    expect(user.content).toContain('Already confirmed');
+    expect(user.content).not.toMatch(/Unverified|unverified/);
+  });
+  test('persona suggestions are limited, usable, and deduped by normalized name or prompt', () => {
+    const current = F.currentValues({ personas: '[]' }, { personas: [{ name: 'Eng Lead', prompt: 'I run a team.' }] });
+    const out = F.normalizeFieldSuggestion('personas', { value: [
+      { name: 'eng-lead', prompt: 'Another prompt.' }, { name: 'Another lead', prompt: 'I run a team' },
+      { name: ' Release lead  ', prompt: '  I manage releases.  ' }, { name: 'Release LEAD', prompt: 'I work here.' },
+      { name: 'OSS Maintainer', prompt: 'I maintain an OSS repo.' }, { name: null, prompt: 'Invalid' },
+      { name: 'QA lead', prompt: 'I care about test coverage.' }, { name: 'Fourth valid', prompt: 'Do not include me.' },
+    ] }, current);
+    expect(out.personas).toEqual([
+      { name: 'Release lead', prompt: 'I manage releases.' },
+      { name: 'OSS Maintainer', prompt: 'I maintain an OSS repo.' },
+      { name: 'QA lead', prompt: 'I care about test coverage.' },
+    ]);
+    expect(out.added).toEqual(['Release lead', 'OSS Maintainer', 'QA lead']);
+    const [_, user] = F.buildMessages('personas', current, { questions: ['What should I use?'], tools: [], domains: [], snippets: [], answers: 0 });
+    expect(user.content).toContain('Eng Lead');
+    expect(user.content).toContain('What should I use?');
   });
 });

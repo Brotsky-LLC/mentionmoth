@@ -1,3 +1,4 @@
+import { runReference } from '../../lib/runLabels';
 import { useLive } from '../lib/realtime';
 import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, ExternalLink, GitCompare, Link2, RefreshCw, RotateCcw, Sparkles, UsersRound, XCircle } from 'lucide-react';
@@ -58,7 +59,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
           {r.inaccurate ? <Pill tone="err"><AlertTriangle className="size-3" /> inaccurate claim</Pill> : null}
           {r.competitors.map((c: string) => <a key={c} href={href('p', id, 'c', c)} className="no-underline"><Pill tone="warn">{c}</Pill></a>)}
           <Pill>{fmtDate(r.created_at)}</Pill>
-          <a href={href('p', id, 'runs', r.run_id)} className="no-underline"><Pill>Run #{r.run_number ?? r.run_id}{r.web_search ? ' · web' : ''}</Pill></a>
+          <a href={href('p', id, 'runs', r.run_id)} className="no-underline"><Pill>{runReference(r.run_number)}{r.web_search ? ' · web' : ''}</Pill></a>
           {r.supplemental && <span title="Added after the original run. Excluded from its historical visibility trend."><Pill tone="info">Supplemental answer</Pill></span>}
           {r.persona && <Pill tone="info">{r.persona}</Pill>}
           {r.latency_ms ? <Pill>{(r.latency_ms / 1000).toFixed(1)}s</Pill> : null}
@@ -96,7 +97,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
               <GitCompare className="size-4 text-muted-foreground" />
               <Select value={cmp} onChange={(e) => setCmp(e.target.value)} aria-label="Compare with an earlier answer">
                 <option value="">Compare with an earlier answer…</option>
-                {r.previous.map((x: any) => <option key={x.id} value={x.id}>Run #{x.run_number ?? x.run_id} · {fmtDate(x.created_at)}</option>)}
+                {r.previous.map((x: any) => <option key={x.id} value={x.id}>{runReference(x.run_number)} · {fmtDate(x.created_at)}</option>)}
               </Select>
               {cmp && <Button size="sm" variant="ghost" onClick={() => setCmp('')}>Close diff</Button>}
             </div>
@@ -105,7 +106,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
             {r.status !== 'ok' ? <pre className="whitespace-pre-wrap font-mono text-xs text-destructive">{r.error}</pre>
               : cmp && other.data ? (
                 <>
-                  <div className="mb-3 text-xs text-muted-foreground">Changes from run #{other.data.run_number ?? other.data.run_id} → #{r.run_number ?? r.run_id} (<span className="bg-red-100 px-1">removed</span> <span className="bg-emerald-100 px-1">added</span>)</div>
+                  <div className="mb-3 text-xs text-muted-foreground">Changes from {runReference(other.data.run_number, 'run')} → {runReference(r.run_number, 'run')} (<span className="bg-red-100 px-1">removed</span> <span className="bg-emerald-100 px-1">added</span>)</div>
                   <div className="diff whitespace-pre-wrap text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: wordDiff(other.data.content || '', r.content || '') }} />
                 </>
               ) : <Markdown md={r.content || '(empty response)'} brand={brand} competitors={comps} />}

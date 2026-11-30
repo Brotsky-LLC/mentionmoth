@@ -1,10 +1,11 @@
+import { runNumberLabel, runReference } from '../../lib/runLabels';
 import { useMemo, useState } from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, FileText, Plus, Sparkles } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { href, setQuery, type Route } from '../lib/router';
 import { cn } from '../lib/cn';
 import { delta, favicon, fmtDate, fmtDay, money, pct, shortModel } from '../lib/format';
-import { Bars, Heatmap, Legend, LineChart, SERIES, StackBar } from '../components/charts';
+import { runLabel, Bars, Heatmap, Legend, LineChart, SERIES, StackBar } from '../components/charts';
 import { Markdown } from '../components/Markdown';
 import { Table, type Col } from '../components/Table';
 import { Button, Card, CardHead, Empty, Kpi, Loading, Pill, Select, useAction } from '../components/ui';
@@ -71,7 +72,7 @@ function Digest({ id }: { id: string }) {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="text-lg font-semibold">Digest</h2><div className="text-xs text-muted-foreground">Latest run #{d.latest.number ?? d.latest.id} ({fmtDate(d.latest.created_at)}){d.baseline ? ` vs. run #${d.baseline.number ?? d.baseline.id} (${fmtDate(d.baseline.created_at)})` : ''}</div></div>
+        <div><h2 className="text-lg font-semibold">Digest</h2><div className="text-xs text-muted-foreground">{runReference(d.latest.number, 'Latest run')} ({fmtDate(d.latest.created_at)}){d.baseline ? ` vs. ${runReference(d.baseline.number, 'run')} (${fmtDate(d.baseline.created_at)})` : ''}</div></div>
         <Select value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={7}>vs. ~7 days ago</option><option value={30}>vs. ~30 days ago</option><option value={1}>vs. previous run</option></Select>
       </div>
       <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-4">
@@ -80,7 +81,7 @@ function Digest({ id }: { id: string }) {
         <Kpi label="Gained / lost" value={df ? <><span className="text-hit">+{df.gained.length}</span> / <span className="text-destructive">−{df.lost.length}</span></> : '—'} sub="question × model cells" />
         <Kpi label="Inaccurate claims" value={d.inaccuracies.length} sub={`${d.broken_links} broken links`} tone={d.inaccuracies.length ? 'down' : null} href={href('p', id, 'reports', 'accuracy')} />
       </div>
-      {d.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> AI summary of run #{d.latest.number ?? d.latest.id}</span>} /><Markdown md={d.summary} /></Card>}
+      {d.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> AI summary of {runReference(d.latest.number, 'run')}</span>} /><Markdown md={d.summary} /></Card>}
       {df && (
         <div className="mb-4 grid gap-3.5 xl:grid-cols-2">
           <ChangeList id={id} title="Newly mentioning you" items={df.gained} tone="ok" />
@@ -124,9 +125,9 @@ function Diff({ id, route }: { id: string; route: Route }) {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
         Compare
-        <Select value={a || d?.a || ''} onChange={(e) => setQuery({ a: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.number ?? r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
+        <Select value={a || d?.a || ''} onChange={(e) => setQuery({ a: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>{runNumberLabel(r.number)} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
         →
-        <Select value={b || d?.b || ''} onChange={(e) => setQuery({ b: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.number ?? r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
+        <Select value={b || d?.b || ''} onChange={(e) => setQuery({ b: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>{runNumberLabel(r.number)} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
       </div>
       {!d ? (loading ? <Loading /> : null) : d.empty ? <Empty title="Need two finished runs to compare" mote="compare" /> : (
         <>
@@ -217,12 +218,12 @@ function CompetitorTrends({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/competitor-trend${fq()}`);
   if (!data) return loading ? <Loading /> : null;
   if (data.runs.length < 1) return <Empty title="No runs yet" mote="history" />;
-  const series = data.names.map((n: string, i: number) => ({ name: n, bold: i === 0, color: SERIES[i % SERIES.length], points: data.runs.map((r: any) => ({ x: `#${r.id} ${fmtDay(r.created_at)}`, y: r.share[n] ?? null })) }));
+  const series = data.names.map((n: string, i: number) => ({ name: n, bold: i === 0, color: SERIES[i % SERIES.length], points: data.runs.map((r: any) => ({ x: runLabel(r), y: r.share[n] ?? null })) }));
   const last = data.runs[data.runs.length - 1];
   return (
     <>
       <Card className="mb-4"><CardHead title="Share of answers mentioning each brand" sub="per run" /><LineChart series={series} height={240} /><Legend items={series.map((s: any) => ({ name: s.name, color: s.color, bold: s.bold }))} /></Card>
-      <Card><CardHead title={`Latest run #${last.number ?? last.id}`} />
+      <Card><CardHead title={runReference(last.number, 'Latest run')} />
         <Bars rows={data.names.map((n: string, i: number) => ({ key: n, label: n, value: last.share[n], you: i === 0, href: i ? href('p', id, 'c', n) : undefined })).sort((a: any, b: any) => (b.value ?? 0) - (a.value ?? 0))} />
       </Card>
     </>
@@ -238,7 +239,7 @@ function ModelHeatmap({ id, fq }: { id: string; fq: (e?: any) => string }) {
   return (
     <>
       <CardHead title="Visibility by model × run" sub="dashed-outline cells = model version changed since previous run" />
-      <Heatmap rows={data.models.map((m: any) => ({ key: m.id, label: m.name }))} cols={data.runs.map((r: any) => ({ key: String(r.id), label: <span title={fmtDate(r.created_at)}>#{r.number ?? r.id}{r.web_search ? ' 🌐' : ''}</span> }))}
+      <Heatmap rows={data.models.map((m: any) => ({ key: m.id, label: m.name }))} cols={data.runs.map((r: any) => ({ key: String(r.id), label: <span title={fmtDate(r.created_at)}>{runNumberLabel(r.number)}{r.web_search ? ' 🌐' : ''}</span> }))}
         value={(m, r) => byRun[r].visibility[m]} cellHref={(m, r) => `${href('p', id, 'runs', r)}`}
         cellTitle={(m, r) => byRun[r].versions[m] ? `Model: ${byRun[r].versions[m]}` : undefined} />
     </>
@@ -445,7 +446,7 @@ function Cost({ id }: { id: string }) {
       <div className="grid gap-4 xl:grid-cols-2">
         <div><CardHead title="By run" />
           <Table label="Cost by run" rows={withIds(data.byRun, (r) => String(r.id))} onRowClick={(r) => (location.hash = href('p', id, 'runs', r.id))} columns={[
-            { key: 'id', header: 'Run', render: (v) => `#${v}` }, { key: 'created_at', header: 'When', render: (v) => fmtDay(v) },
+            { key: 'number', header: 'Run', render: (v) => runNumberLabel(v) }, { key: 'created_at', header: 'When', render: (v) => fmtDay(v) },
             { key: 'total', header: 'Calls', className: 'text-right' }, { key: 'cost', header: 'Cost', sortable: true, className: 'text-right', render: (v, r) => money(v + r.judge_cost) },
           ]} /></div>
         <div><CardHead title="AI features" />

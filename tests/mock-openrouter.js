@@ -70,6 +70,10 @@ http.createServer(async (req,res)=>{
         const value={'Project name':'Shipyard','Description':'A merge queue for GitHub that keeps main green for busy engineering teams.','Your domain':'https://www.Shipyard.dev/pricing',
           'Brand terms':['Shipyard','shipyard.dev','ShipYard HQ','Graphite'],'Exclude phrases':['naval shipyard','shipyard workers'],
           'Competitors':[{name:'Graphite',aliases:['graphite.dev']},{name:'Mergify',aliases:['mergify.com']},{name:'Shipyard'}],
+          'Product fact sheet':['description','target_domain'],
+          'Personas':[{ name:'Engineering lead', prompt:'I manage reviews across several GitHub repositories.' },
+            { name:'Engineering-Lead', prompt:'I have a duplicate role.' },
+            { name:'Release manager', prompt:'I coordinate releases and look for reliable checks.' }],
           'System prompt':'You are helping an engineering manager at a US software company.'}[field.trim()];
         content=JSON.stringify({value,why});
       } else if(/brand-visibility tracker/.test(sys)){
@@ -98,7 +102,9 @@ http.createServer(async (req,res)=>{
       `I'd recommend looking at myguardforce.com first, then TrackTik for larger teams. See https://myguardforce.com/pricing and https://made-up-link.example/guards for details.`,
       `There are many generic workforce tools such as Deputy and When I Work that can be adapted.`,
     ];
-    const content=opts[(n+body.model.length)%opts.length];
+    const content=q.includes('Which app offers formatted evidence?')
+      ? '## Recommendation\n\nChoose **Example App** for *reviews*.\n\n1. Check each repo\n2. Read the [Review guide](https://example.test/reviews).\n\n![Chart caption](https://example.test/chart.png)\n\nKeep <span>this text</span> as evidence.'
+      : opts[(n+body.model.length)%opts.length];
     await new Promise(r=>setTimeout(r,100+Math.random()*300));
     const ann = (body.tools||body.model.startsWith('perplexity')) ? [{type:'url_citation',url_citation:{url:'https://myguardforce.com/features',title:'MyGuardForce features'}},{type:'url_citation',url_citation:{url:'https://www.tracktik.com',title:'TrackTik'}},{type:'url_citation',url_citation:{url:'https://www.capterra.com/security-guard-software/',title:'Best Security Guard Software 2026'}}] : undefined;
     return send(200,{id:'gen-'+n,model:body.model.startsWith('~')?body.model.slice(1).replace('-latest','-9'):body.model,choices:[{message:{role:'assistant',content,annotations:ann}}],usage:{prompt_tokens:40,completion_tokens:180,cost:0.0021}});

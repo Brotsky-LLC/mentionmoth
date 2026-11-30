@@ -1,3 +1,4 @@
+import { runNumberLabel, runReference } from '../../lib/runLabels';
 import { useMemo } from 'react';
 import { ExternalLink, Eye, EyeOff, FileText, HelpCircle, Play, Wand2 } from 'lucide-react';
 import { api, useApi } from '../lib/api';
@@ -20,7 +21,7 @@ export function QuestionPage({ id, qid, project }: { id: string; qid: string; pr
   // runs × models heatmap for this question
   // history is newest first (server orders by creation): oldest run on the left
   const runs = ([...new Set(d.history.filter((h: any) => h.status === 'ok').map((h: any) => h.run_id))] as string[]).reverse();
-  const runNumber = Object.fromEntries(d.history.map((h: any) => [h.run_id, h.run_number ?? h.run_id]));
+  const runNumber = Object.fromEntries(d.history.map((h: any) => [h.run_id, h.run_number]));
   const models = [...new Set(d.history.map((h: any) => h.model_id))] as string[];
   const rate = (m: string, r: string) => {
     const xs = d.history.filter((h: any) => h.model_id === m && h.run_id === r && h.status === 'ok');
@@ -30,7 +31,7 @@ export function QuestionPage({ id, qid, project }: { id: string; qid: string; pr
 
   const columns: Col<any>[] = [
     { key: 'created_at', header: 'When', sortable: true, render: (v) => fmtDate(v), width: 130 },
-    { key: 'run_id', header: 'Run', sortable: true, render: (v, x: any) => <a href={href('p', id, 'runs', v)} onClick={(e) => e.stopPropagation()}>#{x.run_number ?? v}</a>, width: 60 },
+    { key: 'run_number', header: 'Run', sortable: true, render: (v, x: any) => <a href={href('p', id, 'runs', x.run_id)} onClick={(e) => e.stopPropagation()}>{runNumberLabel(v)}</a>, width: 60 },
     { key: 'model', header: 'Model', sortable: true, render: (v, r) => <span title={r.resolved_model || r.model_id}>{v}</span> },
     { key: 'persona', header: 'Persona', render: (v, r) => <>{v || <span className="text-muted-foreground">default</span>}{r.sample_idx ? <span className="text-muted-foreground"> · s{r.sample_idx + 1}</span> : ''}</> },
     { key: 'web_search', header: 'Web', render: (v) => (v ? 'on' : '—'), width: 56 },
@@ -55,7 +56,7 @@ export function QuestionPage({ id, qid, project }: { id: string; qid: string; pr
             onClick={() => run('ig', () => api(`/questions/${q.id}`, { method: 'PUT', body: { ignored: !q.ignored } }), q.ignored ? 'Included in reports' : 'Ignored in reports — still runs and is fact-checked').then(() => reload(true))}>
             {q.ignored ? 'Include in reports' : 'Ignore in reports'}
           </Button>
-          <Button icon={<Play className="size-4" />} loading={busy === 'run'} onClick={() => run('run', () => api(`/projects/${id}/runs`, { body: { question_ids: [q.id] } }), (r: any) => `Run #${r.run_number ?? r.run_id} started`)}>Run just this question</Button>
+          <Button icon={<Play className="size-4" />} loading={busy === 'run'} onClick={() => run('run', () => api(`/projects/${id}/runs`, { body: { question_ids: [q.id] } }), (r: any) => `${runReference(r.run_number)} started`)}>Run just this question</Button>
           <Button variant="ai" icon={<FileText className="size-4" />} loading={busy === 'brief'} onClick={() => run('brief', () => api(`/questions/${q.id}/ai/brief`, { body: {} }), 'Brief ready').then(() => reload(true))}>{d.brief ? 'Regenerate content brief' : 'Content brief'}</Button>
           <Button variant="ai" icon={<HelpCircle className="size-4" />} loading={busy === 'why'} onClick={() => run('why', () => api(`/projects/${id}/ai/why-not-us`, { body: { question_id: q.id } }), 'Analysis ready').then(() => reload(true))}>Why not us?</Button>
           <Button variant="ai" icon={<Wand2 className="size-4" />} loading={busy === 'var'} onClick={() => run('var', () => api(`/questions/${q.id}/ai/variants`, { body: { count: 3 } }), (r: any) => `Added ${r.added} rephrasings`).then(() => reload(true))}>Add rephrasings</Button>
@@ -65,7 +66,7 @@ export function QuestionPage({ id, qid, project }: { id: string; qid: string; pr
       {runs.length > 0 && (
         <div className="mb-4">
           <CardHead title="Mentions by run" sub="click a cell to open that answer" />
-          <Heatmap rows={models.map((m) => ({ key: m, label: shortModel(m) }))} cols={runs.map((r) => ({ key: r, label: `#${runNumber[r]}` }))}
+          <Heatmap rows={models.map((m) => ({ key: m, label: shortModel(m) }))} cols={runs.map((r) => ({ key: r, label: runNumberLabel(runNumber[r]) }))}
             value={(m, r) => rate(m, r)} cellHref={(m, r) => { const x = latestId(m, r); return x ? href('p', id, 'a', x) : undefined; }} />
         </div>
       )}
