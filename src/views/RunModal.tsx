@@ -99,11 +99,11 @@ export function RunModal({ open, onClose, project, onStarted, comparisonModelId 
         <span className="mr-auto self-center text-xs text-muted-foreground">
           {est ? <span data-testid="run-estimate">
             {est.calls} calls ({est.questions} q × {est.models} models{est.personas > 1 ? ` × ${est.personas} personas` : ''}{est.samples > 1 ? ` × ${est.samples} samples` : ''}{both ? ' × 2 runs' : ''}) · {canViewProviderCosts || est.estimated_check_credits != null ? 'est. ~' : ''}{usageDisplay(canViewProviderCosts, est.cost, est.estimated_check_credits)}
+            {est.tokens ? ` · ~${Math.round(est.tokens).toLocaleString()} tokens` : ''}
             {!canViewProviderCosts && est.estimated_check_credits != null && <span className="block">Preview estimate. No credits are charged.</span>}
             {est.estimated_credit_breakdown && (est.estimated_credit_breakdown.scoring > 0 || est.estimated_credit_breakdown.summary > 0) && <span className="block" data-testid="ai-credit-estimate">
               Included in credit estimate: {checkCredits(est.estimated_credit_breakdown.scoring)} for scoring · {checkCredits(est.estimated_credit_breakdown.summary)} for summaries.
             </span>}
-            {est.tokens ? ` · ~${Math.round(est.tokens).toLocaleString()} tokens` : ''}
             {both ? est.breakdown.map((r: any) => <span key={r.mode} className="block" data-testid={`run-estimate-${r.mode}`}>
               <strong>{r.mode === 'on' ? 'Web search' : 'No web search'}</strong>: {r.calls} calls · {canViewProviderCosts || r.estimated_check_credits != null ? '~' : ''}{usageDisplay(canViewProviderCosts, r.cost, r.estimated_check_credits)}
               {canViewProviderCosts && <EstimateSource estimate={r} />}
