@@ -125,13 +125,14 @@ function ProjectKeys({ id }: { id: number }) {
   return (
     <Card>
       <CardHead title="API keys" sub="optional — overrides the global keys for this project" />
-      <Field label="OpenRouter key" hint={or.own ? <>this project's key <span className="font-mono">{or.hint}</span></> : <>using the global key{or.hint ? <> <span className="font-mono">{or.hint}</span></> : ''}</>}>
+      {or.organization_only ? <p className="mb-4 text-sm text-muted-foreground">OpenRouter uses the shared organization key in <a href="#/settings">Settings</a>.</p>
+        : <Field label="OpenRouter key"  hint={or.own ? <>this project's key <span className="font-mono">{or.hint}</span></> : <>using the global key{or.hint ? <> <span className="font-mono">{or.hint}</span></> : ''}</>}>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (orKey.trim()) save({ openrouter_api_key: orKey.trim() }, 'Project OpenRouter key saved'); }}>
           <Input type="password" value={orKey} onChange={(e) => setOrKey(e.target.value)} placeholder={or.own ? 'Paste to replace…' : 'sk-or-v1-… (leave empty to use the global key)'} autoComplete="off" />
           <Button type="submit" loading={busy === 'k'} disabled={!orKey.trim()}>Save</Button>
           {or.own && <Button type="button" variant="danger" onClick={() => save({ openrouter_api_key: '' }, 'Now using the global OpenRouter key')}>Use global</Button>}
         </form>
-      </Field>
+      </Field>}
       {or.info && !or.info.error && or.info.usage != null && <p className="-mt-2 mb-4 text-muted-foreground text-xs">Usage on this key: {money(or.info.usage)}{or.info.limit ? ` of ${money(or.info.limit)}` : ''}</p>}
       {or.info?.error && <p className="-mt-2 mb-4 text-destructive-foreground text-xs">Key error: {or.info.error}</p>}
       <Field label="Linear key" hint={lin.own ? <>this project's key <span className="font-mono">{lin.hint}</span></> : lin.global_set ? 'using the global key' : 'not set (global or project)'}>

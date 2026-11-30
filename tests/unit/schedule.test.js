@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 const S = require('../../src/lib/schedule.ts');
-const { scheduledRunOptions } = require('../../lib/automation');
+const { scheduledRunOptions, schedulerTick } = require('../../lib/automation');
+const { db, makeProject } = require('./helpers');
 
 const iso = (t) => new Date(t).toISOString();
 const at = (s) => Date.parse(s);
@@ -48,6 +49,29 @@ describe('when a scheduled run starts', () => {
 });
 
 describe('what a scheduled run asks', () => {
+  test('concurrent ticks claim a slot once and pass a unique request key for each search mode', async () => {
+    const schedule = JSON.stringify({ freq: 'hours', every: 1, tz: 'UTC', web: 'both' });
+    const previousCatalogCheck = await db.getSetting('catalog_checked_at');
+    const active = await makeProject({ schedule });
+    const archived = await makeProject({ schedule, archived_at: new Date().toISOString() });
+    const starts = [];
+    try {
+      await db.setSetting('catalog_checked_at', new Date().toISOString());
+      const start = async (id, options) => {
+        starts.push({ id, ...options });
+        return { runId: 1, number: 1 };
+      };
+      await Promise.all([schedulerTick(start), schedulerTick(start)]);
+      expect(starts.filter((r) => r.id === archived)).toHaveLength(0);
+      const actual = starts.filter((r) => r.id === active);
+      expect(actual.map((r) => r.webSearch)).toEqual([false, true]);
+      expect(actual[0].requestKey).toMatch(new RegExp(`^schedule:${active}:\\d+:0$`));
+      expect(actual[1].requestKey).toBe(actual[0].requestKey.replace(/:0$/, ':1'));
+    } finally {
+      await db.prepare('DELETE FROM projects WHERE id IN (?,?)').run(active, archived);
+      await db.setSetting('catalog_checked_at', previousCatalogCheck);
+    }
+  });
   test('web search "both" starts two runs; filters carry over', () => {
     const runs = scheduledRunOptions({ web: 'both', samples: 2, tags: ['pricing'], model_ids: ['a/b'], gaps_only: true });
     expect(runs.map((r) => r.webSearch)).toEqual([false, true]);

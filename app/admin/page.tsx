@@ -10,5 +10,5 @@ export const dynamic = 'force-dynamic';
 export default async function AdminPage() {
   const access = await currentAccess();
   if (!access.ok || !access.admin) notFound();
-  return <AdminMount me={access.email || 'local'} />;
+  return <AdminMount me={access.email || 'local'} freeQuotaEnabled={!!access.orgId} />;
 }
