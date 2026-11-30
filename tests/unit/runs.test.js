@@ -135,3 +135,24 @@ describe('run estimates use past answers', () => {
     expect(est.by_model[0]).toMatchObject({ id: 'test/model', source: 'history' });
   });
 });
+
+describe('run numbers', () => {
+  test('each project numbers its runs from 1', async () => {
+    const a = await makeProject({ name: 'Numbers A' });
+    const b = await makeProject({ name: 'Numbers B' });
+    await makeQuestion(a, 'numbered a');
+    await makeQuestion(b, 'numbered b');
+    const a1 = await runner.startRun(a, { force: true }); await a1.done;
+    const b1 = await runner.startRun(b, { force: true }); await b1.done;
+    const a2 = await runner.startRun(a, { force: true }); await a2.done;
+    expect([a1.number, b1.number, a2.number]).toEqual([1, 1, 2]);
+    expect(a2.runId).toBeGreaterThan(b1.runId); // internal ids stay global
+  });
+  test('two runs started at the same moment still get distinct numbers', async () => {
+    const p = await makeProject({ name: 'Numbers Race' });
+    await makeQuestion(p, 'race');
+    const [x, y] = await Promise.all([runner.startRun(p, { force: true }), runner.startRun(p, { force: true })]);
+    await Promise.all([x.done, y.done]);
+    expect([x.number, y.number].sort()).toEqual([1, 2]);
+  });
+});

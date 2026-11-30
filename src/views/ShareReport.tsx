@@ -48,7 +48,7 @@ export function ShareReport({ id }: { id: number }) {
             <p className="text-sm">{c.data.outreach.slice(0, 10).map((x: any) => `${x.domain} (${x.answers_without_you})`).join(' · ')}</p>
           </section>
         )}
-        <footer className="mt-8 border-t border-border pt-3 text-xs text-muted-foreground">Latest run #{d.data.latest?.id} · {fmtDate(d.data.latest?.created_at)} · Models: {sum.models.map((m: any) => m.name).join(', ')}</footer>
+        <footer className="mt-8 border-t border-border pt-3 text-xs text-muted-foreground">Latest run #{d.data.latest?.number ?? d.data.latest?.id} · {fmtDate(d.data.latest?.created_at)} · Models: {sum.models.map((m: any) => m.name).join(', ')}</footer>
       </article>
     </div>
   );

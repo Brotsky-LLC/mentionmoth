@@ -69,7 +69,7 @@ function Digest({ id }: { id: number }) {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="text-lg font-semibold">Digest</h2><div className="text-xs text-muted-foreground">Latest run #{d.latest.id} ({fmtDate(d.latest.created_at)}){d.baseline ? ` vs. run #${d.baseline.id} (${fmtDate(d.baseline.created_at)})` : ''}</div></div>
+        <div><h2 className="text-lg font-semibold">Digest</h2><div className="text-xs text-muted-foreground">Latest run #{d.latest.number ?? d.latest.id} ({fmtDate(d.latest.created_at)}){d.baseline ? ` vs. run #${d.baseline.number ?? d.baseline.id} (${fmtDate(d.baseline.created_at)})` : ''}</div></div>
         <Select value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={7}>vs. ~7 days ago</option><option value={30}>vs. ~30 days ago</option><option value={1}>vs. previous run</option></Select>
       </div>
       <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-4">
@@ -78,7 +78,7 @@ function Digest({ id }: { id: number }) {
         <Kpi label="Gained / lost" value={df ? <><span className="text-hit">+{df.gained.length}</span> / <span className="text-destructive">−{df.lost.length}</span></> : '—'} sub="question × model cells" />
         <Kpi label="Inaccurate claims" value={d.inaccuracies.length} sub={`${d.broken_links} broken links`} tone={d.inaccuracies.length ? 'down' : null} href={href('p', id, 'reports', 'accuracy')} />
       </div>
-      {d.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> AI summary of run #{d.latest.id}</span>} /><Markdown md={d.summary} /></Card>}
+      {d.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> AI summary of run #{d.latest.number ?? d.latest.id}</span>} /><Markdown md={d.summary} /></Card>}
       {df && (
         <div className="mb-4 grid gap-3.5 xl:grid-cols-2">
           <ChangeList id={id} title="Newly mentioning you" items={df.gained} tone="ok" />
@@ -122,9 +122,9 @@ function Diff({ id, route }: { id: number; route: Route }) {
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
         Compare
-        <Select value={a || d?.a || ''} onChange={(e) => setQuery({ a: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
+        <Select value={a || d?.a || ''} onChange={(e) => setQuery({ a: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.number ?? r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
         →
-        <Select value={b || d?.b || ''} onChange={(e) => setQuery({ b: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
+        <Select value={b || d?.b || ''} onChange={(e) => setQuery({ b: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.number ?? r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
       </div>
       {!d ? (loading ? <Loading /> : null) : d.empty ? <Empty title="Need two finished runs to compare" mote="think" /> : (
         <>
@@ -220,7 +220,7 @@ function CompetitorTrends({ id, fq }: { id: number; fq: (e?: any) => string }) {
   return (
     <>
       <Card className="mb-4"><CardHead title="Share of answers mentioning each brand" sub="per run" /><LineChart series={series} height={240} /><Legend items={series.map((s: any) => ({ name: s.name, color: s.color, bold: s.bold }))} /></Card>
-      <Card><CardHead title={`Latest run #${last.id}`} />
+      <Card><CardHead title={`Latest run #${last.number ?? last.id}`} />
         <Bars rows={data.names.map((n: string, i: number) => ({ key: n, label: n, value: last.share[n], you: i === 0, href: i ? href('p', id, 'c', n) : undefined })).sort((a: any, b: any) => (b.value ?? 0) - (a.value ?? 0))} />
       </Card>
     </>
@@ -236,7 +236,7 @@ function ModelHeatmap({ id, fq }: { id: number; fq: (e?: any) => string }) {
   return (
     <>
       <CardHead title="Visibility by model × run" sub="dashed-outline cells = model version changed since previous run" />
-      <Heatmap rows={data.models.map((m: any) => ({ key: m.id, label: m.name }))} cols={data.runs.map((r: any) => ({ key: String(r.id), label: <span title={fmtDate(r.created_at)}>#{r.id}{r.web_search ? ' 🌐' : ''}</span> }))}
+      <Heatmap rows={data.models.map((m: any) => ({ key: m.id, label: m.name }))} cols={data.runs.map((r: any) => ({ key: String(r.id), label: <span title={fmtDate(r.created_at)}>#{r.number ?? r.id}{r.web_search ? ' 🌐' : ''}</span> }))}
         value={(m, r) => byRun[r].visibility[m]} cellHref={(m, r) => `${href('p', id, 'runs', r)}`}
         cellTitle={(m, r) => byRun[r].versions[m] ? `Model: ${byRun[r].versions[m]}` : undefined} />
     </>

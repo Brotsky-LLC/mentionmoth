@@ -48,7 +48,7 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
   const overMonth = est && p.budget_month > 0 && est.month_spend + est.cost > p.budget_month;
   const start = async () => {
     setStarting(true);
-    try { const r: any = await api(`/projects/${p.id}/runs`, { body }); toast({ title: `Run #${r.run_id} started (${r.total} calls)` }); onStarted(); }
+    try { const r: any = await api(`/projects/${p.id}/runs`, { body }); toast({ title: `Run #${r.run_number ?? r.run_id} started (${r.total} calls)` }); onStarted(); }
     catch (e: any) { toast({ title: e.message, variant: 'destructive' }); }
     finally { setStarting(false); }
   };
