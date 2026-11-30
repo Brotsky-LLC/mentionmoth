@@ -155,7 +155,7 @@ const Legend = ({ c, t }: { c: string; t: string }) => <span className="inline-f
 
 function Cell({ c, pid }: { c: any; pid: string }) {
   if (!c) return <td className="p-1 text-center text-muted-foreground/50">·</td>;
-  const tone = c.mentions ? 'bg-hit-soft text-hit' : c.competitor_names.length ? 'bg-comp-soft text-comp' : 'bg-miss-soft text-muted-foreground font-normal';
+  const tone = c.mentions ? 'bg-hit-soft text-hit' : c.competitor_names.length ? 'bg-comp-soft text-comp' : 'bg-miss-soft text-miss font-normal';
   const label = c.mentions
     ? `${c.n > 1 ? `${c.mentions}/${c.n} ` : ''}#${c.position ? Math.round(c.position) : '?'}${c.cited ? ' ★' : ''}`
     : c.competitor_names.length ? `${c.competitor_names.length} comp` : '—';
