@@ -1,3 +1,4 @@
+import { runNumberLabel } from '../../lib/runLabels';
 import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
 import { fmtDay, pct } from '../lib/format';
@@ -127,4 +128,5 @@ export function StackBar({ parts }: { parts: { label: string; value: number; col
   );
 }
 
-export const runLabel = (r: { id: string; number?: number | null; created_at: string }) => `#${r.number ?? r.id} ${fmtDay(r.created_at)}`;
+export const runLabel = (r: { number?: number | null; created_at: string }) =>
+  [runNumberLabel(r.number, ''), fmtDay(r.created_at)].filter(Boolean).join(' ') || 'Run';

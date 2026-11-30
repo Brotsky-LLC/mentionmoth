@@ -1,3 +1,4 @@
+import { Markdown } from './Markdown';
 import { fmtDate, hostOf } from '../lib/format';
 import { answerMeta, answerVerdicts, evidencePages, type ReportAppendix, type Tone } from '../lib/evidence';
 
@@ -8,7 +9,7 @@ const page = 'report-document mt-6 rounded-lg border border-border p-10 max-sm:p
 const toneClass: Record<Tone, string> = { hit: 'text-[color:var(--hit)]', miss: 'text-[color:var(--warning)]', neutral: 'text-muted-foreground' };
 
 /** The pages after the report: an answer matrix, then one evidence page per AI answer. */
-export function ReportAnswers({ data, brand }: { data: ReportAppendix; brand: string }) {
+export function ReportAnswers({ data, brand, site }: { data: ReportAppendix; brand: string; site: string | null }) {
   const { models, questions } = data;
   const pages = evidencePages(data);
   return (
@@ -45,7 +46,10 @@ export function ReportAnswers({ data, brand }: { data: ReportAppendix; brand: st
       {pages.map(({ key, number, question, model, answer: a }) => (
         <article key={key} className={`report-evidence ${page}`} aria-label={`Evidence ${number} of ${pages.length}`} data-testid="evidence-page">
           <header className="mb-4 border-b border-border pb-3">
-            <div className="text-xs uppercase tracking-wider text-muted-foreground">Evidence {number} of {pages.length} · {brand}</div>
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">
+              Evidence {number} of {pages.length} · {brand}
+              {site && <> · <a href={site} className="report-site-link normal-case tracking-normal text-[color:var(--primary)] underline">{site}</a></>}
+            </div>
             <h2 className="mt-1 text-xl font-semibold tracking-tight">{question}</h2>
             <p className="text-sm text-muted-foreground"><strong className="font-semibold text-foreground">{model.name}</strong>{(() => { const m = answerMeta(a, model, fmtDate); return m ? ` · ${m}` : ''; })()}</p>
           </header>
@@ -63,8 +67,7 @@ export function ReportAnswers({ data, brand }: { data: ReportAppendix; brand: st
           ) : null}
           <section className="mb-4">
             <h3 className="mb-2 text-sm font-semibold">Full answer</h3>
-            {/* Render verbatim text: no clipped code blocks, or loading external images while printing. */}
-            {a.content ? <div className="report-answer-text text-sm">{a.content}</div> : <p className="text-sm">{a.content === '' ? 'The model returned an empty response.' : 'Answer text is unavailable.'}</p>}
+            {a.content ? <Markdown md={a.content} variant="report" className="report-answer-text" /> : <p className="text-sm">{a.content === '' ? 'The model returned an empty response.' : 'Answer text is unavailable.'}</p>}
           </section>
           <section className="report-citations">
             <h3 className="mb-2 text-sm font-semibold">Citations</h3>
