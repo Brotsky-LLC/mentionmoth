@@ -313,6 +313,25 @@ credit packs. It is not ready to enable paid subscriptions on a production site.
    duplicate. The test database can be reset only after open sessions and test
    subscriptions are reconciled.
 
+### Stripe live webhook (receipt only)
+
+Once the route is deployed, create a separate **Your account** snapshot-event
+destination in MentionMoth's live Stripe account, targeting
+`https://app.mentionmoth.com/api/billing/live/webhook`. Use the same five events
+as above and the new endpoint's own signing secret as
+`STRIPE_LIVE_WEBHOOK_SECRET` in Vercel **Production only**, then redeploy so the
+secret is available. Do not reuse the sandbox signing secret. Until configured,
+the live route returns 404. It rejects invalid signatures, test-mode events, and
+other accounts. A 200 records delivery only (event ID, type and receipt
+timestamp), not a payment, plan change, or credit grant. No webhook payloads or
+customer data are stored and no Stripe credentials are required by this handler.
+
+Live prices are distinct from sandbox and remain unset until verified in Stripe's
+live Product catalog: Starter USD $39 monthly, Team USD $99 monthly, and
+optionally the USD $10 one-time 100-credit pack (not enabled). Verify each active
+`price_…` record belongs to the exact MentionMoth account and the correct product,
+currency, amount and billing interval before versioning it in the server catalog.
+
 Before live launch: isolate tenant data, specify refill/renewal and past-due
 policy, implement a durable credit ledger and enforce paid credits and project
 limits atomically before starting work, reconcile failures and provider costs,
