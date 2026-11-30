@@ -38,3 +38,13 @@ test('answer CSV only exports provider cost columns for platform admins', async 
     await db.prepare('DELETE FROM projects WHERE id=?').run(project);
   }
 });
+
+test('organization balance distinguishes unknown credit balance from verified zero', async () => {
+  const { organizationBalanceLabel } = await import('../../src/lib/usageDisplay');
+  expect(organizationBalanceLabel(null)).toBe('Balance not available yet');
+  expect(organizationBalanceLabel(undefined)).toBe('Balance not available yet');
+  expect(organizationBalanceLabel(-1)).toBe('Balance not available yet');
+  expect(organizationBalanceLabel(0)).toBe('0 check credits remaining');
+  expect(organizationBalanceLabel(1)).toBe('1 check credit remaining');
+  expect(organizationBalanceLabel(750.25)).toBe('750.25 check credits remaining');
+});

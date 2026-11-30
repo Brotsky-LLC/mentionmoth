@@ -11,8 +11,15 @@ test('Plans & usage renders the existing allowance and clearly marks paid pricin
   await page.goto('/app#/plans');
   await expect(page.getByText('97 of 100 runs remaining · 3 used')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your current run allowance' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Free', exact: true })).toBeVisible();
+  await expect(page.getByText('1 project and 100 check credits.')).toBeVisible();
   await expect(page.getByText('$39 / month')).toBeVisible();
+  await expect(page.getByText('400 check credits each month across up to 3 projects.')).toBeVisible();
   await expect(page.getByText('$99 / month')).toBeVisible();
+  await expect(page.getByText('1,000 shared check credits each month across up to 10 projects.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agency', exact: true })).toBeVisible();
+  await expect(page.getByText('$249 / month')).toBeVisible();
+  await expect(page.getByText('Unlimited projects. Included check credits to be announced.')).toBeVisible();
   const packs = page.getByRole('region', { name: 'Prepaid credit packs' });
   await expect(packs.getByText('Optional one-time add-ons for subscribers.')).toBeVisible();
   for (const [credits, price, discount] of [
@@ -50,6 +57,7 @@ test('org admin can launch a sandbox-only plan and refresh its simulated allowan
   await expect(page.getByRole('heading', { name: 'Your current run allowance' })).toHaveCount(0);
   const section = page.getByRole('region', { name: 'Stripe sandbox' });
   await expect(section.getByText(/do not change your usage limits/)).toBeVisible();
+  await expect(section.getByRole('button', { name: /Agency/ })).toHaveCount(0);
   await section.getByRole('button', { name: 'Test Team checkout' }).click();
   await expect(section.getByRole('alert')).toHaveText(/resume the same checkout/);
   expect(requests).toEqual([{ action: 'checkout', orgId: 'org_PlaywrightSandbox', plan: 'team' }]);

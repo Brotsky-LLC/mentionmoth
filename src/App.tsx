@@ -14,7 +14,7 @@ import { ProjectIcon } from './components/ProjectIcon';
 import { AppCtx, type ProjectLite, type Status } from './lib/app';
 import { useRoute, href } from './lib/router';
 import { cn } from './lib/cn';
-import { money } from './lib/format';
+import { organizationBalanceLabel } from './lib/usageDisplay';
 import { Home } from './views/Home';
 import { ProjectPage } from './views/Project';
 import { Models } from './views/Models';
@@ -60,7 +60,6 @@ export function App({ admin = false }: { admin?: boolean }) {
   else page = <Home onNew={() => setNewOpen(true)} />;
 
   const canViewProviderCosts = admin && status.data?.can_view_provider_costs === true;
-  const keyOk = status.data?.key_configured && !status.data.key?.error;
   const heading = section === 'p' ? projects.data?.find((p) => p.id === activeProject)?.name
     : section ? ({ models: 'Models', settings: 'Settings', plans: 'Plans & usage', feedback: 'Feedback inbox', notifications: 'Alerts' } as Record<string, string>)[section] ?? section : 'All projects';
 
@@ -128,10 +127,9 @@ export function App({ admin = false }: { admin?: boolean }) {
                 <SidebarMenuButton isActive={section === 'settings'} render={<a href="#/settings" />} tooltip="Settings"><SettingsIcon /><span>Settings</span></SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
-            <a href="#/settings" className="px-2 pt-1 text-muted-foreground text-xs no-underline group-data-[collapsible=icon]:hidden">
-              <span className={cn('me-1.5 inline-block size-1.5 rounded-full align-middle', keyOk ? 'bg-success' : 'bg-destructive')} />
-              {status.data?.key_configured ? (status.data.key?.error ? 'OpenRouter key error' : 'OpenRouter connected') : 'Add OpenRouter key'}
-              {canViewProviderCosts && status.data?.key?.usage != null && <div className="ps-3">{money(status.data.key.usage)} used{status.data.key.limit ? ` of ${money(status.data.key.limit)}` : ''}</div>}
+            <a href="#/plans" aria-label="Organization credit balance" className="px-2 pt-1 text-muted-foreground text-xs no-underline group-data-[collapsible=icon]:hidden">
+              <span className="block font-medium text-foreground">Organization credits</span>
+              <span className="block tabular-nums">{organizationBalanceLabel(status.data?.org_check_credit_balance)}</span>
             </a>
             <AccountButton />
           </SidebarFooter>
