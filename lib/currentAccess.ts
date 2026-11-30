@@ -9,23 +9,26 @@ type Access =
   | { ok: false; reason: 'signed-out' | 'not-allowed'; email?: string };
 const cache: Map<string, { at: number; access: Access }> = ((globalThis as any).__mmAccess ||= new Map());
 
-export async function currentAccess(): Promise<Access> {
+export async function currentAccess({ includeOrganization = false } = {}): Promise<Access> {
   const enforceOrg = !!free.configuredOrg();
   if (!clerkEnabled()) return enforceOrg
     ? { ok: false, reason: 'not-allowed' }
     : { ok: true, admin: true, owner: true, local: true }; // legacy localhost only
-  const session = enforceOrg ? await auth() : null;
-  if (enforceOrg && !session?.userId) return { ok: false, reason: 'signed-out' };
+  const needsSession = enforceOrg || includeOrganization;
+  const session = needsSession ? await auth() : null;
+  if (needsSession && !session?.userId) return { ok: false, reason: 'signed-out' };
   if (enforceOrg && !free.matchingOrg(session?.orgId)) return { ok: false, reason: 'not-allowed' };
   const membership = session?.orgId ? { orgId: session.orgId, orgAdmin: session.orgRole === 'org:admin' } : {};
   const scoped = async (access: Access): Promise<Access> => {
-    if (!access.ok || !enforceOrg) return access;
-    try { await free.bindConfiguredOrg(); } catch { return { ok: false, reason: 'not-allowed', email: access.email }; }
+    if (!access.ok || !needsSession) return access;
+    if (enforceOrg) {
+      try { await free.bindConfiguredOrg(); } catch { return { ok: false, reason: 'not-allowed', email: access.email }; }
+    }
     return { ...access, ...membership };
   };
   const user = await currentUser();
   if (!user) return { ok: false, reason: 'signed-out' };
-  if (enforceOrg && session?.userId !== user.id) return { ok: false, reason: 'not-allowed' };
+  if (needsSession && session?.userId !== user.id) return { ok: false, reason: 'not-allowed' };
   const hit = cache.get(user.id);
   if (hit && Date.now() - hit.at < 60_000) return scoped(hit.access);
   const emails: string[] = verifiedEmails(user);

@@ -280,20 +280,25 @@ Test-only Checkout and Customer Portal are off by default. This flow does **not*
 change BYOK quotas, consume or grant usable credits, accept real money, or sell
 credit packs. It is not ready to enable paid subscriptions on a production site.
 
-1. Use an isolated Clerk organization and disposable/preview database. Bind the
-   instance with `MM_FREE_BYOK_ORG_ID` and select **Sandbox** for that org in
-   **Admin → Organization billing**. Only Clerk admins of that same organization
-   can create Checkout and Portal sessions; regular members can view test status.
+1. Select **Sandbox** for a dedicated test Clerk org in **Admin → Organization
+   billing**. A user selects their active org in **Plans & usage**. Only a Clerk
+   admin of the same active org can create test Checkout and Portal sessions.
+   With `MM_FREE_BYOK_ORG_ID` configured, the older single-org constraint still
+   applies. Leave it untouched on a live instance. Sandbox Stripe records are
+   separated per org; this is not project-level tenant isolation and never
+   grants real entitlements.
 2. Set `MM_STRIPE_SANDBOX_SUBSCRIPTIONS=true`,
    `MM_STRIPE_SANDBOX_APP_ORIGIN=https://<dedicated-sandbox-host>` (exact origin,
-   no path), `STRIPE_SANDBOX_SECRET_KEY` (test key only),
+   no path; on Vercel Production use `https://app.mentionmoth.com`),
+   `STRIPE_SANDBOX_SECRET_KEY` (test key only),
    and `STRIPE_SANDBOX_WEBHOOK_SECRET`. Price IDs are versioned in
    `lib/stripePriceCatalog.js`, not Vercel environment variables. Before checkout,
    the app checks Stripe for fixed per-unit USD monthly prices of $39 and $99. The live catalog is intentionally empty. Old price variables are ignored
    and may be removed after updating every deployment that used them. A
    restricted key needs Checkout Sessions read/write and Prices and Subscriptions read.
 3. Point **only the Stripe sandbox** webhook at
-   `/api/billing/sandbox/webhook`, using its own signing secret. Subscribe to
+   `/api/billing/sandbox/webhook`, using its own signing secret. The live
+   destination uses a separate path and signing secret, even on the same host. Subscribe to
    `checkout.session.completed`, `checkout.session.expired`,
    `customer.subscription.created`, `customer.subscription.updated`, and
    `customer.subscription.deleted`. This route validates Stripe's signature

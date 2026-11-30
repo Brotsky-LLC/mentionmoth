@@ -1,3 +1,4 @@
+import { OrganizationSwitcher, useAuth } from '@clerk/nextjs';
 import { useRef, useState } from 'react';
 import { api, useApi } from '../lib/api';
 import { Button } from '../components/ui';
@@ -5,6 +6,7 @@ import { Button } from '../components/ui';
 type Plan = 'starter' | 'team';
 type Billing = {
   enabled: boolean;
+  orgId?: string;
   canManage?: boolean;
   canPortal?: boolean;
   checkoutPending?: boolean;
@@ -15,10 +17,27 @@ const names = { starter: 'Starter', team: 'Team' };
 const terminal = new Set(['canceled', 'incomplete_expired']);
 
 export function StripeSandboxBilling() {
+  return process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ? <OrgSandboxBilling /> : <SandboxBillingControls />;
+}
+
+function OrgSandboxBilling() {
+  const { isLoaded, orgId } = useAuth();
+  if (!isLoaded) return null;
+  return <>
+    <div className="mt-5 flex flex-wrap items-center gap-3 text-sm">
+      <span className="font-medium">Billing organization</span>
+      <OrganizationSwitcher hidePersonal afterSelectOrganizationUrl="/app#/plans" />
+    </div>
+    {orgId ? <SandboxBillingControls key={orgId} activeOrgId={orgId} /> : <p className="mt-2 text-sm text-muted-foreground">Select an organization to see its billing options.</p>}
+  </>;
+}
+
+function SandboxBillingControls({ activeOrgId }: { activeOrgId?: string } = {}) {
   const { data, error, reload } = useApi<Billing>('/billing/sandbox');
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
   const inFlight = useRef(false);
+  if (data?.enabled && activeOrgId && data.orgId !== activeOrgId) return <p className="mt-3 text-sm text-muted-foreground">Switching billing organization…</p>;
   if (!data?.enabled) return error ? <p className="mt-3 text-sm text-muted-foreground">Sandbox billing status is unavailable.</p> : null;
 
   async function go(action: 'checkout' | 'portal', plan?: Plan) {
@@ -27,7 +46,7 @@ export function StripeSandboxBilling() {
     setBusy(plan || action);
     setActionError('');
     try {
-      const result = await api<{ url: string }>('/billing/sandbox', { body: { action, ...(plan && { plan }) } });
+      const result = await api<{ url: string }>('/billing/sandbox', { body: { action, orgId: data?.orgId, ...(plan && { plan }) } });
       window.location.assign(result.url);
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Could not open Stripe sandbox.');
