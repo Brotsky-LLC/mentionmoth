@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('an answer starts private, can be deliberately published and copied, and can be revoked for everyone', async ({ page, browser, request }) => {
   const tracked = await (await request.get('/api/models')).json();
-  const project = await (await request.post('/api/projects', { data: { name: 'Unshared project title', facts: 'Private fixture facts', system_prompt: 'Private fixture instructions' } })).json();
+  const project = await (await request.post('/api/projects', { data: { name: 'Unshared project title', target_domain: 'myguardforce.com', facts: 'Private fixture facts', system_prompt: 'Private fixture instructions' } })).json();
   try {
     await request.put('/api/models', { data: { models: [{ id: 'openai/gpt-6-astra', name: 'Fixture GPT' }] } });
     const question = 'Which tool coordinates a weekly release?';
@@ -55,6 +55,39 @@ test('an answer starts private, can be deliberately published and copied, and ca
       await expect(signedOut.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
       expect((await request.get(new URL('/s/answer/' + 'A'.repeat(32), url).toString())).status()).toBe(404);
 
+      await expect(signedOut.getByRole('region', { name: 'Project visibility' })).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Add project context' }).press('Enter');
+      await dialog.getByRole('button', { name: 'Show on this public link' }).press('Enter');
+      await expect(dialog.getByRole('button', { name: 'Hide project context' })).toBeVisible();
+      await expect(publicLink).toHaveValue(url);
+      await signedOut.reload();
+      const staticContext = signedOut.getByRole('region', { name: 'Project visibility' });
+      await expect(staticContext.getByRole('link', { name: 'Unshared project title' })).toHaveAttribute('href', 'https://myguardforce.com/');
+      await expect(staticContext.getByText('Unshared project title was not mentioned in this answer.')).toBeVisible();
+      await expect(signedOut.locator('article')).not.toContainText(/Private fixture facts|Private fixture instructions|Private sibling fixture question/);
+
+      const interactiveViewer = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'] });
+      try {
+        const publicPage = await interactiveViewer.newPage();
+        await publicPage.goto(url);
+        const region = publicPage.getByRole('region', { name: 'Project visibility' });
+        await region.getByRole('button', { name: 'Debug with AI' }).click();
+        const debug = publicPage.getByRole('dialog', { name: 'Debug with AI' });
+        const preview = debug.getByRole('textbox', { name: 'Prompt preview' });
+        await expect(preview).toHaveValue(/The project is not mentioned/);
+        expect(await preview.inputValue()).toContain(question);
+        expect(await preview.inputValue()).toContain('Website: https://myguardforce.com/');
+        await debug.getByRole('textbox', { name: 'Your instructions' }).fill('Compare where the shortlist draws its evidence.');
+        await debug.getByRole('button', { name: 'Copy prompt' }).click();
+        await expect.poll(() => publicPage.evaluate(() => navigator.clipboard.readText())).toContain('Compare where the shortlist draws its evidence.');
+      } finally { await interactiveViewer.close(); }
+
+      await dialog.getByRole('button', { name: 'Hide project context' }).press('Enter');
+      await dialog.getByRole('button', { name: 'Hide from this link' }).press('Enter');
+      await expect(dialog.getByRole('button', { name: 'Add project context' })).toBeVisible();
+      await signedOut.reload();
+      await expect(signedOut.getByRole('region', { name: 'Project visibility' })).toHaveCount(0);
+      await expect(publicLink).toHaveValue(url);
       await dialog.getByRole('button', { name: 'Revoke public link' }).press('Enter');
       await expect(publicLink).toHaveValue(url);
       await dialog.getByRole('button', { name: 'Revoke for everyone' }).press('Enter');

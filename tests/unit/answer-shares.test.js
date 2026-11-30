@@ -87,3 +87,48 @@ test('when an organization is configured, publish requires the verified organiza
     else process.env.MM_FREE_BYOK_ORG_ID = previous;
   }
 });
+
+test('an admin can opt an existing link into project context without changing its token or answer', async () => {
+  const { project, answer, sibling } = await seed();
+  await db.prepare("UPDATE projects SET name='MyGuardForce', target_domain=?, brand_terms=? WHERE id=?")
+    .run('https://www.myguardforce.com/path?private=value#hidden', '["MyGuardForce", "Alias"]', project);
+  const { token } = await shares.publish(project, answer, confirm, admin);
+  const before = await shares.readPublic(token);
+  expect(before).not.toHaveProperty('project');
+  await db.prepare("UPDATE responses SET content='MyGuardForce was mentioned in a later edit' WHERE id=?").run(answer);
+  const update = { token, confirmed: true, includeProjectContext: true };
+  const call = (body, ctx = admin) => dispatch(new Request(
+    `http://local/api/projects/${project}/answers/${answer}/share`, {
+      method: 'PATCH', body: JSON.stringify(body), headers: { 'content-type': 'application/json' },
+    }), ctx);
+  expect((await call(update, member)).status).toBe(403);
+  expect((await call({ ...update, confirmed: false })).status).toBe(400);
+  expect((await call({ ...update, token: 'B'.repeat(32) })).status).toBe(409);
+  expect(await shares.readPublic(token)).toEqual(before);
+  expect(await (await call(update)).json()).toMatchObject({ token, includesProjectContext: true });
+  expect(await shares.readPublic(token)).toEqual({
+    ...before, project: { name: 'MyGuardForce', website: 'https://www.myguardforce.com/', mentioned: false },
+  });
+  expect(await shares.status(project, answer, member)).not.toHaveProperty('includesProjectContext');
+  expect(await shares.status(project, sibling, admin)).toMatchObject({ visibility: 'private' });
+  expect(await (await call({ ...update, includeProjectContext: false })).json()).toMatchObject({ token, includesProjectContext: false });
+  expect(await shares.readPublic(token)).toEqual(before);
+});
+
+test('new shares can include a detected mention while unsafe websites remain plain text', async () => {
+  const { project, answer } = await seed();
+  await db.prepare("UPDATE projects SET name='MyGuardForce', target_domain=?, brand_terms=? WHERE id=?")
+    .run('https://private.example.internal', '["MyGuardForce"]', project);
+  await db.prepare("UPDATE responses SET content='Consider **My Guard Force**.' WHERE id=?").run(answer);
+  const { token } = await shares.publish(project, answer, { ...confirm, includeProjectContext: true }, admin);
+  expect((await shares.readPublic(token)).project).toEqual({ name: 'MyGuardForce', website: null, mentioned: true });
+});
+
+test('a share website is HTTPS and strips path data without fetching the site', () => {
+  const { projectHomepage } = require('../../lib/answerShareProject');
+  expect(projectHomepage('myguardforce.com')).toBe('https://myguardforce.com/');
+  expect(projectHomepage('https://www.myguardforce.com/path?q=secret#private')).toBe('https://www.myguardforce.com/');
+  for (const value of ['javascript:alert(1)', 'http://myguardforce.com', 'https://user:pass@myguardforce.com', 'https://127.0.0.1', 'https://site.internal', 'https://myguardforce.com:8080', '']) {
+    expect(projectHomepage(value)).toBeNull();
+  }
+});

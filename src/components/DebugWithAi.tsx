@@ -1,3 +1,5 @@
+'use client';
+
 import { useId, useMemo, useRef, useState } from 'react';
 import { Copy, Sparkles } from 'lucide-react';
 import {
@@ -5,18 +7,22 @@ import {
   DialogPopup, DialogTitle, DialogTrigger,
 } from '@coss/ui/components/dialog';
 import { buildAnswerDebugPrompt, starterForMention, type MentionStatus } from '../lib/answerDebugPrompt';
-import { Button, Textarea, useToast } from './ui';
+import { Button, Textarea, ToastProvider, useToast } from './ui';
 
-export function DebugWithAi({ project, question, answer, status }: {
-  project: string; question: string; answer: string; status: MentionStatus;
-}) {
+type DebugProps = { project: string; question: string; answer: string; status: MentionStatus; website?: string; className?: string };
+
+export function SharedAnswerDebug(props: DebugProps) {
+  return <ToastProvider><DebugWithAi {...props} /></ToastProvider>;
+}
+
+export function DebugWithAi({ project, question, answer, status, website, className = 'mb-3' }: DebugProps) {
   const [instruction, setInstruction] = useState(() => starterForMention(status));
   const [copyFailed, setCopyFailed] = useState(false);
   const instructionId = useId();
   const previewId = useId();
   const preview = useRef<HTMLTextAreaElement>(null);
   const toast = useToast();
-  const prompt = useMemo(() => buildAnswerDebugPrompt({ instruction, project, question, answer }), [instruction, project, question, answer]);
+  const prompt = useMemo(() => buildAnswerDebugPrompt({ instruction, project, question, answer, website }), [instruction, project, question, answer, website]);
   const copyPrompt = async () => {
     try {
       await navigator.clipboard.writeText(prompt);
@@ -30,7 +36,7 @@ export function DebugWithAi({ project, question, answer, status }: {
   };
 
   return (
-    <div className="mb-3 print:hidden">
+    <div className={`print:hidden ${className}`}>
       <Dialog onOpenChange={(open) => {
         if (open) setInstruction(starterForMention(status));
         setCopyFailed(false);
