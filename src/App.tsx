@@ -119,7 +119,7 @@ export function App({ admin = false }: { admin?: boolean }) {
                 </SidebarMenuItem>
               )}
               {process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && <SidebarMenuItem>
-                <SidebarMenuButton render={<a href="/app/organization" />} tooltip="Organization"><UsersRound /><span>Organization</span></SidebarMenuButton>
+                <SidebarMenuButton render={<a href="/app/organizations" />} tooltip="Organizations"><UsersRound /><span>Organizations</span></SidebarMenuButton>
               </SidebarMenuItem>}
               <SidebarMenuItem>
                 <SidebarMenuButton isActive={section === 'plans'} render={<a href="#/plans" />} tooltip="Plans & usage"><CreditCard /><span>Plans &amp; usage</span></SidebarMenuButton>
