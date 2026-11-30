@@ -35,6 +35,7 @@ test('switch between answers and add a missing catalog model to the same run and
     await dialog.getByRole('button', { name: 'Run model' }).click();
     await expect(dialog).toBeHidden();
     await expect(switcher).toContainText('GPT-6 Astra Nano');
+    await expect(page.getByText('Supplemental answer', { exact: true })).toBeVisible();
     await expect.poll(async () => (await runOf()).run.status, { timeout: 60_000 }).toBe('done');
     const after = await runOf();
     const added = after.responses.filter((row: any) => row.model_id === addedModel);

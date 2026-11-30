@@ -59,6 +59,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
           {r.competitors.map((c: string) => <a key={c} href={href('p', id, 'c', c)} className="no-underline"><Pill tone="warn">{c}</Pill></a>)}
           <Pill>{fmtDate(r.created_at)}</Pill>
           <a href={href('p', id, 'runs', r.run_id)} className="no-underline"><Pill>Run #{r.run_number ?? r.run_id}{r.web_search ? ' · web' : ''}</Pill></a>
+          {r.supplemental && <span title="Added after the original run. Excluded from its historical visibility trend."><Pill tone="info">Supplemental answer</Pill></span>}
           {r.persona && <Pill tone="info">{r.persona}</Pill>}
           {r.latency_ms ? <Pill>{(r.latency_ms / 1000).toFixed(1)}s</Pill> : null}
           {r.cost != null && <Pill>{money(r.cost + (r.judge_cost || 0))}</Pill>}

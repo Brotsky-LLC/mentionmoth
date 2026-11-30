@@ -2,12 +2,13 @@ import { expect, test } from 'bun:test';
 import { db, makeProject, makeQuestion } from './helpers';
 import { modelChoices, preferredModelAnswer } from '../../src/lib/answerModels';
 import runner from '../../lib/runner';
+import reports from '../../lib/reports';
 import or from '../../lib/openrouter';
 
 const model = { id: 'fixture/answer-extra', name: 'Extra model', provider: 'fixture', supports_tools: true, prompt_price: 0.000002, completion_price: 0.00001 };
 const unsupported = { ...model, id: 'fixture/answer-no-tools', supports_tools: false };
 const catalog = [model, unsupported, { ...model, id: 'fixture/existing' }, { ...model, id: 'fixture/existing-resolved' }];
-const result = { content: 'Synthetic response', prompt_tokens: 10, completion_tokens: 20, cost: 0.001, latency_ms: 2, citations: [] };
+const result = { content: 'Acme is a synthetic recommendation.', prompt_tokens: 10, completion_tokens: 20, cost: 0.001, latency_ms: 2, citations: [] };
 
 async function fixture(fields = {}, web = 0) {
   const pid = await makeProject({ openrouter_api_key: 'fixture-key', personas: '[{"name":"Operator","prompt":"Fixture context"}]', ...fields });
@@ -52,6 +53,9 @@ test('add a catalog model exactly once to the same run and question, preserving 
     expect(await db.prepare('SELECT run_id, question_id, persona, status FROM responses WHERE id=?').get(outcomes[0].responseId))
       .toEqual({ run_id: runId, question_id: qid, persona: 'Operator', status: 'ok' });
     expect(await db.prepare('SELECT total, completed, failed, status FROM runs WHERE id=?').get(runId)).toEqual({ total: 2, completed: 2, failed: 0, status: 'done' });
+    const [trend] = await reports.runTrend(pid, { allModels: true, persona: '*' });
+    expect(trend).toMatchObject({ visibility: 0, answered: 2, added_answers: 1 });
+    expect(trend.cost).toBeCloseTo(0.051);
     expect((await db.prepare('SELECT COUNT(*) n FROM responses WHERE question_id=?').get(otherQuestion)).n).toBe(0);
     expect((await runner.additionalModelOptions(rid)).flatMap((g) => g.items)).toHaveLength(0);
   } finally {
