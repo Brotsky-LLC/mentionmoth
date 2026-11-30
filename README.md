@@ -38,6 +38,12 @@ without asking (or billing) the same answer twice. Locally, runs go through the 
 `MM_WORKFLOW=1` uses Workflow's local world instead (`npx workflow web` to inspect). Any failed answer can be retried on its own
 (Retry on its row, or *Retry this answer*), or all at once with *Retry N failed*.
 
+**Live updates.** With `NEON_REALTIME_URL` and `NEON_REALTIME_SECRET` set (Neon Console → Realtime on the `main` branch),
+views update the moment their rows change: runs and their answers, AI scoring, alerts and the project list. The server seals a
+few small live queries (`lib/realtime.js`, 60-second capabilities renewed through `POST /api/realtime/seal`, which requires a
+signed-in allowed user); the browser subscribes with `useLive` (`src/lib/realtime.ts`) and refetches that view. Without them
+(local dev, tests) the app polls as before. Allowed browser origins: app.mentionmoth.com, localhost:3000 and localhost:3838.
+
 **Database.** Postgres, via `DATABASE_URL` (default `postgres://mentionmoth:mentionmoth@127.0.0.1:5433/mentionmoth`, the
 docker-compose database). Migrations in `lib/schema.js` run on startup. Coming from the SQLite version? On first start against an empty
 Postgres, `data/tracker.db` is imported automatically (ids kept; the SQLite file is left as a backup). To import by hand:

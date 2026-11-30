@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { AlertTriangle, Info, XCircle } from 'lucide-react';
 import { api, useApi } from '../lib/api';
+import { useLive } from '../lib/realtime';
 import { ago } from '../lib/format';
 import { cn } from '../lib/cn';
 import { Card, Empty, Loading, PageHead } from '../components/ui';
 
 export function Notifications({ onRead }: { onRead: () => void }) {
-  const { data } = useApi<any[]>('/notifications');
+  const { data, reload } = useApi<any[]>('/notifications');
+  useLive('notifications', null, () => reload(true)); // new alerts appear without a refresh
   useEffect(() => { if (data?.some((n) => !n.read)) api('/notifications/read', { body: {} }).then(onRead); }, [data]);
   if (!data) return <Loading />;
   return (

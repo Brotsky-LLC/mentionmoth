@@ -1,3 +1,4 @@
+import { useLive } from '../lib/realtime';
 import { useEffect, useRef, useState } from 'react';
 import { HelpCircle, RefreshCw, Send, Sparkles } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
@@ -69,7 +70,8 @@ function Chat({ id, project }: { id: number; project: any }) {
 function Scoring({ id }: { id: number }) {
   const { data, reload } = useApi<any>(`/projects/${id}/judge`);
   const { busy, run } = useAction();
-  usePoll(() => reload(true), 1500, !!data?.running);
+  const live = useLive('project-scoring', id, () => reload(true));
+  usePoll(() => reload(true), 1500, !!data?.running && !live);
   return (
     <Card>
       <CardHead title="AI scoring" sub={data?.enabled ? <Pill tone="ok">on for new runs</Pill> : <Pill tone="warn">off — enable in Settings</Pill>} />

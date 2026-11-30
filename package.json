@@ -26,6 +26,7 @@
     "@clerk/nextjs": "^7.10.10",
     "@codemirror/view": "6.44.2",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@neon/realtime": "^0.2.2",
     "@uiw/react-codemirror": "4.25.13",
     "@vercel/blob": "^2.9.0",
     "@vercel/functions": "^3.12.0",

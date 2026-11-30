@@ -1,3 +1,4 @@
+import { useLive } from '../lib/realtime';
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, ExternalLink, GitCompare, Link2, RefreshCw, RotateCcw, Sparkles, XCircle } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
@@ -16,7 +17,8 @@ export function AnswerPage({ id, rid }: { id: number; rid: number }) {
   const other = useApi<any>(cmp ? `/responses/${cmp}` : null);
   const { busy, run } = useAction();
   const toast = useToast();
-  usePoll(() => reload(true), 2000, r?.status === 'pending');
+  const live = useLive('response', rid, () => reload(true));
+  usePoll(() => reload(true), 2000, r?.status === 'pending' && !live);
   if (error) return <ErrorBox error={error} />;
   if (!r) return <Loading />;
   const p = r.project;

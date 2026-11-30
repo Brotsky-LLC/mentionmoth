@@ -1,3 +1,4 @@
+import { useLive } from '../lib/realtime';
 import { useEffect, useRef, useState } from 'react';
 import { Mote } from '../components/mote/Mote';
 import { Download, Play, Printer } from 'lucide-react';
@@ -25,7 +26,9 @@ export function ProjectPage({ id, route }: { id: number; route: Route }) {
   const [runOpen, setRunOpen] = useState(false);
   const toast = useToast();
   const active = runs.data?.find((r) => r.status === 'running');
-  usePoll(() => { runs.reload(true); }, 2000, !!active);
+  // Runs appear and progress live (also ones started by a schedule or another tab); poll only while that's unavailable.
+  const liveRuns = useLive('project-runs', id, () => runs.reload(true));
+  usePoll(() => { runs.reload(true); }, 2000, !!active && !liveRuns);
   const wasActive = useRef<number | null>(null);
   useEffect(() => {
     if (active) { wasActive.current = active.id; return; }

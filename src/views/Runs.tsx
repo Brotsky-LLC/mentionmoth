@@ -1,3 +1,4 @@
+import { useLive } from '../lib/realtime';
 import { useMemo } from 'react';
 import { Mote } from '../components/mote/Mote';
 import { MothMark } from '../components/MothLogo';
@@ -53,7 +54,8 @@ export function Runs({ id, runs }: { id: number; runs: any[] }) {
 export function RunDetail({ id, runId, onChange }: { id: number; runId: number; onChange: () => void }) {
   const { data, error, reload } = useApi<any>(`/runs/${runId}`);
   const { busy, run } = useAction();
-  usePoll(() => reload(true), 2000, data?.run.status === 'running');
+  const live = useLive('run', runId, () => { reload(true); });
+  usePoll(() => reload(true), 2000, data?.run.status === 'running' && !live);
   const rows = useMemo(() => (data?.responses || []).map((r: any) => ({ ...r, id: String(r.id) })), [data]);
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;

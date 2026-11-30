@@ -1,3 +1,4 @@
+import { useLive } from './lib/realtime';
 import { MothMark } from './components/MothLogo';
 import { AccountButton } from './components/AccountButton';
 import { useEffect, useState } from 'react';
@@ -26,7 +27,10 @@ export function App() {
   const status = useApi<Status>('/status');
   const projects = useApi<ProjectLite[]>('/projects');
   const [newOpen, setNewOpen] = useState(false);
-  usePoll(() => status.reload(true), 30000, true);
+  // Unread alerts and the project list update live; the status poll stays as a slow fallback (it also refreshes key info).
+  const liveAlerts = useLive('notifications', null, () => status.reload(true));
+  useLive('projects', null, () => projects.reload(true));
+  usePoll(() => status.reload(true), liveAlerts ? 120000 : 30000, true);
   useEffect(() => { window.scrollTo(0, 0); }, [route.path.join('/')]);
   // #/new opens the new-project dialog over the dashboard (used at the end of first-time setup).
   useEffect(() => { if (route.path[0] === 'new') { setNewOpen(true); location.replace('#/'); } }, [route.path[0]]);
