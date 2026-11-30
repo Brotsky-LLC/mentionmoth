@@ -19,9 +19,9 @@ const gated = clerkMiddleware(async (auth, req) => {
 }, { signInUrl: '/sign-in', signUpUrl: '/sign-up' }); // our branded pages, not Clerk's hosted accounts.* portal
 
 export default function proxy(req: NextRequest, event: NextFetchEvent) {
-  // MCP and cron check bearer auth; Stripe's sandbox webhook checks the raw-body signature.
+  // MCP and cron check bearer auth; Stripe's two exact webhook paths check raw-body signatures.
   if (!clerkOn || req.nextUrl.pathname === '/api/mcp' || req.nextUrl.pathname === '/api/cron' ||
-      req.nextUrl.pathname === '/api/billing/sandbox/webhook') return NextResponse.next();
+      req.nextUrl.pathname === '/api/billing/sandbox/webhook' || req.nextUrl.pathname === '/api/billing/live/webhook') return NextResponse.next();
   return gated(req, event);
 }
 
