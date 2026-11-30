@@ -28,7 +28,7 @@ for (const file of fs.readdirSync(dir).filter((f) => /^mote-[a-z]+\.svg$/.test(f
     .replace('<g id="mouth">', `<g id="brows"><path d="M122 126Q134 123 146 118" ${stroke}/><path d="M173 117Q185 121 197 125" ${stroke}/></g><g id="mouth">`);
   poses.sad = { viewBox: base.viewBox, title: 'Mote: Nothing here yet', inner };
 }
-// Share the base markup in the shipped bundle, then assemble each fixed vector once.
+// Share the base markup, and leave a 16-unit inset around each rotated pose for strokes and motion.
 const hover = poses.hover.inner;
 const start = '<g id="mote">';
 const end = '</g></g>';
@@ -44,7 +44,7 @@ const sceneFunction = [
   '    .replace(\'<g id="wing-right">\', `<g id="wing-right" transform="rotate(${-sweep} 160 150)">`)',
   '    .replace(' + JSON.stringify(mouth) + ', expression);',
   '  return { viewBox: KIT.hover.viewBox, title,',
-  '    inner: `<g id="mote"><g transform="rotate(${tilt} 160 160)">${character}'
+  '    inner: `<g id="mote"><g transform="translate(16 16) scale(.9) rotate(${tilt} 160 160)">${character}'
     + '</g><g id="scene-prop" stroke="#29203e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">${prop}</g></g></g>`,',
   '  };',
   '};',

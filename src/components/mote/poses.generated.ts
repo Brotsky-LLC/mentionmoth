@@ -42,7 +42,7 @@ const scene = (title: string, tilt: number, sweep: number, expression: string, p
     .replace('<g id="wing-right">', `<g id="wing-right" transform="rotate(${-sweep} 160 150)">`)
     .replace("M151 165Q159 173 168 164", expression);
   return { viewBox: KIT.hover.viewBox, title,
-    inner: `<g id="mote"><g transform="rotate(${tilt} 160 160)">${character}</g><g id="scene-prop" stroke="#29203e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">${prop}</g></g></g>`,
+    inner: `<g id="mote"><g transform="translate(16 16) scale(.9) rotate(${tilt} 160 160)">${character}</g><g id="scene-prop" stroke="#29203e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">${prop}</g></g></g>`,
   };
 };
 export const MOTE_POSES = { ...KIT,

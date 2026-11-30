@@ -22,7 +22,7 @@ describe('Mote kit', () => {
     expect(new Set(sceneMarkup.map((inner) => inner.match(/id="mouth"><path d="([^"]+)"/)?.[1])).size).toBe(sceneMarkup.length);
     expect(new Set(sceneMarkup.map((inner) => inner.match(/id="wing-left" transform="([^"]+)"/)?.[1])).size).toBe(sceneMarkup.length);
     for (const inner of sceneMarkup) {
-      expect(inner).toMatch(/^<g id="mote"><g transform="rotate\(-?\d+ 160 160\)">/);
+      expect(inner).toMatch(/^<g id="mote"><g transform="translate\(16 16\) scale\(\.9\) rotate\(-?\d+ 160 160\)">/);
       expect(inner.split('id="scene-prop"')).toHaveLength(2);
       expect(inner).not.toContain('id="magnifier"');
       expect((inner.match(/<g[ >]/g) || []).length).toBe((inner.match(/<\/g>/g) || []).length);
