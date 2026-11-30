@@ -1,25 +1,30 @@
-import { fmtDate } from '../lib/format';
+import { fmtDate, hostOf } from '../lib/format';
+import { answerMeta, answerVerdicts, evidencePages, type ReportAppendix, type Tone } from '../lib/evidence';
 
-type Model = { id: string; name: string };
-type Answer = { id: string; content: string | null; resolved_model?: string | null; sample_idx?: number; created_at?: string; run_number?: number | null; web_search?: number };
-type Cell = { mentions: number; samples: number; position: number | null; cited: boolean; inaccurate: boolean; competitors: string[]; answers: Answer[] };
-export type ReportAppendix = { models: Model[]; questions: { id: string; text: string; cells: (Cell | null)[] }[] };
+export type { ReportAppendix } from '../lib/evidence';
 
 const modelsPerTable = 4; // Keep enough room for real model identifiers on portrait Letter or A4.
+const page = 'report-document mt-6 rounded-lg border border-border p-10 max-sm:p-5';
+const toneClass: Record<Tone, string> = { hit: 'text-[color:var(--hit)]', miss: 'text-[color:var(--warning)]', neutral: 'text-muted-foreground' };
 
-export function ReportAnswers({ data }: { data: ReportAppendix }) {
+/** The pages after the report: an answer matrix, then one evidence page per AI answer. */
+export function ReportAnswers({ data, brand }: { data: ReportAppendix; brand: string }) {
   const { models, questions } = data;
+  const pages = evidencePages(data);
   return (
-    <div className="report-appendix hidden print:block">
-      <section aria-labelledby="report-answer-matrix">
-        <h2 id="report-answer-matrix">Answer matrix</h2>
-        <p>Latest successful run per question and model, using the default persona. All captured samples from each cell are included below.</p>
+    <>
+      <article className={`report-appendix ${page}`} aria-labelledby="report-answer-matrix">
+        <h2 id="report-answer-matrix" className="mb-1 text-xl font-semibold">Answer matrix</h2>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Latest successful run per question and assistant, using the default persona.
+          {pages.length ? ` The ${pages.length} evidence page${pages.length === 1 ? '' : 's'} that follow show each answer in full.` : ''}
+        </p>
         {!models.length || !questions.length ? <p>No active questions or tracked models to show.</p> :
           Array.from({ length: Math.ceil(models.length / modelsPerTable) }, (_, i) => {
             const start = i * modelsPerTable;
             const group = models.slice(start, start + modelsPerTable);
             return (
-              <table key={start} aria-label={`Answer matrix, models ${start + 1} to ${start + group.length}`}>
+              <table key={start} className="report-matrix mb-5 w-full table-fixed border-collapse text-xs" aria-label={`Answer matrix, models ${start + 1} to ${start + group.length}`}>
                 <thead><tr><th scope="col" className="report-question-column">Question</th>{group.map((m) => <th key={m.id} scope="col">{m.name}</th>)}</tr></thead>
                 <tbody>{questions.map((q) => (
                   <tr key={q.id}><th scope="row">{q.text}</th>{group.map((m, j) => {
@@ -35,32 +40,47 @@ export function ReportAnswers({ data }: { data: ReportAppendix }) {
               </table>
             );
           })}
-      </section>
-      <section aria-labelledby="report-full-answers">
-        <h2 id="report-full-answers">Full answers</h2>
-        {!questions.some((q) => q.cells.some((c) => c?.answers.length)) && <p>No completed answers in this report.</p>}
-        {questions.map((q) => q.cells.some((c) => c?.answers.length) && (
-          <section key={q.id} className="report-answer-question">
-            <h3>{q.text}</h3>
-            {q.cells.map((c, i) => c?.answers.map((a) => (
-              <section key={a.id} className="report-answer-entry">
-                <header>
-                  <h4>{models[i].name}</h4>
-                  <p>{[
-                    a.resolved_model && a.resolved_model !== models[i].name ? a.resolved_model : null,
-                    a.run_number != null ? `Run #${a.run_number}` : null,
-                    a.sample_idx != null ? `Sample ${a.sample_idx + 1}` : null,
-                    a.created_at ? fmtDate(a.created_at) : null,
-                    a.web_search != null ? `Web search ${a.web_search ? 'on' : 'off'}` : null,
-                  ].filter(Boolean).join(' · ')}</p>
-                </header>
-                {/* Render verbatim text: no clipped code blocks, or loading external images while printing. */}
-                {a.content ? <div className="report-answer-text">{a.content}</div> : <p>{a.content === '' ? 'The model returned an empty response.' : 'Answer text is unavailable.'}</p>}
-              </section>
-            )))}
+        {models.length > 0 && questions.length > 0 && !pages.length && <p>No completed answers in this report.</p>}
+      </article>
+      {pages.map(({ key, number, question, model, answer: a }) => (
+        <article key={key} className={`report-evidence ${page}`} aria-label={`Evidence ${number} of ${pages.length}`} data-testid="evidence-page">
+          <header className="mb-4 border-b border-border pb-3">
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">Evidence {number} of {pages.length} · {brand}</div>
+            <h2 className="mt-1 text-xl font-semibold tracking-tight">{question}</h2>
+            <p className="text-sm text-muted-foreground"><strong className="font-semibold text-foreground">{model.name}</strong>{(() => { const m = answerMeta(a, model, fmtDate); return m ? ` · ${m}` : ''; })()}</p>
+          </header>
+          <dl className="mb-4 grid grid-cols-3 gap-4 max-sm:grid-cols-1">
+            {answerVerdicts(a).map((v) => (
+              <div key={v.label}><dt className="text-xs text-muted-foreground">{v.label}</dt><dd className={`text-base font-semibold ${toneClass[v.tone]}`}>{v.value}</dd></div>
+            ))}
+          </dl>
+          {(a.competitors?.length || a.inaccurate) ? (
+            <p className="mb-4 text-sm">
+              {a.competitors?.length ? <>Also named: {a.competitors.join(', ')}</> : null}
+              {a.competitors?.length && a.inaccurate ? ' · ' : null}
+              {a.inaccurate ? <span className={toneClass.miss}>Contains an inaccurate claim about {brand}</span> : null}
+            </p>
+          ) : null}
+          <section className="mb-4">
+            <h3 className="mb-2 text-sm font-semibold">Full answer</h3>
+            {/* Render verbatim text: no clipped code blocks, or loading external images while printing. */}
+            {a.content ? <div className="report-answer-text text-sm">{a.content}</div> : <p className="text-sm">{a.content === '' ? 'The model returned an empty response.' : 'Answer text is unavailable.'}</p>}
           </section>
-        ))}
-      </section>
-    </div>
+          <section className="report-citations">
+            <h3 className="mb-2 text-sm font-semibold">Citations</h3>
+            {a.citations?.length ? (
+              <ol className="list-decimal pl-5 text-sm">
+                {a.citations.map((c) => (
+                  <li key={c.url} className="mb-1">
+                    <a href={c.url} target="_blank" rel="noopener noreferrer nofollow">{c.title || hostOf(c.url)}</a>
+                    <span className="text-muted-foreground"> · {c.url}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : <p className="text-sm text-muted-foreground">{a.web_search === 0 ? 'No sources: web search was off for this run.' : 'The assistant cited no sources.'}</p>}
+          </section>
+        </article>
+      ))}
+    </>
   );
 }

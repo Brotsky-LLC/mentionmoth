@@ -24,7 +24,7 @@ export function ShareReport({ id }: { id: string }) {
           <Button variant="primary" icon={<Printer className="size-4" />} onClick={() => window.print()}>Print / Save as PDF</Button>
         </div>
       </div>
-      <p className="no-print mb-3 text-xs text-muted-foreground">Your PDF includes the answer matrix and full answers for the report snapshot. Share links exclude this private appendix.</p>
+      <p className="no-print mb-3 text-xs text-muted-foreground">Page one is the summary. After it come the answer matrix and one evidence page per AI answer, in this view, the PDF and share links.</p>
       <ReportDocument data={r.data} />
       <ShareLinks id={id} open={sharing} onClose={() => setSharing(false)} />
     </div>
@@ -56,7 +56,7 @@ function ShareLinks({ id, open, onClose }: { id: string; open: boolean; onClose:
   return (
     <Modal open={open} onClose={onClose} title="Share this report" wide>
       <p className="mb-4 text-sm text-muted-foreground">
-        Anyone with a link can view this report without signing in. The shared report updates as runs finish and does not include the private answer matrix, full answers, prompts, keys or settings. Revoke a link to turn it off.
+        Anyone with a link can view this report, including its evidence pages with every AI answer and its sources, without signing in. The shared report updates as runs finish and never includes your prompts, facts, keys or settings. Revoke a link to turn it off.
       </p>
       <div className="mb-5 grid grid-cols-[1fr_160px_auto] items-end gap-2 max-sm:grid-cols-1">
         <Field label="Label (only you see this)"><Input value={label} maxLength={100} placeholder="e.g. Acme leadership team" onChange={(e) => setLabel(e.target.value)} /></Field>

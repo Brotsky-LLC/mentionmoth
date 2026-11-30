@@ -405,6 +405,12 @@ mark.c { @apply rounded-sm bg-amber-100 px-0.5 text-amber-900 dark:bg-amber-500/
   overflow-wrap: anywhere;
 }
 
+.report-answer-text { white-space: pre-wrap; }
+.report-matrix thead { display: table-header-group; }
+.report-matrix th, .report-matrix td { vertical-align: top; text-align: left; padding: 0.4em; border: 1px solid var(--border); }
+.report-matrix .report-question-column { width: 35%; }
+.report-matrix tbody th { font-weight: 500; }
+
 .report-document svg text {
   fill: var(--muted-foreground);
   font-size: 12px;
@@ -419,20 +425,15 @@ mark.c { @apply rounded-sm bg-amber-100 px-0.5 text-amber-900 dark:bg-amber-500/
   .report-document .bg-secondary { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   html:has(.report-document) [data-inspect-ignore] { display: none !important; }
   .report-document h2, .report-document h3, .report-document h4,
-  .report-answer-entry header { break-after: avoid; }
-  .report-appendix { break-before: page; }
-  .report-appendix h2 { font-size: 17pt; font-weight: 700; margin-bottom: 0.4em; }
-  .report-appendix h3 { font-size: 13pt; font-weight: 700; margin: 1.4em 0 0.4em; }
-  .report-appendix h4 { font-size: 11pt; font-weight: 700; }
+  .report-evidence header { break-after: avoid; }
+  .report-appendix, .report-evidence { break-before: page; margin-top: 0 !important; }
+  .report-appendix h2, .report-evidence h2 { font-size: 17pt; font-weight: 700; margin-bottom: 0.4em; }
+  .report-evidence h3 { font-size: 12pt; font-weight: 700; }
   .report-appendix p { margin-block: 0 0.5em; }
-  .report-appendix table { table-layout: fixed; width: 100%; margin: 0.7em 0 1.2em; border-collapse: collapse; }
-  .report-appendix thead { display: table-header-group; }
-  .report-appendix tr { break-inside: avoid; }
-  .report-appendix th, .report-appendix td { font-size: 10pt; vertical-align: top; text-align: left; padding: 0.4em; border: 1px solid var(--border); }
-  .report-appendix .report-question-column { width: 35%; }
-  .report-answer-entry { margin-bottom: 0.9em; border-top: 1px solid var(--border); padding-top: 0.55em; }
-  .report-answer-entry header p { font-size: 10pt; color: var(--muted-foreground); }
-  .report-answer-text { white-space: pre-wrap; widows: 2; orphans: 2; }
+  .report-matrix tr { break-inside: avoid; }
+  .report-matrix th, .report-matrix td { font-size: 10pt; }
+  .report-evidence a { color: var(--foreground); text-decoration: none; }
+  .report-answer-text { widows: 2; orphans: 2; }
   body:has(.report-document) [data-slot="sidebar"] { display: none !important; }
   body:has(.report-document) [data-slot="sidebar-wrapper"] { display: block !important; }
   .no-print { display: none !important; }

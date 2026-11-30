@@ -18,7 +18,8 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
     title,
     // The share card image comes from ./opengraph-image.tsx; leaving `images` unset lets Next fill it in.
     ...(data ? { openGraph: { type: 'website', siteName: 'MentionMoth', title, description: `How often ChatGPT, Claude, Gemini and other AI assistants mention ${data.project.name}.` } } : {}),
-    robots: { index: false, follow: false },
+    // Links stay out of search results, but crawlers may follow the link to the brand's own site (a backlink).
+    robots: { index: false, follow: true },
     referrer: 'no-referrer', // keep the token out of Referer headers when someone follows a link in the report
   };
 }
