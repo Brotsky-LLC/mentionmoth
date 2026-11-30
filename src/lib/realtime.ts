@@ -6,7 +6,7 @@ import { api } from './api';
 
 type Sealed = { capability: string; expiresAt: number; queryFingerprint: string };
 type SealResponse = { enabled: false } | { enabled: true; url: string; sealed: Sealed };
-export type LiveTopic = 'project-runs' | 'run' | 'response' | 'project-scoring' | 'notifications' | 'projects';
+export type LiveTopic = 'project-runs' | 'run' | 'response' | 'project-scoring' | 'notifications' | 'projects' | 'members';
 
 let disabled = false; // the server said realtime is off: stop asking for this page load
 let clientPromise: Promise<any> | null = null;
@@ -35,7 +35,7 @@ export function useLive(topic: LiveTopic, id: number | null | undefined, onChang
   const [live, setLive] = useState(false);
   const cb = useRef(onChange);
   cb.current = onChange;
-  const needsId = topic !== 'notifications' && topic !== 'projects';
+  const needsId = topic !== 'notifications' && topic !== 'projects' && topic !== 'members';
 
   useEffect(() => {
     if (!enabled || disabled || (needsId && !id)) { setLive(false); return; }

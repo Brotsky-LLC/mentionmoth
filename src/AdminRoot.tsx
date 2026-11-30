@@ -1,0 +1,29 @@
+'use client';
+// /admin (app/admin/page.tsx checks admin on the server; the API checks again).
+import { ArrowLeft } from 'lucide-react';
+import { AccountButton } from './components/AccountButton';
+import { MothMark } from './components/MothLogo';
+import { ToastProvider } from './components/ui';
+import { AdminUsers } from './views/AdminUsers';
+
+export default function AdminRoot({ me }: { me: string }) {
+  return (
+    <ToastProvider>
+      <div className="min-h-svh bg-background">
+        <header className="sticky top-0 z-10 border-b bg-background/90 backdrop-blur">
+          <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:px-6">
+            <a href="/app" className="flex items-center gap-2 font-semibold text-foreground no-underline">
+              <span className="flex size-8 items-center justify-center rounded-lg bg-[#543bc4]"><MothMark tone="mono-dark" size={22} title={null} /></span>MentionMoth
+            </a>
+            <span className="rounded-md bg-secondary px-2 py-0.5 font-medium text-muted-foreground text-xs">Admin</span>
+            <a href="/app" className="ms-auto inline-flex items-center gap-1.5 text-muted-foreground text-sm no-underline hover:text-foreground"><ArrowLeft className="size-4" />Back to app</a>
+            <div className="[&>div]:p-0"><AccountButton /></div>
+          </div>
+        </header>
+        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+          <AdminUsers me={me} />
+        </main>
+      </div>
+    </ToastProvider>
+  );
+}

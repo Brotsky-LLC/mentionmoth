@@ -2,7 +2,7 @@ import { useLive } from './lib/realtime';
 import { MothMark } from './components/MothLogo';
 import { AccountButton } from './components/AccountButton';
 import { useEffect, useState } from 'react';
-import { Bell, Boxes, FolderKanban, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon } from 'lucide-react';
+import { Bell, Boxes, FolderKanban, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react';
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger,
@@ -22,7 +22,7 @@ import { Notifications } from './views/Notifications';
 import { NewProjectModal } from './views/ProjectSettings';
 import { Loading } from './components/ui';
 
-export function App() {
+export function App({ admin = false }: { admin?: boolean }) {
   const route = useRoute();
   const status = useApi<Status>('/status');
   const projects = useApi<ProjectLite[]>('/projects');
@@ -107,6 +107,11 @@ export function App() {
               <SidebarMenuItem>
                 <SidebarMenuButton isActive={section === 'models'} render={<a href="#/models" />} tooltip="Models"><Boxes /><span>Models</span></SidebarMenuButton>
               </SidebarMenuItem>
+              {admin && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton render={<a href="/admin" />} tooltip="Admin"><ShieldCheck /><span>Admin</span></SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
               <SidebarMenuItem>
                 <SidebarMenuButton isActive={section === 'settings'} render={<a href="#/settings" />} tooltip="Settings"><SettingsIcon /><span>Settings</span></SidebarMenuButton>
               </SidebarMenuItem>

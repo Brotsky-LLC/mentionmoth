@@ -24,6 +24,7 @@ const handle = async (req: Request) => {
       );
     }
   }
-  return dispatch(req, { admin: !!(access && access.ok && access.admin) });
+  const ok = access && access.ok ? access : null;
+  return dispatch(req, { admin: !!ok?.admin, email: ok?.email || (ok?.local ? 'local' : '') });
 };
 export { handle as GET, handle as POST, handle as PUT, handle as PATCH, handle as DELETE };

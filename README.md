@@ -38,8 +38,10 @@ without asking (or billing) the same answer twice. Locally, runs go through the 
 `MM_WORKFLOW=1` uses Workflow's local world instead (`npx workflow web` to inspect). Any failed answer can be retried on its own
 (Retry on its row, or *Retry this answer*), or all at once with *Retry N failed*.
 
-**Admins.** `MM_ADMIN_EMAILS` (default `brandon@brotskydesigns.com`, exact emails only) lists admins. Only admins see
-Prompt this spot and can file its Linear tickets; Send feedback stays available to everyone with access.
+**People and admins.** `/admin` (admins only) lists everyone who has signed in or been added, on the shared data table:
+edit names, grant (Allowed) or refuse (Blocked) access per person, and flag admins. Anyone else follows `MM_ALLOWED_EMAILS`.
+Owners in `MM_ADMIN_EMAILS` (default `brandon@brotskydesigns.com`, exact emails) are always admins and can't be changed
+there. Only admins see Prompt this spot (its Send feedback tool is off) and the Admin link in the sidebar.
 
 **Live updates.** With `NEON_REALTIME_URL` and `NEON_REALTIME_SECRET` set (Neon Console → Realtime on the `main` branch),
 views update the moment their rows change: runs and their answers, AI scoring, alerts and the project list. The server seals a

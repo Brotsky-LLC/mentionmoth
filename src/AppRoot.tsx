@@ -9,7 +9,7 @@ export default function AppRoot({ admin = false }: { admin?: boolean }) {
   return (
     <ToastProvider>
       <PromptThisSpot admin={admin}>
-        <App />
+        <App admin={admin} />
       </PromptThisSpot>
     </ToastProvider>
   );
