@@ -52,7 +52,7 @@ export function AnswerShareDialog({ projectId, answerId, onClose }: { projectId:
                     : confirm !== 'publish' && <Button size="sm" onClick={() => setConfirm('publish')}>Create public link</Button>}
                 {confirm === 'publish' && (
                   <div className="space-y-2" aria-live="polite">
-                    <p className="text-sm">Anyone who gets this link can read a snapshot of the question, model name, and answer text without signing in. No other answers, project settings, or internal scoring are included. Review the question and answer for anything sensitive before sharing.</p>
+                    <p className="text-sm">Anyone who gets this link can read a snapshot of the question, model name, and answer text without signing in. No other answers, project settings, or internal scoring are included. Review the question and answer for anything sensitive before sharing. The link stays active until revoked or the answer is deleted.</p>
                     <div className="flex flex-wrap gap-2">
                       <Button size="sm" variant="primary" loading={busy === 'publish'} onClick={publish}>Publish to anyone with the link</Button>
                       <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setConfirm(null)}>Cancel</Button>
