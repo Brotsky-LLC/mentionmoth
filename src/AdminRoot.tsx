@@ -7,6 +7,7 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { MothMark } from './components/MothLogo';
 import { ToastProvider } from './components/ui';
 import { FreeQuotaAdmin } from './views/FreeQuotaAdmin';
+import { OrgBillingAdmin } from './views/OrgBillingAdmin';
 import { AdminUsers } from './views/AdminUsers';
 
 export default function AdminRoot({ me, freeQuotaEnabled }: { me: string; freeQuotaEnabled: boolean }) {
@@ -26,6 +27,7 @@ export default function AdminRoot({ me, freeQuotaEnabled }: { me: string; freeQu
         </header>
         <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
           {freeQuotaEnabled && <FreeQuotaAdmin />}
+          <OrgBillingAdmin />
           <section aria-label="Analysis export" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
             <div>
               <h2 className="font-semibold">Analysis export</h2>
