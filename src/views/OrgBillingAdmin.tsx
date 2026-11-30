@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, qs, useApi } from '../lib/api';
 import { Button, Input, Select, useToast } from '../components/ui';
+import { OrganizationDetails } from './OrganizationDetails';
 
 type Mode = 'disabled' | 'sandbox' | 'live';
 type Org = { id: string; name: string; slug?: string | null; mode: Mode };
@@ -10,7 +11,7 @@ const modes = { disabled: 'Off', sandbox: 'Sandbox', live: 'Live' };
 const apiPath = '/admin/billing/organizations';
 const itemCount = 25;
 
-function OrgRow({ org, onSaved }: { org: Org; onSaved: (id: string, mode: Mode) => void }) {
+function OrgRow({ org, expanded, onToggle, onSaved }: { org: Org; expanded: boolean; onToggle: () => void; onSaved: (id: string, mode: Mode) => void }) {
   const toast = useToast();
   const [choice, setChoice] = useState<Mode | null>(null);
   const [saving, setSaving] = useState(false);
@@ -40,6 +41,8 @@ function OrgRow({ org, onSaved }: { org: Org; onSaved: (id: string, mode: Mode) 
         <option value="live">Live</option>
       </Select>
       <Button size="sm" aria-label={`Save billing mode for ${org.name}`} onClick={save} loading={saving} disabled={org.mode === selected || saving}>Save</Button>
+      <Button type="button" size="sm" variant="ghost" onClick={onToggle} aria-expanded={expanded} aria-label={`${expanded ? 'Hide' : 'View'} details for ${org.name}`}>{expanded ? 'Hide details' : 'Details'}</Button>
+      {expanded && <div className="basis-full min-w-0"><OrganizationDetails id={org.id} mode={org.mode} /></div>}
     </li>
   );
 }
@@ -48,11 +51,12 @@ export function OrgBillingAdmin() {
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const { data, loading, error, setData } = useApi<Directory>(apiPath + qs({ q: search, offset }));
 
   return (
-    <section aria-label="Organization billing" className="mb-6 rounded-xl border p-4 sm:p-6">
-      <h2 className="text-lg font-semibold">Organization billing</h2>
+    <section id="organizations" aria-label="Organization billing" className="mb-6 rounded-xl border p-4 sm:p-6">
+      <h2 className="text-lg font-semibold">Organizations</h2>
       <p className="mt-1 text-sm text-muted-foreground">Choose a Stripe mode for each Clerk organization. This saves a preference only. Test checkout requires an explicitly enabled sandbox instance. Live payments are not active.</p>
       {data && !error && <div className="my-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
         {(['sandbox', 'live'] as const).map((mode) => {
@@ -69,7 +73,7 @@ export function OrgBillingAdmin() {
       {loading ? <p role="status">Loading organizations…</p>
         : error ? <p role="status" className="text-sm text-muted-foreground">{error}</p>
         : data && <>
-          {data.organizations.length ? <ul>{data.organizations.map((org) => <OrgRow key={org.id} org={org} onSaved={(id, mode) =>
+          {data.organizations.length ? <ul>{data.organizations.map((org) => <OrgRow key={org.id} org={org} expanded={expanded === org.id} onToggle={() => setExpanded(expanded === org.id ? null : org.id)} onSaved={(id, mode) =>
             setData((current) => current && { ...current, organizations: current.organizations.map((entry) => entry.id === id ? { ...entry, mode } : entry) })
           } />)}</ul> : <p className="text-sm text-muted-foreground">No organizations found.</p>}
           {(offset > 0 || data.nextOffset != null) && <div className="mt-3 flex gap-2">
