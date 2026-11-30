@@ -60,12 +60,12 @@ export function ProjectPage({ id, route, admin = false }: { id: string; route: R
         </>}
       />
       {active && (
-        <div className="mb-4 flex items-center gap-3.5 rounded-lg border border-info/30 bg-info/8 px-4 py-2.5 text-info-foreground">
-          <Mote pose="search" size={36} motion={['flutter']} className="-my-1.5" />
-          <a href={href('p', id, 'runs', active.id)} className="font-semibold no-underline">Run #{active.number ?? active.id}</a>
-          <div className="h-1.5 flex-1 overflow-hidden rounded bg-info/16"><div className="h-full bg-info transition-all" style={{ width: `${(active.completed / active.total) * 100}%` }} /></div>
-          <span className="tabular-nums">{active.completed}/{active.total}{active.failed ? ` · ${active.failed} failed` : ''} · {money(active.cost)}</span>
-          <Button size="sm" onClick={() => api(`/runs/${active.id}/cancel`, { method: 'POST' }).then(() => toast({ title: 'Cancelling…' }))}>Cancel</Button>
+        <div className="mb-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 rounded-lg border border-info/30 bg-info/8 px-3 py-2 text-info-foreground sm:flex sm:gap-3.5 sm:px-4 sm:py-2.5">
+          <Mote pose="radar" size={36} motion={['listen']} />
+          <a href={href('p', id, 'runs', active.id)} className="min-w-0 break-words font-semibold no-underline">Run #{active.number ?? active.id}</a>
+          <div className="col-span-3 row-start-2 h-1.5 min-w-4 flex-1 overflow-hidden rounded bg-info/16 sm:order-none"><div className="h-full bg-info transition-all" style={{ width: `${(active.completed / active.total) * 100}%` }} /></div>
+          <span className="col-span-3 row-start-3 min-w-0 break-words text-xs tabular-nums sm:text-sm">{active.completed}/{active.total}{active.failed ? ` · ${active.failed} failed` : ''} · {money(active.cost)}</span>
+          <Button size="sm" className="col-start-3 row-start-1 max-sm:min-h-11" onClick={() => api(`/runs/${active.id}/cancel`, { method: 'POST' }).then(() => toast({ title: 'Cancelling…' }))}>Cancel</Button>
         </div>
       )}
       {p.archived_at && (

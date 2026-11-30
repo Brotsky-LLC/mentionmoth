@@ -49,12 +49,12 @@ export function Overview({ id, route, onRun }: { id: string; route: Route; onRun
   const { data: s, loading } = useApi<any>(`/projects/${id}/summary${filterQuery(f)}`);
   if (!s) return loading ? <Loading /> : null;
   const k = s.kpis;
-  if (!s.questions.length) return <Empty title="Add some questions" mote="think" action={<LinkButton variant="primary" href={href('p', id, 'questions')}>Add questions</LinkButton>}>Write the questions a buyer would type into ChatGPT, Claude, Gemini or Perplexity.</Empty>;
-  if (!s.models.length) return <Empty title="Choose models to track" mote="think" action={<LinkButton variant="primary" href="#/models">Choose models</LinkButton>} />;
+  if (!s.questions.length) return <Empty title="Add some questions" mote="questions" action={<LinkButton variant="primary" href={href('p', id, 'questions')}>Add questions</LinkButton>}>Write the questions a buyer would type into ChatGPT, Claude, Gemini or Perplexity.</Empty>;
+  if (!s.models.length) return <Empty title="Choose models to track" mote="models" action={<LinkButton variant="primary" href="#/models">Choose models</LinkButton>} />;
   if (!k.cells) return (
     <>
       <FilterBar s={s} f={f} />
-      <Empty title="No answers yet" action={<Button variant="primary" onClick={onRun}>Run questions</Button>}>{Object.values(f).some(Boolean) ? 'Nothing matches these filters.' : 'Run your questions to capture the first snapshot.'}</Empty>
+      <Empty title="No answers yet" mote={Object.values(f).some(Boolean) ? 'filter' : 'snapshot'} action={<Button variant="primary" onClick={onRun}>Run questions</Button>}>{Object.values(f).some(Boolean) ? 'Nothing matches these filters.' : 'Run your questions to capture the first snapshot.'}</Empty>
     </>
   );
 

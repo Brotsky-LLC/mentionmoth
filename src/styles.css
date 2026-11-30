@@ -477,3 +477,13 @@ mark.c { @apply rounded-sm bg-amber-100 px-0.5 text-amber-900 dark:bg-amber-500/
   .mote [data-part] { animation: none !important; }
   .mote-layer { transition: none; }
 }
+
+/* Keep artwork and props in one viewport. Only whole-pose motion moves a held prop. */
+.mote-layer { inline-size: 100%; block-size: 100%; overflow: hidden; }
+.mote[data-motion~="bob"] [data-part="mote"] { animation-iteration-count: 2; }
+.mote[data-motion~="blink"] [data-part="eye-left"],
+.mote[data-motion~="blink"] [data-part="eye-right"] { animation-iteration-count: 2; }
+.mote[data-motion~="listen"] [data-part="mote"] { animation: mote-listen 1.9s ease-in-out 3; }
+.mote[data-motion~="breathe"] [data-part="mote"] { animation: mote-breathe 3.2s ease-in-out 2; }
+@keyframes mote-listen { 30% { transform: rotate(-5deg); } 62% { transform: rotate(5deg); } }
+@keyframes mote-breathe { 50% { transform: scale(1.035, 1.025); } }
