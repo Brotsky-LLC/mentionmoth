@@ -349,9 +349,10 @@ cost, rounded up per answer to a quarter credit. Web search can raise the
 estimate; unknown fees can make it unavailable. No credits are debited.
 Historical answers without metered credits don't show an invented debit.
 
-Do not add an OpenRouter key to a customer-facing deployment or turn off its
-legacy BYOK access controls to switch providers today. The legacy env-key
-fallback is not a subscription or credit gate. For cutover:
+The Vercel runtime ignores the staged shared `OPENROUTER_API_KEY` until the
+paid provider path enforces subscription and credit limits. A distinct legacy
+credential and the local development fallback are unchanged. Do not turn off
+legacy access controls to switch providers today. For cutover:
 
 - Verify that the live catalog belongs to MentionMoth and that the separate
   signed live and sandbox endpoints deliver successfully. Keep all Stripe
