@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Archive, ArchiveRestore, Copy, Download, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { api, useApi } from '../lib/api';
@@ -40,14 +40,21 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
   return (
     <div className="grid max-w-[1100px] gap-4 xl:grid-cols-2">
       <Card>
-        <CardHead title="Brand & competitors" />
-        <Field label="Project name"><Input value={v.name} onChange={(e) => up({ name: e.target.value })} /></Field>
-        <Field label="Description"><Input value={v.description} onChange={(e) => up({ description: e.target.value })} /></Field>
-        <Field label="Your domain" hint="for 'your page' citations, e.g. prlane.com"><Input value={v.target_domain} onChange={(e) => up({ target_domain: e.target.value })} placeholder="example.com" /></Field>
-        <Field label="Brand terms" hint="comma-separated; spacing/hyphen variants match automatically"><Input value={v.brand} onChange={(e) => up({ brand: e.target.value })} /></Field>
-        <Field label="Exclude phrases" hint="text that should NOT count as a mention"><Input value={v.exclude} onChange={(e) => up({ exclude: e.target.value })} placeholder="e.g. pr lane change, fast lane" /></Field>
-        <Field label="Competitors" hint="one per line; aliases after a colon — Acme: Acme Corp, acme.com"><Textarea rows={7} value={v.comps} onChange={(e) => up({ comps: e.target.value })} /></Field>
-        <Field label="System prompt" hint="optional — leave blank to measure default behavior"><Textarea rows={2} value={v.system_prompt} onChange={(e) => up({ system_prompt: e.target.value })} /></Field>
+        <CardHead title="Brand & competitors" sub="Suggest drafts a field from this project's data" />
+        {(() => {
+          const draft = { name: v.name, description: v.description, target_domain: v.target_domain, brand_terms: v.brand, exclude_terms: v.exclude,
+            competitors: v.comps, system_prompt: v.system_prompt, facts: v.facts };
+          const s = (field: SuggestKey, key: string, label: string) => ({ projectId: id, field, label, draft, current: v[key] ?? '', onApply: (value: string) => up({ [key]: value }) });
+          return <>
+            <SuggestField {...s('name', 'name', 'Project name')}>{(a) => <Input {...a} value={v.name} onChange={(e) => up({ name: e.target.value })} />}</SuggestField>
+            <SuggestField {...s('description', 'description', 'Description')}>{(a) => <Input {...a} value={v.description} onChange={(e) => up({ description: e.target.value })} />}</SuggestField>
+            <SuggestField {...s('target_domain', 'target_domain', 'Your domain')} hint="for 'your page' citations, e.g. prlane.com">{(a) => <Input {...a} value={v.target_domain} onChange={(e) => up({ target_domain: e.target.value })} placeholder="example.com" />}</SuggestField>
+            <SuggestField {...s('brand_terms', 'brand', 'Brand terms')} hint="comma-separated; spacing/hyphen variants match automatically">{(a) => <Input {...a} value={v.brand} onChange={(e) => up({ brand: e.target.value })} />}</SuggestField>
+            <SuggestField {...s('exclude_terms', 'exclude', 'Exclude phrases')} hint="text that should NOT count as a mention">{(a) => <Input {...a} value={v.exclude} onChange={(e) => up({ exclude: e.target.value })} placeholder="e.g. pr lane change, fast lane" />}</SuggestField>
+            <SuggestField {...s('competitors', 'comps', 'Competitors')} hint="one per line; aliases after a colon — Acme: Acme Corp, acme.com">{(a) => <Textarea {...a} rows={7} value={v.comps} onChange={(e) => up({ comps: e.target.value })} />}</SuggestField>
+            <SuggestField {...s('system_prompt', 'system_prompt', 'System prompt')} hint="optional — leave blank to measure default behavior">{(a) => <Textarea {...a} rows={2} value={v.system_prompt} onChange={(e) => up({ system_prompt: e.target.value })} />}</SuggestField>
+          </>;
+        })()}
       </Card>
 
       <div className="flex flex-col gap-4">
@@ -109,6 +116,49 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
         }} />
       </div>
     </div>
+  );
+}
+
+type SuggestKey = 'name' | 'description' | 'target_domain' | 'brand_terms' | 'exclude_terms' | 'competitors' | 'system_prompt';
+type Suggestion = { value: string; added: string[]; why: string };
+
+/** A settings field with an AI "Suggest" button. The suggestion is previewed under the field and only replaces it when you press Use. */
+function SuggestField({ projectId, field, label, hint, draft, current, onApply, children }: {
+  projectId: string; field: SuggestKey; label: string; hint?: string; draft: Record<string, unknown>; current: string;
+  onApply: (value: string) => void; children: (a: { 'aria-label': string }) => ReactNode;
+}) {
+  const [sug, setSug] = useState<Suggestion | null>(null);
+  const [loading, setLoading] = useState(false);
+  const toast = useToast();
+  const ask = async () => {
+    setLoading(true);
+    try { setSug(await api<Suggestion>(`/projects/${projectId}/ai/suggest-field`, { body: { field, draft } })); }
+    catch (e: any) { toast({ title: e.message, variant: 'destructive' }); }
+    finally { setLoading(false); }
+  };
+  const same = sug != null && sug.value.trim() === String(current).trim();
+  return (
+    <Field label={label} hint={hint} action={
+      <Button size="sm" variant="ai" className="h-6 px-2 text-xs" icon={<Sparkles className="size-3" />} loading={loading} onClick={ask}
+        aria-label={`Suggest ${label.toLowerCase()}`} title={`Suggest ${label.toLowerCase()} with AI`}>Suggest</Button>
+    }>
+      {children({ 'aria-label': label })}
+      {sug && (
+        <div data-testid={`suggestion-${field}`} className="rounded-lg border border-ai/20 bg-ai-soft/60 p-2.5 text-sm">
+          {!sug.value ? <p className="text-muted-foreground">No suggestion: not enough project data to go on.{sug.why ? ` ${sug.why}` : ''}</p>
+            : same ? <p className="text-muted-foreground">Nothing to change: this already matches what the project data suggests.</p>
+            : <>
+              <div className="mb-1 text-xs font-medium text-ai">{sug.added.length ? `Adds ${sug.added.join(', ')}` : 'Suggested'}</div>
+              <div className="whitespace-pre-wrap break-words" data-testid={`suggestion-${field}-value`}>{sug.value}</div>
+              {sug.why && <p className="mt-1 text-xs text-muted-foreground">{sug.why}</p>}
+            </>}
+          <div className="mt-2 flex gap-2">
+            {sug.value && !same && <Button size="sm" variant="primary" onClick={() => { onApply(sug.value); setSug(null); }}>Use suggestion</Button>}
+            <Button size="sm" variant="ghost" onClick={() => setSug(null)}>{sug.value && !same ? 'Dismiss' : 'Close'}</Button>
+          </div>
+        </div>
+      )}
+    </Field>
   );
 }
 

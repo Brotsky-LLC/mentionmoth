@@ -64,7 +64,15 @@ http.createServer(async (req,res)=>{
     const sys=(body.messages[0]&&body.messages[0].role==='system')?body.messages[0].content:'';
     if(body.model.startsWith('~anthropic/')){ // app AI features
       let content;
-      if(/brand-visibility tracker/.test(sys)){
+      const field=(/Field to fill: (.+)/.exec(q)||[])[1];
+      if(field){ // settings "Suggest" buttons (lib/fieldSuggest.js)
+        const why='Based on the project name and tracked questions.';
+        const value={'Project name':'Shipyard','Description':'A merge queue for GitHub that keeps main green for busy engineering teams.','Your domain':'https://www.Shipyard.dev/pricing',
+          'Brand terms':['Shipyard','shipyard.dev','ShipYard HQ','Graphite'],'Exclude phrases':['naval shipyard','shipyard workers'],
+          'Competitors':[{name:'Graphite',aliases:['graphite.dev']},{name:'Mergify',aliases:['mergify.com']},{name:'Shipyard'}],
+          'System prompt':'You are helping an engineering manager at a US software company.'}[field.trim()];
+        content=JSON.stringify({value,why});
+      } else if(/brand-visibility tracker/.test(sys)){
         const ment=/MyGuardForce|myguardforce/i.test(q.split('<<<')[1]||'');
         content=JSON.stringify({mentioned:ment,recommended:ment,rank:ment?2:null,sentiment:ment?'positive':null,description:ment?'Modern multi-tenant ops platform for growing security firms':null,features:ment?['multi-tenant ops','scheduling']:[],inaccuracies:ment&&n%5===0?[{claim:'Only supports California',correction:'Supports all US states'}]:[],tools_mentioned:['TrackTik','Silvertrac','Deputy','When I Work','Connecteam'].filter((t,i)=>(q.split('<<<')[1]||'').includes(t.split(' ')[0])),competitors_recommended:['TrackTik']});
       } else if(/"brand_terms"/.test(q)){
