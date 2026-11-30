@@ -1,4 +1,5 @@
 import { MothMark } from './components/MothLogo';
+import { AccountButton } from './components/AccountButton';
 import { useEffect, useState } from 'react';
 import { Bell, Boxes, FolderKanban, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon } from 'lucide-react';
 import {
@@ -109,6 +110,7 @@ export function App() {
               {status.data?.key_configured ? (status.data.key?.error ? 'OpenRouter key error' : 'OpenRouter connected') : 'Add OpenRouter key'}
               {status.data?.key?.usage != null && <div className="ps-3">{money(status.data.key.usage)} used{status.data.key.limit ? ` of ${money(status.data.key.limit)}` : ''}</div>}
             </a>
+            <AccountButton />
           </SidebarFooter>
           <SidebarRail />
         </Sidebar>

@@ -1,6 +1,13 @@
 # MentionMoth
 
-Internal tool for tracking how the popular AI assistants answer the questions that matter to your products.
+<p>
+  <a href="https://www.prlane.com/"><img src="https://www.prlane.com/brand/prlane/prlane-symbol-dark.png" width="24" alt=""> Proudly using PRLane</a>
+  ·
+  <a href="https://www.brotskydesigns.com/"><img src="https://www.brotskydesigns.com/apple-touch-icon.png" width="24" height="24" alt=""> By Brotsky</a>, LLC
+</p>
+
+The app behind [app.mentionmoth.com](https://app.mentionmoth.com): it tracks how the popular AI assistants answer the questions that matter to your products.
+The marketing site, [mentionmoth.com](https://mentionmoth.com), lives in [Brotsky-LLC/mentionmoth.com](https://github.com/Brotsky-LLC/mentionmoth.com).
 It asks every question to every model you track through one OpenRouter key, stores every answer, scores each one
 with AI, and turns the results into reports, briefs and an action plan.
 
@@ -11,13 +18,19 @@ Requires **Node 22.13+** and **Docker** (for Postgres).
 ```bash
 npm install
 npm run db:up     # Postgres 17 in Docker on 127.0.0.1:5433 (data in the "pgdata" volume)
-npm run build     # builds the React app into dist/ and bundles the Linear helper
-npm start         # → http://127.0.0.1:3737
+npm run dev       # Next.js with hot reload → http://localhost:3737
 ```
 
 On macOS you can double-click **Start MentionMoth.command** instead. It starts Docker/Postgres, installs and builds what's
 missing, then opens the app. **Restart MentionMoth.command** stops a running copy and starts the new version after an update.
 The first screen asks for your OpenRouter key and saves it in the database. You don't need a `.env` file.
+
+**Sign-in.** With `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` set (as on Vercel), every page and API call needs a
+[Clerk](https://clerk.com) session, and `MM_ALLOWED_EMAILS` (comma-separated emails or `@domain`s, default `@brotskydesigns.com`)
+decides who gets in. Without Clerk keys the app runs in local mode with no sign-in, which is how localhost works.
+
+**Hosting.** Vercel project `mentionmoth` (team Trixie) deploys `main` to app.mentionmoth.com. Postgres there is Neon:
+queries use the pooled `DATABASE_URL`, migrations use `DATABASE_URL_UNPOOLED`.
 
 **Database.** Postgres, via `DATABASE_URL` (default `postgres://mentionmoth:mentionmoth@127.0.0.1:5433/mentionmoth`, the
 docker-compose database). Migrations in `lib/schema.js` run on startup. Coming from the SQLite version? On first start against an empty
@@ -36,8 +49,6 @@ bun run test:e2e    # Playwright: UI specs + a full tracking run against a mock 
 
 The e2e suite uses your installed Google Chrome (set `PW_CHROME_PATH` to use another binary). `tests/mock-openrouter.js` fakes
 OpenRouter's catalog, chat and AI responses, plus websites for project auto-fill.
-
-Development: run `npm run dev` for the API with auto-restart, and `npm run dev:web` for Vite on :5173, which proxies `/api` to the API.
 
 ## Features
 
