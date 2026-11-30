@@ -13,6 +13,8 @@ const parseCompetitors = (text: string) => text.split('\n').map((l) => l.trim())
   return { name: name.trim(), terms: [name.trim(), ...(rest ? rest.split(',').map((t) => t.trim()).filter(Boolean) : [])] };
 });
 const formatCompetitors = (cs: any[]) => cs.map((c) => (c.terms.length <= 1 && c.terms[0] === c.name ? c.name : `${c.name}: ${c.terms.filter((t: string) => t !== c.name).join(', ')}`)).join('\n');
+type Persona = { name: string; prompt: string };
+const textKey = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => void }) {
@@ -30,6 +32,19 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
   }, [data]);
   if (!v) return <Loading />;
   const up = (patch: any) => setV({ ...v, ...patch });
+  const draft = { name: v.name, description: v.description, target_domain: v.target_domain, brand_terms: v.brand, exclude_terms: v.exclude,
+    competitors: v.comps, system_prompt: v.system_prompt, facts: v.facts };
+  const applyFacts = (value: string) => setV((current: any) => {
+    const existing = new Set(String(current.facts || '').split('\n').map(textKey));
+    const additions = value.split('\n').filter((line) => line.trim() && !existing.has(textKey(line)));
+    return additions.length ? { ...current, facts: [current.facts, ...additions].filter(Boolean).join('\n') } : current;
+  });
+  const applyPersonas = (_: string, suggestion: Suggestion) => setV((current: any) => {
+    const names = new Set(current.personas.map((p: Persona) => textKey(p.name)));
+    const prompts = new Set(current.personas.map((p: Persona) => textKey(p.prompt)));
+    const additions = (suggestion.personas || []).filter((p) => !names.has(textKey(p.name)) && !prompts.has(textKey(p.prompt)));
+    return additions.length ? { ...current, personas: [...current.personas, ...additions] } : current;
+  });
 
   const save = () => run('save', () => api<any>(`/projects/${id}`, { method: 'PUT', body: {
     name: v.name, description: v.description, target_domain: v.target_domain, system_prompt: v.system_prompt, facts: v.facts,
@@ -42,13 +57,11 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
       <Card>
         <CardHead title="Brand & competitors" sub="Suggest drafts a field from this project's data" />
         {(() => {
-          const draft = { name: v.name, description: v.description, target_domain: v.target_domain, brand_terms: v.brand, exclude_terms: v.exclude,
-            competitors: v.comps, system_prompt: v.system_prompt, facts: v.facts };
           const s = (field: SuggestKey, key: string, label: string) => ({ projectId: id, field, label, draft, current: v[key] ?? '', onApply: (value: string) => up({ [key]: value }) });
           return <>
-            <SuggestField {...s('name', 'name', 'Project name')}>{(a) => <Input {...a} value={v.name} onChange={(e) => up({ name: e.target.value })} />}</SuggestField>
+            <Field label="Project name"><Input aria-label="Project name" value={v.name} onChange={(e) => up({ name: e.target.value })} /></Field>
             <SuggestField {...s('description', 'description', 'Description')}>{(a) => <Input {...a} value={v.description} onChange={(e) => up({ description: e.target.value })} />}</SuggestField>
-            <SuggestField {...s('target_domain', 'target_domain', 'Your domain')} hint="for 'your page' citations, e.g. prlane.com">{(a) => <Input {...a} value={v.target_domain} onChange={(e) => up({ target_domain: e.target.value })} placeholder="example.com" />}</SuggestField>
+            <Field label="Your domain" hint="for 'your page' citations, e.g. prlane.com"><Input aria-label="Your domain" value={v.target_domain} onChange={(e) => up({ target_domain: e.target.value })} placeholder="example.com" /></Field>
             <SuggestField {...s('brand_terms', 'brand', 'Brand terms')} hint="comma-separated; spacing/hyphen variants match automatically">{(a) => <Input {...a} value={v.brand} onChange={(e) => up({ brand: e.target.value })} />}</SuggestField>
             <SuggestField {...s('exclude_terms', 'exclude', 'Exclude phrases')} hint="text that should NOT count as a mention">{(a) => <Input {...a} value={v.exclude} onChange={(e) => up({ exclude: e.target.value })} placeholder="e.g. pr lane change, fast lane" />}</SuggestField>
             <SuggestField {...s('competitors', 'comps', 'Competitors')} hint="one per line; aliases after a colon — Acme: Acme Corp, acme.com">{(a) => <Textarea {...a} rows={7} value={v.comps} onChange={(e) => up({ comps: e.target.value })} />}</SuggestField>
@@ -60,17 +73,26 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
       <div className="flex flex-col gap-4">
         <ProjectKeys id={id} />
         <Card>
-          <CardHead title="Product fact sheet" sub="ground truth for AI fact-checking" />
-          <Textarea rows={8} value={v.facts} onChange={(e) => up({ facts: e.target.value })} placeholder={'- Pricing: free for open source; $X/user/month for teams\n- Works with GitHub (not GitLab)\n- Formerly called TaskVoice\n- Key features: …'} />
+          <SuggestField projectId={id} field="facts" label="Product fact sheet" draft={draft} onApply={applyFacts} render={({ button, preview }) => <>
+            <CardHead title="Product fact sheet" sub="Ground truth for AI fact-checking" right={button} />
+            {preview}
+          </>} />
+          <Textarea aria-label="Product fact sheet" rows={8} value={v.facts} onChange={(e) => up({ facts: e.target.value })} placeholder={'- Pricing: free for open source; $X/user/month for teams\n- Works with GitHub (not GitLab)\n- Formerly called TaskVoice\n- Key features: …'} />
         </Card>
 
         <Card>
-          <CardHead title="Personas" sub="ask the same questions as different people" right={<Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => up({ personas: [...v.personas, { name: '', prompt: '' }] })}>Add</Button>} />
+          <SuggestField projectId={id} field="personas" label="Personas" draft={{ ...draft, personas: v.personas }} onApply={applyPersonas} render={({ button, preview }) => <>
+            <CardHead title="Personas" sub="ask the same questions as different people" right={<div className="flex flex-wrap items-center gap-2">
+              {button}
+              <Button size="sm" icon={<Plus className="size-3.5" />} onClick={() => up({ personas: [...v.personas, { name: '', prompt: '' }] })}>Add</Button>
+            </div>} />
+            {preview}
+          </>} />
           {!v.personas.length && <p className="text-sm text-muted-foreground">e.g. “OSS maintainer — I maintain a popular open-source repo with 200 open PRs.”</p>}
           {v.personas.map((p: any, i: number) => (
             <div key={i} className="mb-2 flex gap-2">
-              <Input className="w-40" value={p.name} placeholder="Name" onChange={(e) => up({ personas: v.personas.map((x: any, j: number) => (j === i ? { ...x, name: e.target.value } : x)) })} />
-              <Input value={p.prompt} placeholder="About me: …" onChange={(e) => up({ personas: v.personas.map((x: any, j: number) => (j === i ? { ...x, prompt: e.target.value } : x)) })} />
+              <Input aria-label={`Persona ${i + 1} name`} className="w-40" value={p.name} placeholder="Name" onChange={(e) => up({ personas: v.personas.map((x: any, j: number) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+              <Input aria-label={`Persona ${i + 1} prompt`} value={p.prompt} placeholder="About me: …" onChange={(e) => up({ personas: v.personas.map((x: any, j: number) => (j === i ? { ...x, prompt: e.target.value } : x)) })} />
               <Button size="sm" variant="ghost" onClick={() => up({ personas: v.personas.filter((_: any, j: number) => j !== i) })}><Trash2 className="size-3.5" /></Button>
             </div>
           ))}
@@ -119,13 +141,14 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
   );
 }
 
-type SuggestKey = 'name' | 'description' | 'target_domain' | 'brand_terms' | 'exclude_terms' | 'competitors' | 'system_prompt';
-type Suggestion = { value: string; added: string[]; why: string };
+type SuggestKey = 'description' | 'brand_terms' | 'exclude_terms' | 'competitors' | 'system_prompt' | 'facts' | 'personas';
+type Suggestion = { value: string; added: string[]; why: string; personas?: Persona[] };
 
 /** A settings field with an AI "Suggest" button. The suggestion is previewed under the field and only replaces it when you press Use. */
-function SuggestField({ projectId, field, label, hint, draft, current, onApply, children }: {
-  projectId: string; field: SuggestKey; label: string; hint?: string; draft: Record<string, unknown>; current: string;
-  onApply: (value: string) => void; children: (a: { 'aria-label': string }) => ReactNode;
+function SuggestField({ projectId, field, label, hint, draft, current, onApply, children, render }: {
+  projectId: string; field: SuggestKey; label: string; hint?: string; draft: Record<string, unknown>; current?: string;
+  onApply: (value: string, suggestion: Suggestion) => void; children?: (a: { 'aria-label': string }) => ReactNode;
+  render?: (slots: { button: ReactNode; preview: ReactNode }) => ReactNode;
 }) {
   const [sug, setSug] = useState<Suggestion | null>(null);
   const [loading, setLoading] = useState(false);
@@ -136,28 +159,30 @@ function SuggestField({ projectId, field, label, hint, draft, current, onApply, 
     catch (e: any) { toast({ title: e.message, variant: 'destructive' }); }
     finally { setLoading(false); }
   };
-  const same = sug != null && sug.value.trim() === String(current).trim();
-  return (
-    <Field label={label} hint={hint} action={
-      <Button size="sm" variant="ai" className="h-6 px-2 text-xs" icon={<Sparkles className="size-3" />} loading={loading} onClick={ask}
+  const same = sug != null && current != null && sug.value.trim() === current.trim();
+  const button = (
+    <Button size="sm" variant="ai" className="h-6 px-2 text-xs dark:border-violet-400/40 dark:bg-violet-950 dark:text-violet-200 dark:hover:bg-violet-900" icon={<Sparkles className="size-3" />} loading={loading} onClick={ask}
         aria-label={`Suggest ${label.toLowerCase()}`} title={`Suggest ${label.toLowerCase()} with AI`}>Suggest</Button>
-    }>
-      {children({ 'aria-label': label })}
-      {sug && (
-        <div data-testid={`suggestion-${field}`} className="rounded-lg border border-ai/20 bg-ai-soft/60 p-2.5 text-sm">
-          {!sug.value ? <p className="text-muted-foreground">No suggestion: not enough project data to go on.{sug.why ? ` ${sug.why}` : ''}</p>
-            : same ? <p className="text-muted-foreground">Nothing to change: this already matches what the project data suggests.</p>
-            : <>
-              <div className="mb-1 text-xs font-medium text-ai">{sug.added.length ? `Adds ${sug.added.join(', ')}` : 'Suggested'}</div>
-              <div className="whitespace-pre-wrap break-words" data-testid={`suggestion-${field}-value`}>{sug.value}</div>
-              {sug.why && <p className="mt-1 text-xs text-muted-foreground">{sug.why}</p>}
-            </>}
-          <div className="mt-2 flex gap-2">
-            {sug.value && !same && <Button size="sm" variant="primary" onClick={() => { onApply(sug.value); setSug(null); }}>Use suggestion</Button>}
-            <Button size="sm" variant="ghost" onClick={() => setSug(null)}>{sug.value && !same ? 'Dismiss' : 'Close'}</Button>
-          </div>
-        </div>
-      )}
+  );
+  const preview = sug && (
+    <div data-testid={`suggestion-${field}`} className={cn('rounded-lg border border-ai/20 bg-ai-soft p-2.5 text-sm text-foreground dark:border-violet-400/40 dark:bg-violet-950', render && 'mb-3')}>
+      {!sug.value ? <p className="text-muted-foreground">No suggestion: nothing new to add from this project.{sug.why ? ` ${sug.why}` : ''}</p>
+        : same ? <p className="text-muted-foreground">Nothing to change: this already matches what the project data suggests.</p>
+        : <>
+          <div className="mb-1 text-xs font-medium text-ai dark:text-violet-200">{sug.added.length ? `Adds ${sug.added.join(', ')}` : 'Suggested'}</div>
+          <div className="whitespace-pre-wrap break-words" data-testid={`suggestion-${field}-value`}>{sug.value}</div>
+          {sug.why && <p className="mt-1 text-xs text-muted-foreground">{sug.why}</p>}
+        </>}
+      <div className="mt-2 flex gap-2">
+        {sug.value && !same && <Button size="sm" variant="primary" onClick={() => { onApply(sug.value, sug); setSug(null); }}>Use suggestion</Button>}
+        <Button size="sm" variant="ghost" onClick={() => setSug(null)}>{sug.value && !same ? 'Dismiss' : 'Close'}</Button>
+      </div>
+    </div>
+  );
+  return render ? render({ button, preview }) : (
+    <Field label={label} hint={hint} action={button}>
+      {children?.({ 'aria-label': label })}
+      {preview}
     </Field>
   );
 }

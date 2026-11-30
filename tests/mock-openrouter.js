@@ -70,6 +70,10 @@ http.createServer(async (req,res)=>{
         const value={'Project name':'Shipyard','Description':'A merge queue for GitHub that keeps main green for busy engineering teams.','Your domain':'https://www.Shipyard.dev/pricing',
           'Brand terms':['Shipyard','shipyard.dev','ShipYard HQ','Graphite'],'Exclude phrases':['naval shipyard','shipyard workers'],
           'Competitors':[{name:'Graphite',aliases:['graphite.dev']},{name:'Mergify',aliases:['mergify.com']},{name:'Shipyard'}],
+          'Product fact sheet':['description','target_domain'],
+          'Personas':[{ name:'Engineering lead', prompt:'I manage reviews across several GitHub repositories.' },
+            { name:'Engineering-Lead', prompt:'I have a duplicate role.' },
+            { name:'Release manager', prompt:'I coordinate releases and look for reliable checks.' }],
           'System prompt':'You are helping an engineering manager at a US software company.'}[field.trim()];
         content=JSON.stringify({value,why});
       } else if(/brand-visibility tracker/.test(sys)){
