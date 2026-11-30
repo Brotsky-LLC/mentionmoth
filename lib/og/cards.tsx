@@ -100,8 +100,8 @@ function Home({ host = 'mentionmoth.com' }: { host?: string }) {
       <div style={{ display: 'flex', flexDirection: 'column', padding: '0 0 0 80px', justifyContent: 'center', width: 720, height: '100%' }}>
         <Lockup size={52} />
         <div style={{ display: 'flex', flexDirection: 'column', marginTop: 44, fontSize: 58, fontWeight: 800, lineHeight: 1.06, letterSpacing: '-0.025em' }}>
-          <div>Know when AI</div>
-          <div style={{ color: C.mint }}>recommends you.</div>
+          <div>How often does AI</div>
+          <div style={{ color: C.mint }}>pick you?</div>
         </div>
         <div style={{ marginTop: 40, fontSize: 30, fontWeight: 500, color: C.paper }}>{host}</div>
       </div>
