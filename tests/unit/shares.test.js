@@ -1,0 +1,90 @@
+// Shareable report links (lib/shares.js): unguessable, revocable, expiring, and the public payload leaks nothing private.
+const { describe, test, expect } = require('bun:test');
+const { db, makeProject, makeQuestion } = require('./helpers');
+const shares = require('../../lib/shares');
+const { dispatch } = require('../../lib/api');
+
+const call = async (method, path, body) => {
+  const res = await dispatch(new Request('http://x/api' + path, { method, body: body ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json' } }), { admin: false, email: 'pat@example.com' });
+  return { status: res.status, body: await res.json() };
+};
+
+async function seeded() {
+  await db.prepare(`INSERT INTO tracked_models (id, name) VALUES ('test/share-a','Share A') ON CONFLICT DO NOTHING`).run();
+  const pid = await makeProject({
+    name: 'Acme', target_domain: 'acme.dev', system_prompt: 'SECRET-SYSTEM-PROMPT', facts: 'SECRET-FACTS',
+    openrouter_api_key: 'sk-or-SECRET-KEY-123456', linear_api_key: 'lin_SECRET_KEY_9876',
+  });
+  const q = await makeQuestion(pid, 'Best widget maker?');
+  const run = Number((await db.prepare(`INSERT INTO runs (project_id, web_search, status, summary) VALUES (?,1,'done','Acme is **rising**.')`).run(pid)).lastInsertRowid);
+  await db.prepare(`INSERT INTO responses (run_id, project_id, question_id, model_id, status, content, brand_mentioned, citations)
+    VALUES (?,?,?, 'test/share-a', 'ok', 'SECRET-RAW-ANSWER-TEXT', 1, ?)`).run(run, pid, q, JSON.stringify([{ url: 'https://reviews.example/widgets' }]));
+  return pid;
+}
+
+describe('report share links', () => {
+  test('create, open, revoke', async () => {
+    const pid = await seeded();
+    const s = await shares.create(pid, { label: '  Board  ' }, 'pat@example.com');
+    expect(s.token).toMatch(shares.TOKEN);
+    expect(s).toMatchObject({ project_id: pid, label: 'Board', created_by: 'pat@example.com', active: true, views: 0, expires_at: null });
+    const other = await shares.create(pid, {});
+    expect(other.token).not.toBe(s.token);
+
+    const r = await shares.publicReport(s.token);
+    expect(r.project).toEqual({ name: 'Acme', target_domain: 'acme.dev' });
+    expect(r.questions).toBe(1);
+    expect(r.models).toContain('Share A');
+    expect(r.kpis.visibility).toBe(1);
+    expect(r.summary).toBe('Acme is **rising**.');
+    const raw = JSON.stringify(r);
+    for (const secret of ['SECRET-SYSTEM-PROMPT', 'SECRET-FACTS', 'SECRET-KEY', 'SECRET_KEY', 'SECRET-RAW-ANSWER-TEXT', 'sk-or-', 'lin_']) expect(raw).not.toContain(secret);
+
+    const [listed] = (await shares.list(pid)).filter((x) => x.id === s.id);
+    expect(listed.views).toBe(1);
+    expect(listed.last_viewed_at).toBeTruthy();
+
+    expect((await shares.revoke(pid, s.id)).active).toBe(false);
+    expect(await shares.publicReport(s.token)).toBeNull();
+    expect((await shares.revoke(pid, s.id)).revoked_at).toBeTruthy(); // revoking twice is fine
+    expect(await shares.publicReport(other.token)).not.toBeNull(); // other links keep working
+  });
+
+  test('expired, malformed, unknown and cross-project links', async () => {
+    const pid = await seeded();
+    const otherProject = await makeProject();
+    const s = await shares.create(pid, { days: 7 });
+    expect(Date.parse(s.expires_at) - Date.now()).toBeGreaterThan(6.9 * 86400000);
+    await db.prepare(`UPDATE report_shares SET expires_at=now()-interval '1 second' WHERE id=?`).run(s.id);
+    expect(await shares.publicReport(s.token)).toBeNull();
+    expect((await shares.list(pid)).find((x) => x.id === s.id).active).toBe(false);
+
+    for (const t of ['', 'short', 'x'.repeat(33), "' OR 1=1 --".padEnd(32, 'a'), null, undefined]) expect(await shares.publicReport(t)).toBeNull();
+    expect(await shares.publicReport('A'.repeat(32))).toBeNull();
+
+    const live = await shares.create(pid, {});
+    await expect(shares.revoke(otherProject, live.id)).rejects.toThrow('No such link');
+    expect(await shares.publicReport(live.token)).not.toBeNull();
+    await expect(shares.create(pid, { days: 0 })).rejects.toThrow('Expiry');
+    await expect(shares.create(pid, { days: 400 })).rejects.toThrow('Expiry');
+    await expect(shares.create(pid, { label: 'x'.repeat(101) })).rejects.toThrow('label');
+    await expect(shares.create(2_147_483_647, {})).rejects.toThrow('Project not found');
+
+    await db.prepare('DELETE FROM projects WHERE id=?').run(pid);
+    expect(await shares.publicReport(live.token)).toBeNull(); // links go with their project
+  });
+
+  test('API routes', async () => {
+    const pid = await seeded();
+    const created = await call('POST', `/projects/${pid}/shares`, { label: 'Client', days: 30 });
+    expect(created.status).toBe(200);
+    expect(created.body.created_by).toBe('pat@example.com');
+    const list = await call('GET', `/projects/${pid}/shares`);
+    expect(list.body.map((x) => x.id)).toContain(created.body.id);
+    const report = await call('GET', `/projects/${pid}/report`);
+    expect(report.body.project.name).toBe('Acme');
+    expect((await call('DELETE', `/projects/${pid}/shares/${created.body.id}`)).body.active).toBe(false);
+    expect((await call('DELETE', `/projects/${pid}/shares/nope`)).status).toBe(404);
+    expect((await call('GET', `/projects/2147483647/shares`)).status).toBe(404);
+  });
+});
