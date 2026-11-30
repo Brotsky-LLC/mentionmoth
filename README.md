@@ -281,11 +281,11 @@ credit packs. It is not ready to enable paid subscriptions on a production site.
 2. Set `MM_STRIPE_SANDBOX_SUBSCRIPTIONS=true`,
    `MM_STRIPE_SANDBOX_APP_ORIGIN=https://<dedicated-sandbox-host>` (exact origin,
    no path), `STRIPE_SANDBOX_SECRET_KEY` (test key only),
-   `STRIPE_SANDBOX_WEBHOOK_SECRET`, and the
-   `STRIPE_SANDBOX_PRICE_STARTER_MONTHLY` / `STRIPE_SANDBOX_PRICE_TEAM_MONTHLY`
-   test price IDs. Stripe prices must be fixed per-unit USD recurring monthly
-   prices of $39 and $99 respectively. A restricted key needs Checkout Sessions
-   read/write and Prices and Subscriptions read.
+   and `STRIPE_SANDBOX_WEBHOOK_SECRET`. Price IDs are versioned in
+   `lib/stripePriceCatalog.js`, not Vercel environment variables. Before checkout,
+   the app checks Stripe for fixed per-unit USD monthly prices of $39 and $99. The live catalog is intentionally empty. Old price variables are ignored
+   and may be removed after updating every deployment that used them. A
+   restricted key needs Checkout Sessions read/write and Prices and Subscriptions read.
 3. Point **only the Stripe sandbox** webhook at
    `/api/billing/sandbox/webhook`, using its own signing secret. Subscribe to
    `checkout.session.completed`, `checkout.session.expired`,

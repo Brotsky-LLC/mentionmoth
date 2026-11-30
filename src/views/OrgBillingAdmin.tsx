@@ -57,7 +57,8 @@ export function OrgBillingAdmin() {
       {data && !error && <div className="my-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
         {(['sandbox', 'live'] as const).map((mode) => {
           const setup = data.configuration[mode];
-          const missing = [!setup.apiKey && 'API key', !setup.webhookSecret && 'webhook secret', !setup.prices && 'price IDs'].filter(Boolean);
+          if (mode === 'live' && !setup.prices) return <span key={mode}>Live billing unavailable: no live price catalog configured</span>;
+          const missing = [!setup.apiKey && 'API key', !setup.webhookSecret && 'webhook secret', !setup.prices && 'versioned subscription price catalog'].filter(Boolean);
           return <span key={mode}>{modes[mode]} config: {missing.length ? `missing or invalid ${missing.join(', ')}` : 'present; not verified with Stripe'}</span>;
         })}
       </div>}
