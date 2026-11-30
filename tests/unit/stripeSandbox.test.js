@@ -2,12 +2,12 @@ const { afterEach, beforeEach, expect, test } = require('bun:test');
 const { createHmac } = require('node:crypto');
 const billing = require('../../lib/stripeSandbox');
 const db = require('../../lib/db');
+const { catalog, subscriptionPrices } = require('../../lib/stripePriceCatalog');
 const org = 'org_BillingFixture';
 const access = { ok: true, orgId: org, orgAdmin: true };
 const env = {
   MM_STRIPE_SANDBOX_SUBSCRIPTIONS: 'true', MM_STRIPE_SANDBOX_APP_ORIGIN: 'https://sandbox.example.com',
   STRIPE_SANDBOX_SECRET_KEY: 'rk_test_example', STRIPE_SANDBOX_WEBHOOK_SECRET: 'whsec_example',
-  STRIPE_SANDBOX_PRICE_STARTER_MONTHLY: 'price_Starter', STRIPE_SANDBOX_PRICE_TEAM_MONTHLY: 'price_Team',
   STRIPE_SANDBOX_PORTAL_CONFIG_ID: 'bpc_Test',
 };
 const cfg = billing.config(env);
@@ -76,6 +76,14 @@ test('sandbox is explicitly gated, excludes live keys and checks app origin and 
   expect(() => billing.assertOrigin(new Request('https://sandbox.example.com', { headers: { origin: 'https://other.example', 'content-type': 'application/json' } }), cfg)).toThrow();
   expect(() => billing.stripeUrl('https://unrelated.example/checkout', 'checkout.stripe.com', '/c/')).toThrow();
   expect(() => billing.stripeUrl('https://abc@checkout.stripe.com/c/pay/', 'checkout.stripe.com', '/c/')).toThrow();
+});
+
+test('the versioned sandbox prices cannot be overridden by legacy environment values or used for live billing', () => {
+  const staleEnv = { ...env, STRIPE_SANDBOX_PRICE_STARTER_MONTHLY: 'price_Old' };
+  expect(billing.config(staleEnv).prices).toEqual({ starter: catalog.sandbox.starter, team: catalog.sandbox.team });
+  expect(Object.values(billing.config(env).prices)).not.toContain(catalog.sandbox.credits100);
+  expect(subscriptionPrices('live')).toBeNull();
+  expect(subscriptionPrices('disabled')).toBeNull();
 });
 
 test('requires matching verified member and Clerk admin; a live-mode org cannot use sandbox', async () => {
