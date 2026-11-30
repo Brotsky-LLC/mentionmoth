@@ -3,13 +3,14 @@ import { MothMark } from './components/MothLogo';
 import { AccountButton } from './components/AccountButton';
 import { ThemeToggle } from './components/ThemeToggle';
 import { useEffect, useState } from 'react';
-import { Bell, Boxes, CreditCard, FolderKanban, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react';
+import { Bell, Boxes, CreditCard, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react';
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger,
 } from '@coss/ui/components/sidebar';
 import { Separator } from '@coss/ui/components/separator';
 import { api, useApi, usePoll } from './lib/api';
+import { ProjectIcon } from './components/ProjectIcon';
 import { AppCtx, type ProjectLite, type Status } from './lib/app';
 import { useRoute, href } from './lib/router';
 import { cn } from './lib/cn';
@@ -184,7 +185,7 @@ function SortableProjects({ projects, active, onReordered, onSaved }: {
             render={<a href={href('p', p.id)} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title={`${p.name} (drag, or Alt+↑/↓, to reorder)`}
               onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(p.id, i + (e.key === 'ArrowUp' ? -1 : 1)).then(() => (document.querySelector(`[data-project-link="${p.id}"]`) as HTMLElement | null)?.focus()); } }}
               data-project-link={p.id} />}>
-            <FolderKanban /><span>{p.name}</span>
+            <ProjectIcon project={p} size="small" /><span data-testid="sidebar-project-name">{p.name}</span>
           </SidebarMenuButton>
           <SidebarMenuBadge>{p.question_count}</SidebarMenuBadge>
         </SidebarMenuItem>

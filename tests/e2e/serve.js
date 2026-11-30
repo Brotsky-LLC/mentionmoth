@@ -41,6 +41,7 @@ const env = {
   OPENROUTER_API_KEY: 'test-key',
   DISABLE_SCHEDULER: '1',
   CRON_SECRET: 'e2e-cron-secret',
+  PROJECT_ICON_TEST_BASE: `http://127.0.0.1:${MOCK_PORT}/site`,
   SITE_FETCH_BASE: `http://127.0.0.1:${MOCK_PORT}/site`,
 };
 const kids = [
