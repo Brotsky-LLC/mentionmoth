@@ -107,7 +107,12 @@ export function RunDetail({ id, runId, onChange }: { id: string; runId: string; 
         <a className="font-medium" href={`${href('p', id, 'reports', 'diff')}${qs({ a: r.settings.searchComparison.offRunId, b: r.settings.searchComparison.onRunId })}`}>Compare paired runs</a>
       </div>}
       <RunMote run={r} responses={data.responses} />
-      {r.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> Summary</span>} /><Markdown md={r.summary} /></Card>}
+      {r.summary && (
+        <Card data-testid="run-summary" className="mb-4 border-ai/20 bg-ai-soft/50 dark:border-violet-400/30 dark:bg-card">
+          <CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles aria-hidden="true" className="size-4 text-ai" /> Summary</span>} />
+          <Markdown md={r.summary} />
+        </Card>
+      )}
       {data.run.id === runId && r.status !== 'running' && <RunCompetitors key={runId} projectId={id} runId={runId} revision={[r.completed, r.failed, data.responses.length].join(':')} />}
       <Table label="Run answers" rows={rows} columns={columns} onRowClick={(x) => (location.hash = href('p', id, 'a', x.id))} />
     </>

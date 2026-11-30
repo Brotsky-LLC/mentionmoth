@@ -96,6 +96,17 @@ test('Run summary and Answer scoring retain the AI accent without a pale dark pa
     expectPanel(heading, theme);
     expect.soft(icon.ratio).toBeGreaterThanOrEqual(3);
     expect.soft(text.ratio).toBeGreaterThanOrEqual(4.5);
+    if (theme === 'Dark') {
+      const surface = await summary.locator('xpath=ancestor::*[@data-slot="card"][1]').evaluate((card) => {
+        const reference = document.createElement('span');
+        reference.style.backgroundColor = 'var(--card)';
+        card.append(reference);
+        const colors = { actual: getComputedStyle(card).backgroundColor, expected: getComputedStyle(reference).backgroundColor };
+        reference.remove();
+        return colors;
+      });
+      expect(surface.actual).toBe(surface.expected);
+    }
   }
   await page.goto(`/app#/p/${project.id}/a/ans_themefixture`);
   const scoring = page.getByRole('heading', { name: 'AI scoring' });
