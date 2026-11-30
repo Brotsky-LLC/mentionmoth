@@ -128,3 +128,24 @@ test('Models launches a priced A/B comparison for one saved model without changi
     await request.put('/api/models', { data: { models: previous.map((m: any) => ({ ...m, enabled: !!m.enabled })) } });
   }
 });
+
+test('a member quote displays only metered check credits and never provider dollars', async ({ page, request }) => {
+  const { id } = await (await request.post('/api/projects', { data: { name: 'Credit display fixture' } })).json();
+  const status = await (await request.get('/api/status')).json();
+  let creditQuote: number | null = 1.25;
+  await page.route('**/api/status', (route) => route.fulfill({ json: { ...status, can_view_provider_costs: false } }));
+  await page.route('**/api/models', (route) => route.fulfill({ json: [{ id: 'fixture/model', name: 'Test model', enabled: 1 }] }));
+  await page.route(`**/api/projects/${id}/runs/estimate`, (route) => route.fulfill({
+    json: { calls: 1, questions: 1, models: 1, personas: 1, samples: 1, cost: 5.43, estimated_check_credits: creditQuote },
+  }));
+  await page.goto(`/app#/p/${id}`);
+  await page.getByRole('button', { name: 'Run questions', exact: true }).first().click();
+  const estimate = page.getByTestId('run-estimate');
+  await expect(estimate).toContainText('1.25 check credits');
+  await expect(estimate).not.toContainText('$');
+  creditQuote = null;
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Run questions', exact: true }).first().click();
+  await expect(estimate).toContainText('Check credits unavailable');
+  await expect(estimate).not.toContainText('$');
+});

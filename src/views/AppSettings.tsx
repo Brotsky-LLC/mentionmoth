@@ -6,7 +6,7 @@ import { ModelPicker } from '../components/ModelPicker';
 import { Button, Card, CardHead, Check, Field, Input, PageHead, Pill, useAction, useToast } from '../components/ui';
 
 export function AppSettings({ firstRun }: { firstRun?: boolean }) {
-  const { status, reloadStatus } = useApp();
+  const { status, reloadStatus, canViewProviderCosts } = useApp();
   const [key, setKey] = useState('');
   const toast = useToast();
   const { busy, run } = useAction();
@@ -29,7 +29,7 @@ export function AppSettings({ firstRun }: { firstRun?: boolean }) {
           </form> : <p className="text-sm text-muted-foreground">An organization admin manages this key.</p>}
           {org ? <p className="mt-3 text-xs text-muted-foreground">All projects use your organization’s key. OpenRouter usage is charged to that key.</p>
             : <p className="mt-3 text-muted-foreground text-xs">Projects can use their own key instead — set it in the project's Settings → API keys.</p>}
-          {status?.key?.usage != null && <p className="mt-3 text-xs text-muted-foreground">Usage on this key: {money(status.key.usage)}{status.key.limit ? ` of ${money(status.key.limit)}` : ''}</p>}
+          {canViewProviderCosts && status?.key?.usage != null && <p className="mt-3 text-xs text-muted-foreground">Usage on this key: {money(status.key.usage)}{status.key.limit ? ` of ${money(status.key.limit)}` : ''}</p>}
         </Card>
         {org && status?.can_manage_free_quota && <p className="self-center text-sm text-muted-foreground"><a href="/admin#free-run-allowance">Manage the free run allowance in Admin</a></p>}
         {!firstRun && <MoreSettings toast={toast} />}

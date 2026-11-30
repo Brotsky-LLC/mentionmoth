@@ -1,3 +1,5 @@
+import { usageDisplay } from '../lib/usageDisplay';
+import { useApp } from '../lib/app';
 import { runReference } from '../../lib/runLabels';
 import { useLive } from '../lib/realtime';
 import { useEffect, useState } from 'react';
@@ -6,7 +8,7 @@ import { api, useApi, usePoll } from '../lib/api';
 import { modelChoices, preferredModelAnswer } from '../lib/answerModels';
 import { go, href } from '../lib/router';
 import { cn } from '../lib/cn';
-import { copy, favicon, fmtDate, hostOf, money } from '../lib/format';
+import { copy, favicon, fmtDate, hostOf } from '../lib/format';
 import { wordDiff } from '../lib/markdown';
 import { DebugWithAi } from '../components/DebugWithAi';
 import { ModelPicker, type ModelGroup } from '../components/ModelPicker';
@@ -17,6 +19,7 @@ import { PENDING_PILL } from './Runs';
 import { Button, Card, CardHead, Check, Crumbs, ErrorBox, Loading, Modal, Pill, Select, useAction, useToast } from '../components/ui';
 
 export function AnswerPage({ id, rid }: { id: string; rid: string }) {
+  const { canViewProviderCosts } = useApp();
   const { data: r, error, reload } = useApi<any>(`/responses/${rid}`);
   const [cmp, setCmp] = useState<string>('');
   const [askingModel, setAskingModel] = useState(false);
@@ -65,7 +68,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
           {r.supplemental && <span title="Added after the original run. Excluded from its historical visibility trend."><Pill tone="info">Supplemental answer</Pill></span>}
           {r.persona && <Pill tone="info">{r.persona}</Pill>}
           {r.latency_ms ? <Pill>{(r.latency_ms / 1000).toFixed(1)}s</Pill> : null}
-          {r.cost != null && <Pill>{money(r.cost + (r.judge_cost || 0))}</Pill>}
+          {r.status !== 'pending' && <Pill>{usageDisplay(canViewProviderCosts, r.cost == null ? null : r.cost + (r.judge_cost || 0), r.check_credits)}</Pill>}
           {r.completion_tokens ? <Pill>{r.completion_tokens} tok</Pill> : null}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">

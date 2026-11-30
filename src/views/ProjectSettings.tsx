@@ -21,7 +21,7 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
   const { data } = useApi<any>(`/projects/${id}/summary?persona=`);
   const [v, setV] = useState<any>(null);
   const { busy, run } = useAction();
-  const { reloadProjects } = useApp();
+  const { reloadProjects, canViewProviderCosts } = useApp();
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!data) return;
@@ -111,14 +111,14 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
           </div>
         </Card>
 
-        <Card>
+        {canViewProviderCosts && <Card>
           <CardHead title="Budgets" sub="USD; 0 = no cap" />
           <div className="flex gap-3">
             <Field label="Per run" className="mb-0"><Input type="number" step="0.5" min={0} value={v.budget_run} onChange={(e) => up({ budget_run: e.target.value })} className="w-28" /></Field>
             <Field label="Per month" className="mb-0"><Input type="number" step="1" min={0} value={v.budget_month} onChange={(e) => up({ budget_month: e.target.value })} className="w-28" /></Field>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">Runs that would exceed a cap need an explicit override; a run stops itself if it passes the per-run cap.</p>
-        </Card>
+        </Card>}
       </div>
 
       <DangerZone id={id} name={v.name} archivedAt={data?.project?.archived_at || null} onChanged={() => { onSaved(); reloadProjects(); }} />
@@ -189,6 +189,7 @@ function SuggestField({ projectId, field, label, hint, draft, current, onApply, 
 
 // Per-project OpenRouter + Linear keys; blank = use the global keys from app Settings.
 function ProjectKeys({ id }: { id: string }) {
+  const { canViewProviderCosts } = useApp();
   const { data, reload } = useApi<any>(`/projects/${id}/keys`);
   const [orKey, setOrKey] = useState('');
   const [linKey, setLinKey] = useState('');
@@ -208,7 +209,7 @@ function ProjectKeys({ id }: { id: string }) {
           {or.own && <Button type="button" variant="danger" onClick={() => save({ openrouter_api_key: '' }, 'Now using the global OpenRouter key')}>Use global</Button>}
         </form>
       </Field>}
-      {or.info && !or.info.error && or.info.usage != null && <p className="-mt-2 mb-4 text-muted-foreground text-xs">Usage on this key: {money(or.info.usage)}{or.info.limit ? ` of ${money(or.info.limit)}` : ''}</p>}
+      {canViewProviderCosts && or.info && !or.info.error && or.info.usage != null && <p className="-mt-2 mb-4 text-muted-foreground text-xs">Usage on this key: {money(or.info.usage)}{or.info.limit ? ` of ${money(or.info.limit)}` : ''}</p>}
       {or.info?.error && <p className="-mt-2 mb-4 text-destructive-foreground text-xs">Key error: {or.info.error}</p>}
       <Field label="Linear key" hint={lin.own ? <>this project's key <span className="font-mono">{lin.hint}</span></> : lin.global_set ? 'using the global key' : 'not set (global or project)'}>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); save({ ...(linKey.trim() ? { linear_api_key: linKey.trim() } : {}), linear_team: team ?? lin.team }, 'Project Linear settings saved'); }}>

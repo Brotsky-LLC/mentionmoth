@@ -1,8 +1,10 @@
+import { usageDisplay } from '../lib/usageDisplay';
+import { useApp } from '../lib/app';
 import { useLive } from '../lib/realtime';
 import { useEffect, useRef, useState } from 'react';
 import { HelpCircle, RefreshCw, Send, Sparkles } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
-import { fmtDate, money } from '../lib/format';
+import { fmtDate } from '../lib/format';
 import { Markdown } from '../components/Markdown';
 import { Button, Card, CardHead, Pill, Textarea, useAction } from '../components/ui';
 
@@ -92,12 +94,13 @@ function Scoring({ id }: { id: string }) {
 
 // #29 why not us — project-wide
 function WhyNotUs({ id, project }: { id: string; project: any }) {
+  const { canViewProviderCosts } = useApp();
   const { data, reload } = useApi<any[]>(`/projects/${id}/insights?kind=why_not_us`);
   const { busy, run } = useAction();
   const latest = data?.find((x) => !x.ref);
   return (
     <Card>
-      <CardHead title={<span className="inline-flex items-center gap-1.5"><HelpCircle className="size-4 text-ai" /> Why not us?</span>} sub={latest ? `${fmtDate(latest.created_at)} · ${money(latest.cost)}` : ''}
+      <CardHead title={<span className="inline-flex items-center gap-1.5"><HelpCircle className="size-4 text-ai" /> Why not us?</span>} sub={latest ? `${fmtDate(latest.created_at)} · ${usageDisplay(canViewProviderCosts, latest.cost, latest.check_credits)}` : ''}
         right={<Button size="sm" variant="ai" loading={busy === 'w'} onClick={() => run('w', () => api(`/projects/${id}/ai/why-not-us`, { body: {} }), 'Analysis ready').then(() => reload(true))}>{latest ? 'Refresh' : 'Analyze gaps'}</Button>} />
       {latest ? <Markdown md={latest.content} brand={project.brand_terms} competitors={project.competitor_terms.flatMap((c: any) => c.terms)} /> :
         <p className="text-sm text-muted-foreground">Looks at every question where no model mentions you and explains what the recommended competitors have that you don't.</p>}

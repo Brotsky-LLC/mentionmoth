@@ -1,3 +1,5 @@
+import { usageDisplay } from '../lib/usageDisplay';
+import { useApp } from '../lib/app';
 import { ArrowRight, X } from 'lucide-react';
 import { qs, useApi } from '../lib/api';
 import { href, setQuery, type Route } from '../lib/router';
@@ -46,6 +48,7 @@ export function FilterBar({ s, f }: { s: any; f: ReturnType<typeof useFilters> }
 }
 
 export function Overview({ id, route, onRun }: { id: string; route: Route; onRun: () => void }) {
+  const { canViewProviderCosts } = useApp();
   const f = useFilters(route);
   const { data: s, loading } = useApi<any>(`/projects/${id}/summary${filterQuery(f)}`);
   if (!s) return loading ? <Loading /> : null;
@@ -73,7 +76,7 @@ export function Overview({ id, route, onRun }: { id: string; route: Route; onRun
         <Kpi label="Avg. position" value={k.avg_position ? `#${k.avg_position.toFixed(1)}` : '—'} sub="order named vs. others" href={href('p', id, 'reports', 'positions')} />
         <Kpi label="Cited as source" value={pct(k.cited_rate)} sub="web-search answers" href={href('p', id, 'reports', 'citations')} />
         <Kpi label="Inaccurate" value={k.inaccurate_cells} sub="cells with wrong claims" tone={k.inaccurate_cells ? 'down' : null} href={href('p', id, 'reports', 'accuracy')} />
-        <Kpi label="Spend" value={money(k.total_cost)} sub={`${k.answers_stored.toLocaleString()} answers stored`} href={href('p', id, 'reports', 'cost')} />
+        <Kpi label={canViewProviderCosts ? "Spend" : "Check credits"} value={usageDisplay(canViewProviderCosts, k.total_cost, k.check_credits)} sub={`${k.answers_stored.toLocaleString()} answers stored`} href={canViewProviderCosts ? href('p', id, 'reports', 'cost') : undefined} />
       </div>
 
       <div className="mb-3.5 grid gap-3.5 lg:grid-cols-[1.4fr_1fr]">

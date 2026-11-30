@@ -1,3 +1,4 @@
+import { usageDisplay } from '../lib/usageDisplay';
 import { runReference } from '../../lib/runLabels';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
@@ -11,7 +12,7 @@ export function RunModal({ open, onClose, project, onStarted, comparisonModelId 
   open: boolean; onClose: () => void; project: any; onStarted: () => void; comparisonModelId?: string;
 }) {
   const toast = useToast();
-  const { status, reloadStatus } = useApp();
+  const { status, reloadStatus, canViewProviderCosts } = useApp();
   const priorRequest = useRef<{ payload: string; id: string } | null>(null);
   const quota = status?.free_quota;
   const [models, setModels] = useState<any[]>([]);
@@ -69,8 +70,8 @@ export function RunModal({ open, onClose, project, onStarted, comparisonModelId 
   const both = search === 'both';
   const allowances = both ? 2 : 1;
   const shortQuota = quota && quota.remaining < allowances;
-  const overRun = est && p.budget_run > 0 && (est.breakdown || [est]).some((r: any) => r.cost > p.budget_run);
-  const overMonth = est && p.budget_month > 0 && est.month_spend + est.cost > p.budget_month;
+  const overRun = !!est?.exceeds_run_cap;
+  const overMonth = !!est?.exceeds_month_cap;
   const start = async () => {
     setStarting(true);
     if (priorRequest.current?.payload !== requestPayload) priorRequest.current = { payload: requestPayload, id: crypto.randomUUID() };
@@ -97,12 +98,13 @@ export function RunModal({ open, onClose, project, onStarted, comparisonModelId 
       footer={<>
         <span className="mr-auto self-center text-xs text-muted-foreground">
           {est ? <span data-testid="run-estimate">
-            {est.calls} calls ({est.questions} q × {est.models} models{est.personas > 1 ? ` × ${est.personas} personas` : ''}{est.samples > 1 ? ` × ${est.samples} samples` : ''}{both ? ' × 2 runs' : ''}) · est. ~{money(est.cost)}
+            {est.calls} calls ({est.questions} q × {est.models} models{est.personas > 1 ? ` × ${est.personas} personas` : ''}{est.samples > 1 ? ` × ${est.samples} samples` : ''}{both ? ' × 2 runs' : ''}) · {canViewProviderCosts || est.estimated_check_credits != null ? 'est. ~' : ''}{usageDisplay(canViewProviderCosts, est.cost, est.estimated_check_credits)}
+            {!canViewProviderCosts && est.estimated_check_credits != null && <span className="block">Preview estimate. No credits are charged.</span>}
             {est.tokens ? ` · ~${Math.round(est.tokens).toLocaleString()} tokens` : ''}
             {both ? est.breakdown.map((r: any) => <span key={r.mode} className="block" data-testid={`run-estimate-${r.mode}`}>
-              <strong>{r.mode === 'on' ? 'Web search' : 'No web search'}</strong>: {r.calls} calls · ~{money(r.cost)}
-              <EstimateSource estimate={r} />
-            </span>) : <EstimateSource estimate={est} />}
+              <strong>{r.mode === 'on' ? 'Web search' : 'No web search'}</strong>: {r.calls} calls · {canViewProviderCosts || r.estimated_check_credits != null ? '~' : ''}{usageDisplay(canViewProviderCosts, r.cost, r.estimated_check_credits)}
+              {canViewProviderCosts && <EstimateSource estimate={r} />}
+            </span>) : canViewProviderCosts && <EstimateSource estimate={est} />}
           </span> : <span role="status">{modelLoadError || estErr || (modelIds.length || comparisonModelId ? 'Updating estimate…' : 'Select at least one model.')}</span>}
         </span>
         <Button onClick={onClose}>Cancel</Button>
@@ -158,8 +160,8 @@ export function RunModal({ open, onClose, project, onStarted, comparisonModelId 
           )}
           {(overRun || overMonth) && (
             <div className="rounded-md border border-warning/30 bg-warning/8 p-3 text-xs text-warning-foreground">
-              {overRun && <div>{both ? 'At least one run exceeds' : 'Estimate exceeds'} this project's per-run cap of {money(p.budget_run)}.</div>}
-              {overMonth && <div>This month's spend ({money(est.month_spend)}) plus {both ? 'the two runs' : 'this run'} would exceed the {money(p.budget_month)} monthly cap.</div>}
+              {overRun && <div>{both ? 'At least one run exceeds' : 'Estimate exceeds'} this project's per-run cap{canViewProviderCosts && ` of ${money(p.budget_run)}`}.</div>}
+              {overMonth && <div>{canViewProviderCosts ? <>This month’s spend ({money(est.month_spend)}) plus {both ? 'the two runs' : 'this run'} would exceed the {money(p.budget_month)} monthly cap.</> : <>This selection would exceed the project’s monthly cap.</>}</div>}
               <Check className="mt-2" label={both ? "Override budget for both runs" : "Override budget for this run"} checked={force} onChange={(e) => setForce(e.target.checked)} />
             </div>
           )}
