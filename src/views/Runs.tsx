@@ -1,3 +1,4 @@
+import { runNumberLabel, runReference } from '../../lib/runLabels';
 import { useLive } from '../lib/realtime';
 import { useMemo } from 'react';
 import { Mote } from '../components/mote/Mote';
@@ -28,10 +29,10 @@ function AnswerStatus({ status, error }: { status: string; error?: string }) {
 }
 
 export function Runs({ id, runs }: { id: string; runs: any[] }) {
-  const rows = useMemo(() => runs.map((r) => ({ ...r, id: String(r.id), rid: r.number ?? r.id })), [runs]);
+  const rows = useMemo(() => runs.map((r) => ({ ...r, id: String(r.id) })), [runs]);
   if (!runs.length) return <Empty title="No runs yet" mote="launch">Each run asks every selected question to every selected model and stores the answers.</Empty>;
   const columns: Col<any>[] = [
-    { key: 'rid', header: 'Run', sortable: true, width: 70, render: (v) => `#${v}` },
+    { key: 'number', header: 'Run', sortable: true, width: 70, render: (v) => runNumberLabel(v) },
     { key: 'created_at', header: 'Started', sortable: true, render: (v) => fmtDate(v) },
     { key: 'status', header: 'Status', sortable: true, render: (v, r) => <><Pill tone={statusTone(v)}>{v}</Pill>{r.budget_stopped ? <Pill tone="warn" className="ml-1">budget cap</Pill> : null}</> },
     { key: 'trigger', header: 'Source', sortable: true, render: (v) => <span className="text-muted-foreground">{v}</span> },
@@ -90,8 +91,8 @@ export function RunDetail({ id, runId, onChange }: { id: string; runId: string; 
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Crumbs items={[{ label: 'Runs', href: href('p', id, 'runs') }, { label: `Run #${r.number ?? r.id}` }]} />
-          <h2 className="text-lg font-semibold">Run #{r.number ?? r.id} <Pill tone={statusTone(r.status)}>{r.status}</Pill></h2>
+          <Crumbs items={[{ label: 'Runs', href: href('p', id, 'runs') }, { label: runReference(r.number) }]} />
+          <h2 className="text-lg font-semibold">{runReference(r.number)} <Pill tone={statusTone(r.status)}>{r.status}</Pill></h2>
           <div className="text-xs text-muted-foreground">{fmtDate(r.created_at)} · {r.web_search ? 'web search on · ' : ''}{r.trigger} · {money(r.cost)}
             {r.settings.resolved && Object.keys(r.settings.resolved).length > 0 && <> · auto models: {Object.entries(r.settings.resolved).map(([k, v]) => `${k} → ${v}`).join(', ')}</>}</div>
         </div>

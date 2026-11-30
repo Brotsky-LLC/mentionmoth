@@ -1,3 +1,4 @@
+import { runReference } from '../../lib/runLabels';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { money } from '../lib/format';
@@ -55,7 +56,7 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
     try {
       const r: any = await api(`/projects/${p.id}/runs`, { body, idempotencyKey: priorRequest.current.id });
       priorRequest.current = null;
-      toast({ title: r.replayed ? `Run #${r.run_number ?? r.run_id} was already started` : `Run #${r.run_number ?? r.run_id} started (${r.total} calls)` });
+      toast({ title: r.replayed ? `${runReference(r.run_number)} was already started` : `${runReference(r.run_number)} started (${r.total} calls)` });
       reloadStatus();
       onStarted();
     }

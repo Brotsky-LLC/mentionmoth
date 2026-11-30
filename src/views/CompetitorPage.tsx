@@ -1,7 +1,7 @@
 import { useApi } from '../lib/api';
 import { href } from '../lib/router';
-import { fmtDay, pct } from '../lib/format';
-import { Bars, Legend, LineChart } from '../components/charts';
+import { pct } from '../lib/format';
+import { Bars, Legend, LineChart, runLabel } from '../components/charts';
 import { Table } from '../components/Table';
 import { Card, CardHead, Crumbs, ErrorBox, Kpi, Loading, Pill } from '../components/ui';
 
@@ -11,8 +11,8 @@ export function CompetitorPage({ id, name }: { id: string; name: string }) {
   if (error) return <ErrorBox error={error} />;
   if (!d) return <Loading />;
   const series = [
-    { name: d.name, color: '#c47a1c', points: d.trend.map((t: any) => ({ x: `#${t.id} ${fmtDay(t.created_at)}`, y: t.them })) },
-    { name: 'You', color: '#2f7d5b', bold: true, points: d.trend.map((t: any) => ({ x: `#${t.id} ${fmtDay(t.created_at)}`, y: t.you })) },
+    { name: d.name, color: '#c47a1c', points: d.trend.map((t: any) => ({ x: runLabel(t), y: t.them })) },
+    { name: 'You', color: '#2f7d5b', bold: true, points: d.trend.map((t: any) => ({ x: runLabel(t), y: t.you })) },
   ];
   return (
     <>
