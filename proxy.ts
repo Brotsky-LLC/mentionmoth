@@ -13,7 +13,7 @@ const gated = clerkMiddleware(async (auth, req) => {
   if (userId) return;
   if (req.nextUrl.pathname.startsWith('/api/')) return NextResponse.json({ error: 'Sign in to use MentionMoth.' }, { status: 401 });
   return redirectToSignIn({ returnBackUrl: req.url });
-});
+}, { signInUrl: '/sign-in', signUpUrl: '/sign-up' }); // our branded pages, not Clerk's hosted accounts.* portal
 
 export default clerkOn ? gated : () => NextResponse.next();
 
