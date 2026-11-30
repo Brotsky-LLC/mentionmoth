@@ -1,0 +1,50 @@
+import { currentAccess } from '../../../../../../lib/currentAccess';
+import { competitorImage, researchCompetitorLogo } from '../../../../../../lib/competitorLogos';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+type Params = { params: Promise<{ projectId: string; competitorId: string }> };
+const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+const fail = (message: string, status: number) => Response.json({ error: message }, { status, headers });
+
+export async function GET(_request: Request, context: Params) {
+  const access = await currentAccess();
+  if (!access.ok) return fail('Sign in to view competitor logos.', access.reason === 'signed-out' ? 401 : 403);
+  const { projectId, competitorId } = await context.params;
+  try {
+    const image = await competitorImage(projectId, competitorId);
+    if (!image) return fail('Logo unavailable.', 404);
+    return new Response(new Uint8Array(image.body), { headers: {
+      ...headers, 'content-type': image.type, 'cache-control': 'private, max-age=900',
+      'content-security-policy': "default-src 'none'; sandbox", 'cross-origin-resource-policy': 'same-origin',
+    } });
+  } catch (e: unknown) {
+    if ((e as { status?: number }).status === 404) return fail('Logo unavailable.', 404);
+    return fail('Could not load the logo.', 500);
+  }
+}
+
+export async function POST(request: Request, context: Params) {
+  const access = await currentAccess();
+  if (!access.ok) return fail('Sign in to find competitor logos.', access.reason === 'signed-out' ? 401 : 403);
+  if (!(access.admin || access.orgAdmin)) return fail('Only project administrators can run AI logo discovery.', 403);
+  if (request.headers.get('origin') !== new URL(request.url).origin || (request.headers.get('sec-fetch-site') || 'same-origin') !== 'same-origin') {
+    return fail('Use the MentionMoth page to request logo discovery.', 403);
+  }
+  if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return fail('Send a JSON request.', 415);
+  const body = await request.json().catch(() => null);
+  if (body?.confirmed !== true) return fail('Confirm the OpenRouter charge before searching for a logo.', 400);
+  const { projectId, competitorId } = await context.params;
+  try {
+    return Response.json(await researchCompetitorLogo(projectId, competitorId), { headers });
+  } catch (e: unknown) {
+    const { status, message } = e as { status?: number; message?: string };
+    // Provider details may contain input or key material. Keep the response generic for provider failures.
+    if (status === 404 && message === 'Competitor not found.') return fail(message, 404);
+    if (status === 409 && message === 'This logo is already being researched.') return fail(message, 409);
+    if (status === 400 && message === 'This project has reached its monthly AI budget.') return fail(message, 400);
+    return fail('Logo discovery failed. Check that your OpenRouter key and scoring model are configured.', 502);
+  }
+}
