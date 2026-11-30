@@ -29,7 +29,11 @@ test('run labels use project numbers across reports, charts and print, while lin
     await expect(page.locator('svg circle title').filter({ hasText: /#2 / }).first()).toBeAttached();
     await expect(page.locator('main.print-page')).not.toContainText(/run_[A-Za-z0-9]+/);
     await page.getByRole('link', { name: /TrackTik/ }).click();
-    await expect(page.locator('svg text').filter({ hasText: /^#2 / })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/p/${p.id}/c/TrackTik$`));
+    await expect(page.getByRole('heading', { name: 'TrackTik', exact: true })).toBeVisible();
+    const competitorChart = page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: 'Mention share over time' }) });
+    await expect(competitorChart.locator('svg text').filter({ hasText: /^#2 / })).toBeVisible();
+    await expect(competitorChart.locator('svg circle title').filter({ hasText: /#2 / }).first()).toBeAttached();
 
     await page.goto(`${project}/reports/heatmap?web=on`);
     await expect(page.getByRole('columnheader', { name: '#2 🌐' })).toBeVisible();
