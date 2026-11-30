@@ -9,6 +9,16 @@ const config: NextConfig = {
   // Type checking runs separately (npm run typecheck).
   typescript: { ignoreBuildErrors: true },
   poweredByHeader: false,
+  async headers() {
+    return [{
+      source: '/s/answer/:token',
+      headers: [
+        { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+      ],
+    }];
+  },
   // Dev server is opened as localhost or 127.0.0.1 (old bookmarks, tests).
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   // Lets the e2e suite run its own dev server next to yours without sharing build output.
