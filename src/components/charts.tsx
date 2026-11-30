@@ -23,25 +23,41 @@ export function Bars({ rows, max, format = pct, tone }: { rows: { key: string; l
   );
 }
 
-type Pt = { x: string; y: number | null; marker?: string; id?: string };
+type Pt = { x: string; at?: number; y: number | null; marker?: string; id?: string };
 /** Multi-series line chart, 0–100% y axis, optional vertical markers (#38 model version changes). */
-export function LineChart({ series, height = 190, onPoint }: { series: { name: string; points: Pt[]; color?: string; bold?: boolean }[]; height?: number; onPoint?: (p: Pt) => void }) {
+export function LineChart({ series, height = 190, onPoint, maxValue = 1, valueFormat = pct, label }: { series: { name: string; points: Pt[]; color?: string; bold?: boolean }[]; height?: number; onPoint?: (p: Pt) => void; maxValue?: number; valueFormat?: (v: number) => string; label?: string }) {
   const W = 820, H = height, L = 44, Rr = 14, T = 10, B = 26;
   const xs = series[0]?.points.map((p) => p.x) || [];
   const n = Math.max(1, xs.length - 1);
-  const x = (i: number) => L + (i * (W - L - Rr)) / n;
-  const y = (v: number) => T + (1 - v) * (H - T - B);
+  const points = series[0]?.points || [];
+  const first = points[0]?.at;
+  const last = points.at(-1)?.at;
+  const x = (i: number) => {
+    const at = points[i]?.at;
+    const position = at != null && first != null && last != null && first < last ? (at - first) / (last - first) : i / n;
+    return L + position * (W - L - Rr);
+  };
+  const y = (v: number) => T + (1 - v / maxValue) * (H - T - B);
+  const ticks = maxValue === 1 && valueFormat === pct ? [0, 0.25, 0.5, 0.75, 1]
+    : [...new Set(Array.from({ length: 5 }, (_, i) => Math.round(maxValue * i / 4)))];
+  let previousLabelX = -Infinity;
   const markers = series[0]?.points.map((p, i) => (p.marker ? { i, text: p.marker } : null)).filter(Boolean) as { i: number; text: string }[] || [];
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img">
-      {[0, 0.25, 0.5, 0.75, 1].map((g) => (
-        <g key={g}><line x1={L} x2={W - Rr} y1={y(g)} y2={y(g)} stroke="#eeece6" /><text x={L - 6} y={y(g) + 3.5} fontSize="10" textAnchor="end" fill="#7b847e">{g * 100}%</text></g>
+    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={label}>
+      {ticks.map((g) => (
+        <g key={g}><line x1={L} x2={W - Rr} y1={y(g)} y2={y(g)} stroke="#eeece6" /><text x={L - 6} y={y(g) + 3.5} fontSize="10" textAnchor="end" fill="#7b847e">{valueFormat(g)}</text></g>
       ))}
       {markers.map((m) => (
         <g key={m.i}><line x1={x(m.i)} x2={x(m.i)} y1={T} y2={H - B} stroke="var(--ai)" strokeDasharray="3 3" /><title>{m.text}</title>
           <circle cx={x(m.i)} cy={T + 4} r={4} fill="var(--ai)" /></g>
       ))}
-      {xs.map((label, i) => (n < 14 || i % Math.ceil(n / 12) === 0) && <text key={i} x={x(i)} y={H - 8} fontSize="10" textAnchor={i === 0 ? 'start' : i === xs.length - 1 ? 'end' : 'middle'} fill="#7b847e">{label}</text>)}
+      {xs.map((label, i) => {
+        const pos = x(i);
+        if (first != null && i !== 0 && i !== xs.length - 1 && (pos - previousLabelX < 66 || x(xs.length - 1) - pos < 66)) return null;
+        if (first == null && n >= 14 && i % Math.ceil(n / 12) !== 0) return null;
+        previousLabelX = pos;
+        return <text key={i} x={pos} y={H - 8} fontSize="10" textAnchor={i === 0 ? 'start' : i === xs.length - 1 ? 'end' : 'middle'} fill="#7b847e">{label}</text>;
+      })}
       {series.map((s, si) => {
         const color = s.color || SERIES[si % SERIES.length];
         const segs: string[] = [];
@@ -53,7 +69,7 @@ export function LineChart({ series, height = 190, onPoint }: { series: { name: s
             {segs.map((dd, k) => <path key={k} d={dd} fill="none" stroke={color} strokeWidth={s.bold ? 2.6 : 1.7} />)}
             {s.points.map((p, i) => p.y != null && (
               <circle key={i} cx={x(i)} cy={y(p.y)} r={s.bold ? 3.6 : 2.6} fill={color} className={onPoint ? 'cursor-pointer' : ''} onClick={() => onPoint?.(p)}>
-                <title>{`${s.name} · ${p.x} · ${pct(p.y)}${p.marker ? `\n${p.marker}` : ''}`}</title>
+                <title>{`${s.name} · ${p.x} · ${valueFormat(p.y)}${p.marker ? `\n${p.marker}` : ''}`}</title>
               </circle>
             ))}
           </g>
