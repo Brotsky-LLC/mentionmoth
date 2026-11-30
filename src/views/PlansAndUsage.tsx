@@ -5,8 +5,10 @@ import { Card, CardHead, Pill } from '../components/ui';
 type FreeQuota = { limit: number; used: number; remaining: number };
 
 const offers = [
-  { name: 'Starter', price: '$39 / month', details: '400 check credits each month for one project.' },
-  { name: 'Team', price: '$99 / month', details: '1,000 shared check credits each month across up to five projects.' },
+  { name: 'Free', price: '$0', details: '1 project and 100 check credits.' },
+  { name: 'Starter', price: '$39 / month', details: '400 check credits each month across up to 3 projects.' },
+  { name: 'Team', price: '$99 / month', details: '1,000 shared check credits each month across up to 10 projects.' },
+  { name: 'Agency', price: '$249 / month', details: 'Unlimited projects. Included check credits to be announced.' },
 ] as const;
 
 export function PlansAndUsage({ quota }: { quota?: FreeQuota | null }) {
@@ -22,7 +24,7 @@ export function PlansAndUsage({ quota }: { quota?: FreeQuota | null }) {
           {quota.remaining} of {quota.limit} runs remaining · {quota.used} used
         </p>
       </div>}
-      <div className="grid gap-3 sm:grid-cols-2" aria-label="Subscription pricing preview">
+      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4" aria-label="Subscription pricing preview">
         {offers.map((offer) => (
           <div className="rounded-lg border border-border p-4" key={offer.name}>
             <h3 className="text-sm font-semibold">{offer.name}</h3>
