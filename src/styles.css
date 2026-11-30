@@ -391,7 +391,50 @@ mark.c { @apply rounded-sm bg-amber-100 px-0.5 text-amber-900 dark:bg-amber-500/
 .diff ins { @apply bg-emerald-100 text-emerald-900 no-underline; }
 .diff del { @apply bg-red-100 text-red-900; }
 
+.report-document {
+  color-scheme: light;
+  --foreground: #18181b;
+  --muted-foreground: #454552;
+  --border: #c9c9d0;
+  --primary: #453491;
+  --secondary: #e7e7eb;
+  --hit: #28654a;
+  --warning: #945a19;
+  background: #fff;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.report-document svg text {
+  fill: var(--muted-foreground);
+  font-size: 12px;
+}
+
 @media print {
+  @page { margin: 15mm; }
+  .report-document { border: 0; padding: 0; font-size: 11pt; line-height: 1.45; }
+  .report-document .text-xs { font-size: 10pt; }
+  .report-document .text-sm { font-size: 11pt; }
+  .report-document .truncate { white-space: normal; overflow: visible; }
+  .report-document .bg-secondary { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  html:has(.report-document) [data-inspect-ignore] { display: none !important; }
+  .report-document h2, .report-document h3, .report-document h4,
+  .report-answer-entry header { break-after: avoid; }
+  .report-appendix { break-before: page; }
+  .report-appendix h2 { font-size: 17pt; font-weight: 700; margin-bottom: 0.4em; }
+  .report-appendix h3 { font-size: 13pt; font-weight: 700; margin: 1.4em 0 0.4em; }
+  .report-appendix h4 { font-size: 11pt; font-weight: 700; }
+  .report-appendix p { margin-block: 0 0.5em; }
+  .report-appendix table { table-layout: fixed; width: 100%; margin: 0.7em 0 1.2em; border-collapse: collapse; }
+  .report-appendix thead { display: table-header-group; }
+  .report-appendix tr { break-inside: avoid; }
+  .report-appendix th, .report-appendix td { font-size: 10pt; vertical-align: top; text-align: left; padding: 0.4em; border: 1px solid var(--border); }
+  .report-appendix .report-question-column { width: 35%; }
+  .report-answer-entry { margin-bottom: 0.9em; border-top: 1px solid var(--border); padding-top: 0.55em; }
+  .report-answer-entry header p { font-size: 10pt; color: var(--muted-foreground); }
+  .report-answer-text { white-space: pre-wrap; widows: 2; orphans: 2; }
+  body:has(.report-document) [data-slot="sidebar"] { display: none !important; }
+  body:has(.report-document) [data-slot="sidebar-wrapper"] { display: block !important; }
   .no-print { display: none !important; }
   body { background: white; }
   .print-page { padding: 0 !important; }

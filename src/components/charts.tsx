@@ -26,7 +26,7 @@ export function Bars({ rows, max, format = pct, tone }: { rows: { key: string; l
 type Pt = { x: string; y: number | null; marker?: string; id?: string };
 /** Multi-series line chart, 0–100% y axis, optional vertical markers (#38 model version changes). */
 export function LineChart({ series, height = 190, onPoint }: { series: { name: string; points: Pt[]; color?: string; bold?: boolean }[]; height?: number; onPoint?: (p: Pt) => void }) {
-  const W = 820, H = height, L = 34, Rr = 12, T = 10, B = 26;
+  const W = 820, H = height, L = 44, Rr = 14, T = 10, B = 26;
   const xs = series[0]?.points.map((p) => p.x) || [];
   const n = Math.max(1, xs.length - 1);
   const x = (i: number) => L + (i * (W - L - Rr)) / n;
@@ -41,7 +41,7 @@ export function LineChart({ series, height = 190, onPoint }: { series: { name: s
         <g key={m.i}><line x1={x(m.i)} x2={x(m.i)} y1={T} y2={H - B} stroke="var(--ai)" strokeDasharray="3 3" /><title>{m.text}</title>
           <circle cx={x(m.i)} cy={T + 4} r={4} fill="var(--ai)" /></g>
       ))}
-      {xs.map((label, i) => (n < 14 || i % Math.ceil(n / 12) === 0) && <text key={i} x={x(i)} y={H - 8} fontSize="10" textAnchor="middle" fill="#7b847e">{label}</text>)}
+      {xs.map((label, i) => (n < 14 || i % Math.ceil(n / 12) === 0) && <text key={i} x={x(i)} y={H - 8} fontSize="10" textAnchor={i === 0 ? 'start' : i === xs.length - 1 ? 'end' : 'middle'} fill="#7b847e">{label}</text>)}
       {series.map((s, si) => {
         const color = s.color || SERIES[si % SERIES.length];
         const segs: string[] = [];
