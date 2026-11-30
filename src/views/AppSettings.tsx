@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, useApi } from '../lib/api';
 import { useApp } from '../lib/app';
 import { money } from '../lib/format';
+import { AI_FEATURE_MIN_QUARTERS } from '../../lib/checkCreditQuote';
 import { ModelPicker } from '../components/ModelPicker';
 import { Button, Card, CardHead, Check, Field, Input, PageHead, Pill, useAction, useToast } from '../components/ui';
 
@@ -49,9 +50,14 @@ function MoreSettings({ toast }: { toast: ReturnType<typeof useToast> }) {
   return (
     <>
       <Card>
-        <CardHead title="AI features" />
+        <CardHead title="AI features" sub="Check-credit pricing preview" />
         <Check className="mb-2" label="Score every new answer with AI (recommended)" checked={v.judge_enabled !== '0'} onChange={(e) => { setV({ ...v, judge_enabled: e.target.checked ? '1' : '0' }); save({ judge_enabled: e.target.checked ? '1' : '0' }); }} />
         <Check className="mb-3" label="Write an AI summary after each run" checked={v.auto_summary !== '0'} onChange={(e) => { setV({ ...v, auto_summary: e.target.checked ? '1' : '0' }); save({ auto_summary: e.target.checked ? '1' : '0' }); }} />
+        <ul className="mb-3 grid gap-2 rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
+          <li><strong className="text-foreground">Answer scoring:</strong> from {AI_FEATURE_MIN_QUARTERS.scoring / 4} check credits per answer scored.</li>
+          <li><strong className="text-foreground">Run summaries:</strong> from {AI_FEATURE_MIN_QUARTERS.summary / 4} check credit per summary.</li>
+        </ul>
+        <p className="mb-3 text-xs text-muted-foreground">Larger requests and more expensive models can use more. Run estimates include these features when enabled. No credits are deducted yet.</p>
         <Field label="Scoring model" hint="cheap & fast; reads every answer">
           <ModelPicker label="Scoring model" groups={opts.data?.groups || []} disabled={!opts.data} value={v.judge_model} onChange={(id) => { setV({ ...v, judge_model: id }); save({ judge_model: id }, 'Scoring model saved'); }} />
         </Field>

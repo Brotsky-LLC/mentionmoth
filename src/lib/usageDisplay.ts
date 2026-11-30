@@ -12,3 +12,9 @@ export function checkCredits(value: unknown): string {
 export function usageDisplay(showProviderCosts: boolean, cost: number | null | undefined, meteredCredits: unknown): string {
   return showProviderCosts && cost != null ? money(cost) : checkCredits(meteredCredits);
 }
+
+
+export function organizationBalanceLabel(balance: unknown): string {
+  return typeof balance === 'number' && Number.isFinite(balance) && balance >= 0
+    ? `${checkCredits(balance)} remaining` : 'Balance not available yet';
+}
