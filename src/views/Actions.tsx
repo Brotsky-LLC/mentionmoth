@@ -59,7 +59,7 @@ function ActionList({ id }: { id: string }) {
         </form>
       </Card>
 
-      {!data.length ? <Empty title="No actions yet">Generate a prioritized plan from your tracking data, or add your own.</Empty> : (
+      {!data.length ? <Empty title="No actions yet" mote="checklist">Generate a prioritized plan from your tracking data, or add your own.</Empty> : (
         <>
           <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter actions">
             {[{ value: 'active', label: 'Active', n: data.filter((a) => !isClosed(a.status)).length }, ...STATUSES.map((s) => ({ value: s.value, label: s.label, n: counts[s.value] })), { value: 'all', label: 'All', n: data.length }]

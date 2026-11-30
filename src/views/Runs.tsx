@@ -29,7 +29,7 @@ function AnswerStatus({ status, error }: { status: string; error?: string }) {
 
 export function Runs({ id, runs }: { id: string; runs: any[] }) {
   const rows = useMemo(() => runs.map((r) => ({ ...r, id: String(r.id), rid: r.number ?? r.id })), [runs]);
-  if (!runs.length) return <Empty title="No runs yet">Each run asks every selected question to every selected model and stores the answers.</Empty>;
+  if (!runs.length) return <Empty title="No runs yet" mote="launch">Each run asks every selected question to every selected model and stores the answers.</Empty>;
   const columns: Col<any>[] = [
     { key: 'rid', header: 'Run', sortable: true, width: 70, render: (v) => `#${v}` },
     { key: 'created_at', header: 'Started', sortable: true, render: (v) => fmtDate(v) },
@@ -109,7 +109,7 @@ export function RunDetail({ id, runId, onChange }: { id: string; runId: string; 
   );
 }
 
-/** Mote on a finished run that found mentions. (While a run is going, the project's run banner shows Mote searching.)
+/** Mote on a finished run that found mentions. (While a run is going, the project's run banner shows Mote listening.)
  *  The text next to Mote states the result, so the art stays decorative. Nothing for runs without mentions. */
 function RunMote({ run, responses }: { run: any; responses: any[] }) {
   const answered = responses.filter((x) => x.status === 'ok');

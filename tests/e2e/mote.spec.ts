@@ -1,8 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Mote appears in exactly three states: the first empty dashboard (hello), a run that is actually running (search)
-// and a finished run that actually found a mention (found). These drive the real UI with the API responses
-// adjusted to each state.
+// Mote uses a dedicated pose for each state. These drive the real UI with the API responses adjusted to each state.
 test.setTimeout(120_000);
 
 test.beforeAll(async ({ request }) => {
@@ -25,7 +23,7 @@ test('hello on the first empty dashboard, decorative next to the welcome text', 
   expect(await mote.locator('[id="wings"]').count()).toBe(0);
 });
 
-test('search in the run banner while a run is running, found on the run once it finishes with mentions', async ({ page, request }) => {
+test('listen in the run banner while a run is running, found on the run once it finishes with mentions', async ({ page, request }) => {
   const p = await (await request.post('/api/projects', { data: { name: 'MoteCo', target_domain: 'moteco.test', brand_terms: ['MoteCo'] } })).json();
   await request.post(`/api/projects/${p.id}/questions`, { data: { items: [{ text: 'Best moth tracker?' }] } });
   const run = await (await request.post(`/api/projects/${p.id}/runs`, { data: {} })).json();
@@ -44,13 +42,22 @@ test('search in the run banner while a run is running, found on the run once it 
     json.responses = json.responses.map((x: any, i: number) => (phase === 'running' ? { ...x, status: 'pending' } : { ...x, status: 'ok', brand_mentioned: i === 0 ? 1 : x.brand_mentioned }));
     await route.fulfill({ json });
   });
+  await page.setViewportSize({ width: 320, height: 680 });
   await page.goto(`/app#/p/${p.id}/runs/${run.run_id}`);
-  // exactly one Mote while running: searching, in the banner, next to the run's progress text
+  // exactly one Mote while running: listening, in the banner, next to the run's progress text
   await expect(page.locator('.mote')).toHaveCount(1);
   const banner = page.locator('.mote').locator('xpath=..');
   await expect(banner).toContainText(`Run #${run.run_number}`);
-  await expect(page.locator('.mote svg')).toHaveAttribute('data-pose', 'search');
-  await expect(page.locator('.mote')).toHaveAttribute('data-motion', 'flutter');
+  const icon = page.locator('.mote svg');
+  const cancel = banner.getByRole('button', { name: 'Cancel' });
+  const [bannerBox, iconBox, cancelBox] = await Promise.all([banner.boundingBox(), icon.boundingBox(), cancel.boundingBox()]);
+  expect(iconBox!.x).toBeGreaterThan(bannerBox!.x);
+  expect(cancelBox!.x + cancelBox!.width).toBeLessThan(bannerBox!.x + bannerBox!.width);
+  expect(cancelBox!.height).toBeGreaterThanOrEqual(44);
+  await expect(icon.locator('[data-part="scene-prop"]')).toHaveCount(1);
+  await expect(icon.locator('[data-part="magnifier"]')).toHaveCount(0);
+  await expect(page.locator('.mote svg')).toHaveAttribute('data-pose', 'radar');
+  await expect(page.locator('.mote')).toHaveAttribute('data-motion', 'listen');
   await expect(page.getByTestId('run-mote')).toHaveCount(0);
 
   phase = 'done';
@@ -84,4 +91,19 @@ test('reduced motion: Mote is still shown, but nothing moves', async ({ browser 
   await expect(wing).toHaveCount(1);
   expect(await wing.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   await ctx.close();
+});
+
+test('mobile: project setup, snapshot and filtered empties each show their own artwork', async ({ page, request }) => {
+  const p = await (await request.post('/api/projects', { data: { name: 'Pose Co', target_domain: 'pose.test', brand_terms: ['Pose Co'] } })).json();
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto(`/app#/p/${p.id}`);
+  await expect(page.locator('.mote svg')).toHaveAttribute('data-pose', 'questions');
+  const question = await request.post(`/api/projects/${p.id}/questions`, { data: { items: [{ text: 'Which tool monitors AI answers?' }] } });
+  expect(question.ok()).toBeTruthy();
+  await page.reload();
+  await expect(page.locator('.mote svg')).toHaveAttribute('data-pose', 'snapshot');
+  await page.getByRole('combobox', { name: 'Web search filter' }).click();
+  await page.getByRole('option', { name: 'Web search on' }).click();
+  await expect(page.locator('.mote svg:not([data-leaving])')).toHaveAttribute('data-pose', 'filter');
+  await expect(page.locator('.mote svg')).toHaveCount(1);
 });

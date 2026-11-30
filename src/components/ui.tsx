@@ -168,10 +168,9 @@ export function Tabs({ items, active }: { items: { key: string; label: ReactNode
 
 export const Spinner = ({ className }: { className?: string }) => <CossSpinner className={cn('text-muted-foreground', className)} />;
 export const Loading = ({ label = 'Loading…' }: { label?: string }) => <div className="flex items-center gap-2 py-12 text-muted-foreground"><Spinner /> {label}</div>;
-/** Empty state. Shows Mote (sad by default; think for "do this first", sleep for quiet) with a gentle bob and blink,
- *  decorative next to the title. Pass `media` to replace it or `mote={false}` to hide it. */
-export function Empty({ title, children, action, media, mote = 'sad' }: { title: string; children?: ReactNode; action?: ReactNode; media?: ReactNode; mote?: MotePose | false }) {
-  const art = media ?? (mote ? <Mote pose={mote} size={96} motion={['bob', 'blink']} /> : null);
+/** Empty state. Opt into an illustration specific to this screen; no generic repeated default. */
+export function Empty({ title, children, action, media, mote }: { title: string; children?: ReactNode; action?: ReactNode; media?: ReactNode; mote?: MotePose | false }) {
+  const art = media ?? (mote ? <Mote pose={mote} size={96} motion={mote === 'sleep' ? ['breathe'] : ['bob', 'blink']} /> : null);
   return (
     <CossEmpty>
       <EmptyHeader>{art && <EmptyMedia>{art}</EmptyMedia>}<EmptyTitle>{title}</EmptyTitle>{children && <EmptyDescription>{children}</EmptyDescription>}</EmptyHeader>

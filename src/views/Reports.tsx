@@ -66,7 +66,7 @@ function Digest({ id }: { id: string }) {
   const [days, setDays] = useState(7);
   const { data: d, loading } = useApi<any>(`/projects/${id}/reports/digest?days=${days}`);
   if (!d) return loading ? <Loading /> : null;
-  if (d.empty) return <Empty title="No finished runs yet" />;
+  if (d.empty) return <Empty title="No finished runs yet" mote="archive" />;
   const df = d.diff;
   return (
     <>
@@ -128,7 +128,7 @@ function Diff({ id, route }: { id: string; route: Route }) {
         →
         <Select value={b || d?.b || ''} onChange={(e) => setQuery({ b: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.number ?? r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
       </div>
-      {!d ? (loading ? <Loading /> : null) : d.empty ? <Empty title="Need two finished runs to compare" mote="think" /> : (
+      {!d ? (loading ? <Loading /> : null) : d.empty ? <Empty title="Need two finished runs to compare" mote="compare" /> : (
         <>
           <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-4">
             <Kpi label="Visibility" value={`${pct(d.before.visibility)} → ${pct(d.after.visibility)}`} sub={<Delta a={d.before.visibility} b={d.after.visibility} />} />
@@ -181,7 +181,7 @@ function HeadToHead({ id, project, fq, route }: { id: string; project: any; fq: 
   const comp = route.query.get('competitor') || project.competitor_terms[0]?.name || '';
   const { data, loading } = useApi<any>(comp ? `/projects/${id}/reports/head-to-head${fq({ competitor: comp })}` : null);
   const [bucket, setBucket] = useState('');
-  if (!project.competitor_terms.length) return <Empty title="Add competitors first" mote="think" action={<a href={href('p', id, 'settings')}>Project settings</a>} />;
+  if (!project.competitor_terms.length) return <Empty title="Add competitors first" mote="rivals" action={<a href={href('p', id, 'settings')}>Project settings</a>} />;
   const labels: Record<string, string> = { only_them: `Only ${comp}`, only_you: `Only ${project.name}`, both: 'Both', neither: 'Neither' };
   const rows = (data?.rows || []).filter((r: any) => !bucket || r.bucket === bucket);
   return (
@@ -216,7 +216,7 @@ function HeadToHead({ id, project, fq, route }: { id: string; project: any; fq: 
 function CompetitorTrends({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/competitor-trend${fq()}`);
   if (!data) return loading ? <Loading /> : null;
-  if (data.runs.length < 1) return <Empty title="No runs yet" />;
+  if (data.runs.length < 1) return <Empty title="No runs yet" mote="history" />;
   const series = data.names.map((n: string, i: number) => ({ name: n, bold: i === 0, color: SERIES[i % SERIES.length], points: data.runs.map((r: any) => ({ x: `#${r.id} ${fmtDay(r.created_at)}`, y: r.share[n] ?? null })) }));
   const last = data.runs[data.runs.length - 1];
   return (
@@ -233,7 +233,7 @@ function CompetitorTrends({ id, fq }: { id: string; fq: (e?: any) => string }) {
 function ModelHeatmap({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/heatmap${fq()}`);
   if (!data) return loading ? <Loading /> : null;
-  if (!data.runs.length) return <Empty title="No runs yet" />;
+  if (!data.runs.length) return <Empty title="No runs yet" mote="grid" />;
   const byRun = Object.fromEntries(data.runs.map((r: any) => [String(r.id), r]));
   return (
     <>
@@ -284,7 +284,7 @@ function Positions({ id, fq, names }: { id: string; fq: (e?: any) => string; nam
 function WebCompare({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/web-compare${fq()}`);
   if (!data) return loading ? <Loading /> : null;
-  if (!data.on.cells || !data.off.cells) return <Empty title="Run both kinds" mote="think">This report compares runs with web search off (training data) and on (live web). You have {data.off.cells ? 'off' : 'no off'} and {data.on.cells ? 'on' : 'no on'} runs so far.</Empty>;
+  if (!data.on.cells || !data.off.cells) return <Empty title="Run both kinds" mote="toggle">This report compares runs with web search off (training data) and on (live web). You have {data.off.cells ? 'off' : 'no off'} and {data.on.cells ? 'on' : 'no on'} runs so far.</Empty>;
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-3">
@@ -312,7 +312,7 @@ function WebCompare({ id, fq }: { id: string; fq: (e?: any) => string }) {
 function Citations({ id, fq, project }: { id: string; fq: (e?: any) => string; project: any }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/citations${fq()}`);
   if (!data) return loading ? <Loading /> : null;
-  if (!data.answers) return <Empty title="No web-search runs yet">Run with web search on to see which sources AI assistants cite.</Empty>;
+  if (!data.answers) return <Empty title="No web-search runs yet" mote="source">Run with web search on to see which sources AI assistants cite.</Empty>;
   const dom = (d: string) => <span className="inline-flex items-center gap-1.5"><img src={favicon('https://' + d)} alt="" className="size-4 rounded-sm" loading="lazy" />{d}</span>;
   return (
     <>
@@ -361,7 +361,7 @@ function Citations({ id, fq, project }: { id: string; fq: (e?: any) => string; p
 function Framing({ id, fq }: { id: string; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/framing${fq()}`);
   if (!data) return loading ? <Loading /> : null;
-  if (!data.mentioned) return <Empty title="No AI-scored mentions yet">Turn on AI scoring in Settings (on by default) and run, or score existing answers from the AI insights tab.</Empty>;
+  if (!data.mentioned) return <Empty title="No AI-scored mentions yet" mote="insights">Turn on AI scoring in Settings (on by default) and run, or score existing answers from the AI insights tab.</Empty>;
   const sc = { positive: '#2f7d5b', neutral: '#b9bfb9', mixed: '#d39a46', negative: '#b43c32' } as any;
   return (
     <>

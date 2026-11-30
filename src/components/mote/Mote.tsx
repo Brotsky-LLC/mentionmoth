@@ -1,8 +1,7 @@
 'use client';
 // Mote, the MentionMoth mascot. Renders the kit's artwork (poses.generated.ts) unchanged, inline, so its named
 // groups can be animated. Rules for use:
-//   - Only for onboarding / first empty state (hello), a check that is actually running (search) and a finished
-//     check that actually found a mention (found). hover, think and sleep are available but unused.
+//   - Each placement gets its own pose and optional prop. Save animation for purposeful moments.
 //   - Never for errors, never as the only way a state is shown: keep the status text next to it.
 //   - Decorative by default (aria-hidden). Pass `label` only when no adjacent text says the same thing.
 // Motion (subtle, borrowed from the kit's mote-animated.svg) is opt-in and off under prefers-reduced-motion.
@@ -11,7 +10,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { MOTE_POSES, type MotePose } from './poses.generated';
 
 export type { MotePose };
-export type MoteMotion = 'bob' | 'flutter' | 'blink' | 'wave';
+export type MoteMotion = 'bob' | 'flutter' | 'blink' | 'wave' | 'listen' | 'breathe';
 
 /** Prefix every id (and references to it) so several inline SVGs can share a document; keep the part name. */
 export function prefixIds(markup: string, prefix: string) {
