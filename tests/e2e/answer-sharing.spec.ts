@@ -26,16 +26,17 @@ test('an answer starts private, can be deliberately published and copied, and ca
     await expect(dialog.getByText('Off. No public link exists for this answer.')).toBeVisible();
     const privateLink = dialog.getByRole('textbox', { name: 'Private answer link' });
     await expect(privateLink).toHaveValue(new URL(privatePath, page.url()).toString());
-    await dialog.getByRole('button', { name: 'Copy private answer link' }).click();
+    // Verify keyboard activation at phone width, including the confirmation actions.
+    await dialog.getByRole('button', { name: 'Copy private answer link' }).press('Enter');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await privateLink.inputValue());
-    await dialog.getByRole('button', { name: 'Create public link' }).click();
+    await dialog.getByRole('button', { name: 'Create public link' }).press('Enter');
     await expect(dialog.getByText(/Review the question and answer for anything sensitive/)).toBeVisible();
     expect(await (await request.get(endpoint)).json()).toMatchObject({ visibility: 'private' });
-    await dialog.getByRole('button', { name: 'Publish to anyone with the link' }).click();
+    await dialog.getByRole('button', { name: 'Publish to anyone with the link' }).press('Enter');
     const publicLink = dialog.getByRole('textbox', { name: 'Public answer link' });
     await expect(publicLink).toHaveValue(/\/s\/answer\/[A-Za-z0-9_-]{32}$/);
     const url = await publicLink.inputValue();
-    await dialog.getByRole('button', { name: 'Copy public answer link' }).click();
+    await dialog.getByRole('button', { name: 'Copy public answer link' }).press('Enter');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
 
     const viewer = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
@@ -54,9 +55,9 @@ test('an answer starts private, can be deliberately published and copied, and ca
       await expect(signedOut.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
       expect((await request.get(new URL('/s/answer/' + 'A'.repeat(32), url).toString())).status()).toBe(404);
 
-      await dialog.getByRole('button', { name: 'Revoke public link' }).click();
+      await dialog.getByRole('button', { name: 'Revoke public link' }).press('Enter');
       await expect(publicLink).toHaveValue(url);
-      await dialog.getByRole('button', { name: 'Revoke for everyone' }).click();
+      await dialog.getByRole('button', { name: 'Revoke for everyone' }).press('Enter');
       await expect(dialog.getByText('Off. No public link exists for this answer.')).toBeVisible();
       expect((await signedOut.reload())?.status()).toBe(404);
       await page.keyboard.press('Escape');
