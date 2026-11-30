@@ -4,7 +4,8 @@ import { currentAccess } from '../../../lib/currentAccess';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 300;
+// Runs keep working after the response through waitUntil (lib/background.js), up to this limit.
+export const maxDuration = 800;
 
 const handle = async (req: Request) => {
   if (new URL(req.url).pathname !== '/api/health') {
