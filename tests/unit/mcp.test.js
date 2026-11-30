@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { db, makeProject, makeQuestion } from './helpers';
 import { authenticate, createCredential, revokeCredential } from '../../lib/mcp/credentials';
 import { citationLinks, dateWindow, evidence, questionList, visibility } from '../../lib/mcp/reports';
+import { addDraftQuestion, createProject, normalizeDomain, updateProjectDescription } from '../../lib/mcp/actions';
 import { handleMcp } from '../../lib/mcp/server';
 
 describe('read-only MCP credentials', () => {
@@ -10,13 +11,13 @@ describe('read-only MCP credentials', () => {
     const q = await makeProject();
     const grant = await createCredential({ label: 'Synthetic test client', projectIds: [p, q, p], days: 3 });
     const auth = 'Bearer ' + grant.token;
-    expect(await authenticate(auth)).toEqual([p, q]);
+    expect(await authenticate(auth)).toEqual({ tokenId: grant.id, projectIds: [p, q], canCreateProjects: false, canEditProjects: false });
     const stored = await db.prepare('SELECT token_hash FROM mcp_read_tokens WHERE id=?').get(grant.id);
     expect(stored.token_hash).toMatch(/^[a-f0-9]{64}$/);
     expect(JSON.stringify(stored)).not.toContain(grant.token);
     expect(await authenticate('Bearer mm_mcp_' + 'a'.repeat(43))).toBeNull();
     await db.prepare('DELETE FROM projects WHERE id=?').run(q);
-    expect(await authenticate(auth)).toEqual([p]);
+    expect((await authenticate(auth))?.projectIds).toEqual([p]);
     expect(await revokeCredential(grant.id)).toBe(true);
     expect(await revokeCredential(grant.id)).toBe(false);
     expect(await authenticate(auth)).toBeNull();
@@ -100,5 +101,72 @@ describe('read-only MCP reporting', () => {
     const older = await evidence(p, dates, { limit: 1, beforeId: recent.nextCursor });
     expect(older.items[0].id).toBe(first);
     expect(older.nextCursor).toBeNull();
+  });
+});
+
+describe('MCP write scope', () => {
+  test('the separate write switch hides all write tools even from write credentials', async () => {
+    const g = await createCredential({ label: 'Writer hidden', projectIds: [], days: 1, canCreateProjects: true, canEditProjects: true });
+    const previous = process.env.MM_MCP_ENABLED;
+    const writes = process.env.MM_MCP_WRITE_ENABLED;
+    try {
+      process.env.MM_MCP_ENABLED = 'true';
+      delete process.env.MM_MCP_WRITE_ENABLED;
+      const result = await handleMcp(new Request('https://test.example/api/mcp', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + g.token, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+      }));
+      expect(result.status).toBe(200);
+      expect((await result.json()).result.tools.map(t => t.name).sort())
+        .toEqual(['get_visibility_report', 'list_projects', 'list_report_evidence', 'list_tracked_questions']);
+    } finally {
+      if (previous === undefined) delete process.env.MM_MCP_ENABLED;
+      else process.env.MM_MCP_ENABLED = previous;
+      if (writes === undefined) delete process.env.MM_MCP_WRITE_ENABLED;
+      else process.env.MM_MCP_WRITE_ENABLED = writes;
+    }
+  });
+
+  test('normalizes bounded website hostnames, not URLs', () => {
+    expect(normalizeDomain(' Example.COM. ')).toBe('example.com');
+    for (const value of ['localhost', '127.0.0.1', 'example.com:443', 'https://example.com', 'example.com/path', 'x..com', '-x.com']) {
+      expect(() => normalizeDomain(value)).toThrow('hostname');
+    }
+  });
+
+  test('creation atomically grants only the new project and retries are safe', async () => {
+    const existing = await makeProject();
+    const writer = await createCredential({ label: 'Creator', projectIds: [], days: 1, canCreateProjects: true });
+    const input = { name: 'Scoped fixture', domain: 'scoped.example', description: '', requestKey: 'seed-key-1' };
+    expect((await authenticate('Bearer ' + writer.token))?.projectIds).toEqual([]);
+    const results = await Promise.all([createProject(writer.id, input), createProject(writer.id, input)]);
+    const created = results.find(r => r.created);
+    expect(results.filter(r => r.created)).toHaveLength(1);
+    expect(results.map(r => r.project.id)).toEqual([created.project.id, created.project.id]);
+    expect((await authenticate('Bearer ' + writer.token))?.projectIds).toEqual([created.project.id]);
+    expect(created.project.id).not.toBe(existing);
+    expect(await db.prepare('SELECT schedule, alerts FROM projects WHERE id=?').get(created.project.id))
+      .toEqual({ schedule: '{}', alerts: '{}' });
+    await expect(createProject(writer.id, { ...input, name: 'Different' })).rejects.toThrow('different');
+    await expect(addDraftQuestion(writer.id, { projectId: created.project.id, text: 'A' })).rejects.toThrow('cannot');
+    await db.prepare('DELETE FROM projects WHERE id=?').run(created.project.id);
+    await expect(createProject(writer.id, input)).rejects.toThrow('not available');
+  });
+
+  test('edit access is project-specific, inactive by default, and revocable', async () => {
+    const granted = await makeProject();
+    const other = await makeProject();
+    const writer = await createCredential({ label: 'Editor', projectIds: [granted], days: 1, canEditProjects: true });
+    const args = { projectId: granted, text: 'Which tools can help?' };
+    await expect(addDraftQuestion(writer.id, { ...args, projectId: other })).rejects.toThrow('not available');
+    await expect(updateProjectDescription(writer.id, { projectId: other, description: 'Blocked' })).rejects.toThrow('not available');
+    const first = await addDraftQuestion(writer.id, args);
+    expect(first).toMatchObject({ created: true, question: { active: false, text: args.text } });
+    expect(await addDraftQuestion(writer.id, args)).toEqual({ ...first, created: false });
+    expect(await updateProjectDescription(writer.id, { projectId: granted, description: 'New description' }))
+      .toMatchObject({ id: granted, description: 'New description' });
+    await revokeCredential(writer.id);
+    await expect(addDraftQuestion(writer.id, args)).rejects.toThrow('cannot');
   });
 });
