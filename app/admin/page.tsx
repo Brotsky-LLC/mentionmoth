@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 // Admins only (lib/access.js decide()). Everyone else gets a plain 404: the page doesn't advertise itself.
 export default async function AdminPage() {
   const access = await currentAccess();
-  if (!access.ok || !access.admin) notFound();
+  const hosted = Boolean(process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_TARGET_ENV);
+  if (!access.ok || !access.admin || (hosted && access.local)) notFound();
   return <AdminMount me={access.email || 'local'} freeQuotaEnabled={!!access.orgId} />;
 }
