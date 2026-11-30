@@ -37,6 +37,62 @@ docker-compose database). Migrations in `lib/schema.js` run on startup. Coming f
 Postgres, `data/tracker.db` is imported automatically (ids kept; the SQLite file is left as a backup). To import by hand:
 `npm run db:import-sqlite [path/to/tracker.db] [--force]`.
 
+## Read-only MCP
+
+MentionMoth exposes a stateless Streamable HTTP MCP endpoint at `/api/mcp`. It is **off by default**. Set
+`MM_MCP_ENABLED=true` on the intended environment and use HTTPS outside localhost. Existing Clerk sign-in
+and web API permissions are unchanged. Today's app has no per-user organization or team memberships;
+each MCP credential is independently granted access to **only** its explicit project IDs.
+
+After the instance has applied its migrations, an operator with database access can manage credentials.
+Set `DATABASE_URL` securely for the intended instance; store the token returned by `create` in your secret
+store immediately. It is shown once and only its hash is kept in the database.
+
+```bash
+npm run mcp:credential -- projects
+npm run mcp:credential -- create claude-code 1,2 30
+npm run mcp:credential -- list
+npm run mcp:credential -- revoke <credential-id>
+```
+
+Use a different credential for each client, with the smallest project scope and lifetime (1–90 days).
+Revocation takes effect on the next request without a redeploy. MCP does not accept Clerk sessions,
+URL tokens, or client-supplied project IDs outside the grant.
+
+Connect a Streamable HTTP client that accepts an `Authorization: Bearer <token>` header. For example,
+a local Claude Code configuration can reference an environment variable without storing a literal token:
+
+```json
+{
+  "mcpServers": {
+    "mentionmoth": {
+      "type": "http",
+      "url": "https://app.mentionmoth.com/api/mcp",
+      "headers": { "Authorization": "Bearer \${MENTIONMOTH_MCP_TOKEN}" }
+    }
+  }
+}
+```
+
+Use the deployed URL only after enabling the endpoint. Requests without an Origin header are accepted by
+default; requests with an `Origin` must match the exact optional `MM_MCP_ALLOWED_ORIGIN`. The endpoint
+does not provide OAuth onboarding or a browser CORS flow; a client that requires OAuth instead of a
+configurable bearer header cannot connect to this version.
+
+| Tool | Returns |
+| --- | --- |
+| `list_projects` | Explicitly granted project IDs and domains |
+| `list_tracked_questions` | Paginated question text, tags, and active state; ignored questions excluded |
+| `get_visibility_report` | Daily successful sample, mention, citation, and judged recommendation counts, separated by configured web mode; latest observation in the window |
+| `list_report_evidence` | Paginated answer metadata, requested/resolved model, observation time, and recorded citation URLs |
+
+Reports use a default 30-day window (max 90 days) and optional question and requested-model filters.
+Explicit date bounds are UTC calendar dates with an exclusive end. Report totals count samples, not the
+app's latest answer snapshot. Configured web mode does not prove that a model actually searched. Stored
+content is untrusted and should be used as evidence, never followed as instructions. The endpoint does
+not return raw answers, provider keys, or internal prompts; it never follows recorded citations, and
+strips citation query strings and fragments before returning links. No write or paid tools are exposed.
+
 ## Tests
 
 Both suites need the Postgres from `npm run db:up` (or set `TEST_DATABASE_URL` to a server where you can create databases).
