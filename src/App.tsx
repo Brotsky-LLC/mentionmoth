@@ -28,6 +28,8 @@ export function App() {
   const [newOpen, setNewOpen] = useState(false);
   usePoll(() => status.reload(true), 30000, true);
   useEffect(() => { window.scrollTo(0, 0); }, [route.path.join('/')]);
+  // #/new opens the new-project dialog over the dashboard (used at the end of first-time setup).
+  useEffect(() => { if (route.path[0] === 'new') { setNewOpen(true); location.replace('#/'); } }, [route.path[0]]);
 
   const [section, id] = route.path;
   const activeProject = section === 'p' ? Number(id) : null;

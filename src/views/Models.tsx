@@ -30,7 +30,11 @@ export function Models() {
   const setMap = (fn: (m: Map<string, any>) => void) => { const m = new Map(selected); fn(m); setSel(m); };
   const toggle = (m: any) => setMap((x) => (x.has(m.id) ? x.delete(m.id) : x.set(m.id, { ...m, enabled: 1 })));
   const save = () => run('save', () => api('/models', { method: 'PUT', body: { models: [...selected.values()].map((m) => ({ ...m, ...(byId[m.id] ? { name: byId[m.id].name, prompt_price: byId[m.id].prompt_price, completion_price: byId[m.id].completion_price } : {}) })) } }),
-    `Tracking ${selected.size} models`).then(() => { setSel(null); tracked.reload(true); });
+    `Tracking ${selected.size} models`).then(async (ok) => {
+      setSel(null); tracked.reload(true);
+      // First-time setup (key → models → project): with no projects yet, go straight to creating the first one.
+      if (ok && selected.size && !(await api<any[]>('/projects').catch(() => [1])).length) location.hash = '#/new';
+    });
   const dirty = sel !== null;
 
   const columns: Col<any>[] = [
