@@ -50,7 +50,7 @@ export function App({ admin = false }: { admin?: boolean }) {
   let page;
   if (!status.data && status.loading) page = <Loading />;
   else if (needsKey) page = <AppSettings firstRun />;
-  else if (section === 'p' && id) page = <ProjectPage key={id} id={id} route={route} />;
+  else if (section === 'p' && id) page = <ProjectPage key={id} id={id} route={route} admin={admin} />;
   else if (section === 'models') page = <Models />;
   else if (section === 'settings') page = <AppSettings />;
   else if (section === 'plans') page = <div className="max-w-[1100px]"><PlansAndUsage quota={status.data?.free_quota} /></div>;
