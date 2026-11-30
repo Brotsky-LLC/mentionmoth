@@ -1,6 +1,7 @@
 import { useLive } from './lib/realtime';
 import { MothMark } from './components/MothLogo';
 import { AccountButton } from './components/AccountButton';
+import { ThemeToggle } from './components/ThemeToggle';
 import { useEffect, useState } from 'react';
 import { Bell, Boxes, FolderKanban, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react';
 import {
@@ -127,6 +128,7 @@ export function App({ admin = false }: { admin?: boolean }) {
             <SidebarTrigger />
             <Separator orientation="vertical" className="h-4" />
             <span className="truncate text-muted-foreground text-sm">{heading}</span>
+            <ThemeToggle className="ms-auto" />
           </header>
           <main className="print-page min-w-0 px-6 pt-6 pb-16 lg:px-8">{page}</main>
         </SidebarInset>

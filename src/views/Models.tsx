@@ -77,7 +77,7 @@ export function Models() {
                 className="flex flex-col items-start gap-1 rounded-xl border border-border bg-card p-3 text-left text-sm transition-colors hover:border-ring disabled:opacity-50">
                 <span className="flex w-full items-center justify-between gap-2 font-medium">
                   <span className="inline-flex items-center gap-1"><Plus className="size-3.5" />Add {set.label.toLowerCase()}</span>
-                  {added ? <Pill tone="ok">added</Pill> : <span className="text-muted-foreground text-xs">{ms.length} models</span>}
+                  {added ? <Pill tone="ok">added</Pill> : <span className="text-muted-foreground text-xs">{ms.length} {ms.length === 1 ? "model" : "models"}</span>}
                 </span>
                 <span className="text-muted-foreground text-xs">{set.blurb}</span>
                 <span className="mt-auto pt-1 text-xs tabular-nums">
