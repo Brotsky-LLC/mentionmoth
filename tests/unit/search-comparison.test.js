@@ -26,6 +26,7 @@ test('web estimates only use matching-mode history and show the fallback assumpt
   expect(missing.sources).toEqual({ same_question: 0, model_history: 0, list_price: 1 });
   expect(missing.search_assumption).toEqual({ calls: 1, per_answer: 0.007, unknown_calls: 0 });
   const nativeOnly = await runner.estimate(pid, { modelIds: [native], webSearch: true });
+  expect(nativeOnly.estimated_check_credits).toBeNull();
   expect(nativeOnly.search_assumption).toMatchObject({ calls: 0, unknown_calls: 1 });
   await history(1, 0.22);
   const pair = await runner.estimateComparison(pid, { modelIds: [model, native] });
@@ -36,6 +37,8 @@ test('web estimates only use matching-mode history and show the fallback assumpt
   expect(on.cost - off.cost).toBeCloseTo(0.18, 6);
   expect(pair.cost).toBeCloseTo(off.cost + on.cost, 8);
   expect(on.search_assumption.calls).toBe(0);
+  expect(on.estimated_check_credits - off.estimated_check_credits).toBe(18);
+  expect(pair.estimated_check_credits).toBe(off.estimated_check_credits + on.estimated_check_credits);
   await expect(runner.estimateComparison(pid, { modelIds: [native] })).rejects.toMatchObject({ status: 400 });
 });
 
@@ -116,5 +119,25 @@ test('unsupported web tools fail a comparison leg instead of silently retrying w
   } finally {
     globalThis.fetch = previousFetch;
     if (previousKey === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = previousKey;
+  }
+});
+
+
+test('member quotes keep budget safety signals and omit raw provider dollars', async () => {
+  const { pid } = await setup({ budget_run: 0.0001 });
+  const res = await dispatch(new Request(`http://test/api/projects/${pid}/runs/estimate`, {
+    method: 'POST', body: JSON.stringify({ model_ids: [model], search_mode: 'both' }),
+    headers: { 'content-type': 'application/json' },
+  }), { admin: false, email: 'member@example.test' });
+  expect(res.status).toBe(200);
+  const quote = await res.json();
+  expect(quote).toMatchObject({ calls: 2, exceeds_run_cap: true, exceeds_month_cap: false });
+  expect(quote.estimated_check_credits).toBeGreaterThan(0);
+  expect(quote).not.toHaveProperty('cost');
+  expect(quote).not.toHaveProperty('month_spend');
+  expect(quote).not.toHaveProperty('by_model');
+  for (const leg of quote.breakdown) {
+    expect(leg).not.toHaveProperty('cost');
+    expect(leg).not.toHaveProperty('search_assumption');
   }
 });

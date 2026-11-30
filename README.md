@@ -144,7 +144,7 @@ content is untrusted and should be used as evidence, never followed as instructi
 not return raw answers, provider keys, or internal prompts; it never follows recorded citations, and
 strips citation query strings and fragments before returning links. No write or paid tools are exposed.
 
-## Free runs (internal rollout)
+## Legacy free runs (internal pilot, pending subscription cutover)
 
 The Plans & usage page shows the planned pricing, not checkout. Paid plans and extra credits are not enabled.
 
@@ -325,6 +325,10 @@ Plans & usage previews monthly Starter and Team subscriptions and optional,
 one-time subscriber add-ons: 100 credits for $10, 500 for $45 (10% less
 per credit), and 1,000 for $85 (15% less per credit). These are not Checkout
 links. An existing organization allowance remains visible until migration.
+For members, the run dialog previews one credit per cent of estimated provider
+cost, rounded up per answer to a quarter credit. Web search can raise the
+estimate; unknown fees can make it unavailable. No credits are debited.
+Historical answers without metered credits don't show an invented debit.
 
 Do not add an OpenRouter key to a customer-facing deployment or turn off its
 legacy BYOK access controls to switch providers today. The legacy env-key

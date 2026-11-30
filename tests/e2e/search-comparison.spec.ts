@@ -136,7 +136,7 @@ test('a member quote displays only metered check credits and never provider doll
   await page.route('**/api/status', (route) => route.fulfill({ json: { ...status, can_view_provider_costs: false } }));
   await page.route('**/api/models', (route) => route.fulfill({ json: [{ id: 'fixture/model', name: 'Test model', enabled: 1 }] }));
   await page.route(`**/api/projects/${id}/runs/estimate`, (route) => route.fulfill({
-    json: { calls: 1, questions: 1, models: 1, personas: 1, samples: 1, cost: 5.43, check_credits: creditQuote },
+    json: { calls: 1, questions: 1, models: 1, personas: 1, samples: 1, cost: 5.43, estimated_check_credits: creditQuote },
   }));
   await page.goto(`/app#/p/${id}`);
   await page.getByRole('button', { name: 'Run questions', exact: true }).first().click();

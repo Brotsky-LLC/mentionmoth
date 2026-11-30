@@ -70,8 +70,8 @@ export function RunModal({ open, onClose, project, onStarted, comparisonModelId 
   const both = search === 'both';
   const allowances = both ? 2 : 1;
   const shortQuota = quota && quota.remaining < allowances;
-  const overRun = est && p.budget_run > 0 && (est.breakdown || [est]).some((r: any) => r.cost > p.budget_run);
-  const overMonth = est && p.budget_month > 0 && est.month_spend + est.cost > p.budget_month;
+  const overRun = !!est?.exceeds_run_cap;
+  const overMonth = !!est?.exceeds_month_cap;
   const start = async () => {
     setStarting(true);
     if (priorRequest.current?.payload !== requestPayload) priorRequest.current = { payload: requestPayload, id: crypto.randomUUID() };
@@ -98,10 +98,11 @@ export function RunModal({ open, onClose, project, onStarted, comparisonModelId 
       footer={<>
         <span className="mr-auto self-center text-xs text-muted-foreground">
           {est ? <span data-testid="run-estimate">
-            {est.calls} calls ({est.questions} q × {est.models} models{est.personas > 1 ? ` × ${est.personas} personas` : ''}{est.samples > 1 ? ` × ${est.samples} samples` : ''}{both ? ' × 2 runs' : ''}) · {canViewProviderCosts || est.check_credits != null ? 'est. ~' : ''}{usageDisplay(canViewProviderCosts, est.cost, est.check_credits)}
+            {est.calls} calls ({est.questions} q × {est.models} models{est.personas > 1 ? ` × ${est.personas} personas` : ''}{est.samples > 1 ? ` × ${est.samples} samples` : ''}{both ? ' × 2 runs' : ''}) · {canViewProviderCosts || est.estimated_check_credits != null ? 'est. ~' : ''}{usageDisplay(canViewProviderCosts, est.cost, est.estimated_check_credits)}
+            {!canViewProviderCosts && est.estimated_check_credits != null && <span className="block">Preview estimate. No credits are charged.</span>}
             {est.tokens ? ` · ~${Math.round(est.tokens).toLocaleString()} tokens` : ''}
             {both ? est.breakdown.map((r: any) => <span key={r.mode} className="block" data-testid={`run-estimate-${r.mode}`}>
-              <strong>{r.mode === 'on' ? 'Web search' : 'No web search'}</strong>: {r.calls} calls · {usageDisplay(canViewProviderCosts, r.cost, r.check_credits)}
+              <strong>{r.mode === 'on' ? 'Web search' : 'No web search'}</strong>: {r.calls} calls · {canViewProviderCosts || r.estimated_check_credits != null ? '~' : ''}{usageDisplay(canViewProviderCosts, r.cost, r.estimated_check_credits)}
               {canViewProviderCosts && <EstimateSource estimate={r} />}
             </span>) : canViewProviderCosts && <EstimateSource estimate={est} />}
           </span> : <span role="status">{modelLoadError || estErr || (modelIds.length || comparisonModelId ? 'Updating estimate…' : 'Select at least one model.')}</span>}
