@@ -249,3 +249,9 @@ docker-compose.yml   local Postgres
 
 Data lives in Postgres (Docker volume `pgdata`); back it up with `docker exec mentionmoth-db pg_dump -U mentionmoth mentionmoth > backup.sql`.
 Screenshots stay in `data/screenshots`, which is ignored by git.
+
+### Export data for AI analysis
+
+Platform administrators can use **Export project for AI** on a project or **Admin → Export all projects for AI** for the entire instance, including archived projects. The download contains a guide, a versioned manifest with dataset counts, and JSON Lines files for project context, prompts/questions, runs, model answers with citations and costs, insights, actions, and action notes. Existing CSV and project-template exports are unchanged.
+
+These are downloadable snapshots, not backups or public links. Credentials, user accounts, billing internals, raw provider errors, shared-report tokens, and unrelated feedback stay out. The export also redacts common credential patterns in text, but cannot know which prompts, answer text, or notes are confidential. Review the archive and only upload it to an AI service you are authorized to use. For very large exports or slow connections, try downloading project by project.

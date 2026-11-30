@@ -1,6 +1,7 @@
 'use client';
 // /admin (app/admin/page.tsx checks admin on the server; the API checks again).
 import { ArrowLeft } from 'lucide-react';
+import { AnalysisExportButton } from './components/AnalysisExportButton';
 import { AccountButton } from './components/AccountButton';
 import { ThemeToggle } from './components/ThemeToggle';
 import { MothMark } from './components/MothLogo';
@@ -25,6 +26,13 @@ export default function AdminRoot({ me, freeQuotaEnabled }: { me: string; freeQu
         </header>
         <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
           {freeQuotaEnabled && <FreeQuotaAdmin />}
+          <section aria-label="Analysis export" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
+            <div>
+              <h2 className="font-semibold">Analysis export</h2>
+              <p className="text-sm text-muted-foreground">Download the complete project history as one ZIP.</p>
+            </div>
+            <AnalysisExportButton />
+          </section>
           <AdminUsers me={me} />
         </main>
       </div>
