@@ -8,6 +8,7 @@ import { go, href } from '../lib/router';
 import { cn } from '../lib/cn';
 import { copy, favicon, fmtDate, hostOf, money } from '../lib/format';
 import { wordDiff } from '../lib/markdown';
+import { DebugWithAi } from '../components/DebugWithAi';
 import { ModelPicker, type ModelGroup } from '../components/ModelPicker';
 import { Markdown } from '../components/Markdown';
 import { MothMark } from '../components/MothLogo';
@@ -101,6 +102,10 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
               </Select>
               {cmp && <Button size="sm" variant="ghost" onClick={() => setCmp('')}>Close diff</Button>}
             </div>
+          )}
+          {r.status === 'ok' && r.content?.trim() && (
+            <DebugWithAi project={p.name} question={r.question} answer={r.content}
+              status={r.brand_mentioned == null ? 'unknown' : r.brand_mentioned ? 'mentioned' : 'not-mentioned'} />
           )}
           <Card className="p-5">
             {r.status !== 'ok' ? <pre className="whitespace-pre-wrap font-mono text-xs text-destructive">{r.error}</pre>
