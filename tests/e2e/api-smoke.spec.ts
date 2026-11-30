@@ -130,5 +130,5 @@ test('the cron route needs the cron secret', async ({ request }) => {
   expect((await request.get('/api/cron', { headers: { authorization: 'Bearer wrong' } })).status()).toBe(401);
   const ok = await request.get('/api/cron', { headers: { authorization: 'Bearer e2e-cron-secret' } });
   expect(ok.status()).toBe(200);
-  expect(await ok.json()).toHaveProperty('stale');
+  expect(await ok.json()).toMatchObject({ stale: expect.any(Number), notificationEmail: 'disabled' });
 });

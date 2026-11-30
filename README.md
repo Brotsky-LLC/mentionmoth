@@ -349,9 +349,10 @@ cost, rounded up per answer to a quarter credit. Web search can raise the
 estimate; unknown fees can make it unavailable. No credits are debited.
 Historical answers without metered credits don't show an invented debit.
 
-Do not add an OpenRouter key to a customer-facing deployment or turn off its
-legacy BYOK access controls to switch providers today. The legacy env-key
-fallback is not a subscription or credit gate. For cutover:
+The Vercel runtime ignores the staged shared `OPENROUTER_API_KEY` until the
+paid provider path enforces subscription and credit limits. A distinct legacy
+credential and the local development fallback are unchanged. Do not turn off
+legacy access controls to switch providers today. For cutover:
 
 - Verify that the live catalog belongs to MentionMoth and that the separate
   signed live and sandbox endpoints deliver successfully. Keep all Stripe
@@ -386,3 +387,29 @@ answer estimate: scoring starts at ¼ credit per scored answer and summaries at
 1 credit per run (one per leg of a web comparison). Higher estimated provider
 costs increase either amount in quarter-credit steps. Settings and run
 estimates are previews only until subscription entitlements and debits are live.
+
+### Internal notification email (Resend, opt-in)
+
+MentionMoth's existing alerts still appear in the app. Optionally send one plain
+text digest per hour to one authorized internal mailbox when new in-app
+notifications exist. It includes an alert count and sign-in link, not project
+names, prompts, answers, costs, or notification text. This is not a customer
+subscription, and the feature sends nothing by default.
+
+1. In Resend, verify `mentionmoth.com` or a dedicated sending subdomain under
+   it using the DNS values Resend provides. Create a sending-only API key
+   restricted to that verified domain.
+2. Set `RESEND_API_KEY` as a **Production-only sensitive** server secret in the
+   MentionMoth Vercel project. Set `MM_RESEND_FROM` to the verified sender's
+   bare address and `MM_RESEND_TO` to the one internal mailbox whose owner has
+   agreed to receive these alerts. Verify the existing `CRON_SECRET` is set.
+3. Only when ready for real delivery, set `MM_RESEND_NOTIFICATIONS_ENABLED=true`
+   in Production and deploy. The authenticated cron checks the previous complete
+   UTC hour. It does not backfill older notifications or send from previews.
+   Disable the flag and redeploy to stop future sends.
+
+Cron reports `notificationEmail` as `disabled`, `empty`, `already-claimed`,
+`accepted`, or `failed`. Accepted means Resend accepted the request, not
+that email arrived. Confirm actual delivery in Resend and at the authorized
+mailbox. Ambiguous or failed sends are not retried automatically; alerts stay
+in-app and an hour's digest is durably claimed before sending to avoid duplicates.

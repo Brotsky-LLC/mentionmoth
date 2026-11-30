@@ -63,3 +63,45 @@ describe('secrets never leave the API', () => {
     expect(out.openrouter_key_hint).toBeTruthy();
   });
 });
+
+test('the staged platform key cannot reach OpenRouter on Vercel, even from legacy storage or explicit use', async () => {
+  const vars = ['VERCEL', 'VERCEL_ENV', 'VERCEL_TARGET_ENV'];
+  const original = Object.fromEntries(vars.map((name) => [name, process.env[name]]));
+  const originalFetch = globalThis.fetch;
+  const platform = 'staged-platform-secret-fixture';
+  let providerCalls = 0;
+  try {
+    for (const name of vars) delete process.env[name];
+    process.env.OPENROUTER_API_KEY = platform;
+    const pid = await makeProject();
+    expect(await or.getKey(pid)).toEqual({ key: platform, source: 'env' });
+    globalThis.fetch = async (_url, init) => {
+      providerCalls++;
+      expect(init.headers.Authorization).toBe('Bearer surviving-legacy-fixture');
+      return Response.json({ data: { usage: 0, limit: 1 } });
+    };
+    for (const name of vars) {
+      process.env[name] = name === 'VERCEL' ? '1' : 'production';
+      expect(await or.getKey(pid)).toEqual({ key: null, source: null });
+      await or.keyInfo(platform);
+      delete process.env[name];
+    }
+    process.env.VERCEL = '1';
+    await db.setSetting('openrouter_api_key', platform);
+    await db.prepare('UPDATE projects SET openrouter_api_key=? WHERE id=?').run(platform, pid);
+    expect(await or.getKey(pid)).toEqual({ key: null, source: null });
+    await or.keyInfo();
+    expect(providerCalls).toBe(0);
+
+    await db.setSetting('openrouter_api_key', 'surviving-legacy-fixture');
+    expect(await or.getKey(pid)).toEqual({ key: 'surviving-legacy-fixture', source: 'app' });
+    expect(await or.keyInfo()).toMatchObject({ usage: 0, limit: 1 });
+    expect(providerCalls).toBe(1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const name of vars) {
+      if (original[name] === undefined) delete process.env[name];
+      else process.env[name] = original[name];
+    }
+  }
+});
