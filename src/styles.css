@@ -436,6 +436,9 @@ mark.c { @apply rounded-sm bg-amber-100 px-0.5 text-amber-900 dark:bg-amber-500/
   .report-answer-text { widows: 2; orphans: 2; }
   body:has(.report-document) [data-slot="sidebar"] { display: none !important; }
   body:has(.report-document) [data-slot="sidebar-wrapper"] { display: block !important; }
+  .digest-ai-summary { background: white; border-color: var(--color-violet-200); }
+  .digest-ai-summary h2, .digest-ai-summary .prose-answer { color: var(--color-zinc-900); }
+  .digest-ai-summary h2 svg, .digest-ai-summary .prose-answer a { color: var(--color-violet-700); }
   .no-print { display: none !important; }
   body { background: white; }
   .print-page { padding: 0 !important; }

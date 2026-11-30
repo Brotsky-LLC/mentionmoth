@@ -80,7 +80,7 @@ function Digest({ id }: { id: string }) {
         <Kpi label="Gained / lost" value={df ? <><span className="text-hit">+{df.gained.length}</span> / <span className="text-destructive">−{df.lost.length}</span></> : '—'} sub="question × model cells" />
         <Kpi label="Inaccurate claims" value={d.inaccuracies.length} sub={`${d.broken_links} broken links`} tone={d.inaccuracies.length ? 'down' : null} href={href('p', id, 'reports', 'accuracy')} />
       </div>
-      {d.summary && <Card className="mb-4 border-ai/20 bg-ai-soft/50"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> AI summary of run #{d.latest.number ?? d.latest.id}</span>} /><Markdown md={d.summary} /></Card>}
+      {d.summary && <Card data-testid="digest-ai-summary" className="digest-ai-summary mb-4 border-violet-200 bg-violet-50 dark:border-violet-800 dark:bg-violet-950"><CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles aria-hidden="true" className="size-4 text-violet-700 dark:text-violet-300" /> AI summary of run #{d.latest.number ?? d.latest.id}</span>} /><Markdown md={d.summary} /></Card>}
       {df && (
         <div className="mb-4 grid gap-3.5 xl:grid-cols-2">
           <ChangeList id={id} title="Newly mentioning you" items={df.gained} tone="ok" />
