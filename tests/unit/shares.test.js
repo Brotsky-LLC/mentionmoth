@@ -74,6 +74,32 @@ describe('report share links', () => {
     expect(await shares.publicReport(live.token)).toBeNull(); // links go with their project
   });
 
+  test('private print appendix matches the default-persona snapshot and keeps every sample in scope', async () => {
+    const pid = await seeded();
+    const [q] = await db.prepare('SELECT id FROM questions WHERE project_id=?').all(pid);
+    const hidden = await makeQuestion(pid, 'Ignored question', { ignored: 1 });
+    const stale = await makeQuestion(pid, 'Inactive question', { active: 0 });
+    const run = (await db.prepare("INSERT INTO runs (project_id, status) VALUES (?,'done')").run(pid)).lastInsertRowid;
+    const insert = (qid, sample, persona, content) => db.prepare(`INSERT INTO responses
+      (run_id, project_id, question_id, model_id, sample_idx, persona, status, content)
+      VALUES (?, ?, ?, 'test/share-a', ?, ?, 'ok', ?)`).run(run, pid, qid, sample, persona, content);
+    const long = 'BEGIN ' + 'verbatim answer '.repeat(2000) + 'END';
+    await insert(q.id, 0, '', long);
+    await insert(q.id, 1, '', 'Second sample');
+    await insert(q.id, 0, 'Different persona', 'Excluded persona');
+    await insert(hidden, 0, '', 'Excluded ignored answer');
+    await insert(stale, 0, '', 'Excluded inactive answer');
+    const report = await call('GET', `/projects/${pid}/report`);
+    expect(report.status).toBe(200);
+    const { appendix } = report.body;
+    expect(appendix.questions.map((x) => x.text)).toEqual(['Best widget maker?']);
+    const cell = appendix.questions[0].cells[appendix.models.findIndex((m) => m.id === 'test/share-a')];
+    expect(cell.samples).toBe(2);
+    expect(cell.answers.map((a) => a.content)).toEqual([long, 'Second sample']);
+    const link = await shares.create(pid);
+    expect(await shares.publicReport(link.token)).not.toHaveProperty('appendix');
+  });
+
   test('API routes', async () => {
     const pid = await seeded();
     const created = await call('POST', `/projects/${pid}/shares`, { label: 'Client', days: 30 });

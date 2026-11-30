@@ -1,10 +1,12 @@
 import { fmtDate, fmtDay, pct } from '../lib/format';
 import { Bars, LineChart } from './charts';
 import { Markdown } from './Markdown';
+import { ReportAnswers, type ReportAppendix } from './ReportAnswers';
 
 /** What lib/shares.js reportData() returns: only what the report shows. */
 export type ReportData = {
   generated_at: string;
+  appendix?: ReportAppendix;
   project: { name: string; target_domain: string };
   questions: number;
   models: string[];
@@ -22,7 +24,7 @@ export type ReportData = {
 export function ReportDocument({ data: r }: { data: ReportData }) {
   const k = r.kpis;
   return (
-    <article className="rounded-lg border border-border bg-white p-10 print:border-0 print:p-0 max-sm:p-5">
+    <article className="report-document rounded-lg border border-border p-10 max-sm:p-5">
       <header className="mb-6 border-b border-border pb-4">
         <div className="text-xs uppercase tracking-wider text-muted-foreground">AI visibility report · {fmtDay(r.generated_at)}</div>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">{r.project.name}</h1>
@@ -52,6 +54,7 @@ export function ReportDocument({ data: r }: { data: ReportData }) {
       <footer className="mt-8 border-t border-border pt-3 text-xs text-muted-foreground">
         {r.latest ? <>Latest run #{r.latest.number ?? r.latest.id} · {fmtDate(r.latest.created_at)} · </> : null}Models: {r.models.join(', ')}
       </footer>
+      {r.appendix && <ReportAnswers data={r.appendix} />}
     </article>
   );
 }
