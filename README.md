@@ -242,3 +242,9 @@ docker-compose.yml   local Postgres
 
 Data lives in Postgres (Docker volume `pgdata`); back it up with `docker exec mentionmoth-db pg_dump -U mentionmoth mentionmoth > backup.sql`.
 Screenshots stay in `data/screenshots`, which is ignored by git.
+
+### Organization Stripe environments
+
+Platform admins can search the Clerk organization directory at **Admin → Organization billing** and save **Off**, **Sandbox**, or **Live** for each organization. New organizations default to Off. This does not change Clerk membership, tenant access to app data, or the free BYOK quota. The admin shows only whether mode-specific values are present and have the expected shape, not their values or verified payment readiness.
+
+Use the `STRIPE_SANDBOX_*` and `STRIPE_LIVE_*` server-only settings listed in `.env.example`. Each mode needs its own Stripe key, price IDs, and a separate signing secret when its webhook exists. The unqualified Stripe variable names are not read by this admin. Sandbox can be used in Preview, or for a designated test organization on the Production deployment once payments are implemented. Never add live credentials to Preview. Selecting a mode is a stored preference only: checkout, webhook processing, credit grants, and live activation are not implemented here.
