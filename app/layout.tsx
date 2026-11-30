@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website', siteName: 'MentionMoth', title: 'MentionMoth: know when AI recommends you',
     description: 'Track the questions your buyers ask. See how often AI answers mention your brand, recommend it, or cite your site.',
-    images: [{ url: '/brand/og.png', width: 1200, height: 630 }],
+    // images: app/opengraph-image.tsx (and app/r/[token]/opengraph-image.tsx for shared reports)
   },
   twitter: { card: 'summary_large_image' },
 };
