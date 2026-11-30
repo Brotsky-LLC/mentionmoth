@@ -11,11 +11,14 @@ import { Button, Card, CardHead, Crumbs, Empty, ErrorBox, Loading, Pill, useActi
 
 const statusTone = (s: string) => (s === 'done' || s === 'ok' ? 'ok' : s === 'running' ? 'info' : s === 'pending' ? 'warn' : 'err') as any;
 
+/** Pending reads as a warning at a glance: a solid amber badge, not the faint default tint. */
+export const PENDING_PILL = 'border-warning/45 bg-warning/22 font-medium text-warning-foreground dark:bg-warning/28';
+
 /** An answer's status. Pending answers get the warning tone and the brand moth flapping as a loader. */
 function AnswerStatus({ status, error }: { status: string; error?: string }) {
   return (
-    <Pill tone={statusTone(status)} title={error || ''}>
-      {status === 'pending' && <MothMark tone="current" size={14} loop title={null} className="-ms-0.5" />}
+    <Pill tone={statusTone(status)} title={error || ''} className={status === 'pending' ? PENDING_PILL : undefined}>
+      {status === 'pending' && <MothMark tone="current" size={16} loop title={null} className="-ms-1" />}
       {status}
     </Pill>
   );

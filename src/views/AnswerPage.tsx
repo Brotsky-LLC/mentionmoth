@@ -6,6 +6,8 @@ import { cn } from '../lib/cn';
 import { copy, favicon, fmtDate, hostOf, money } from '../lib/format';
 import { wordDiff } from '../lib/markdown';
 import { Markdown } from '../components/Markdown';
+import { MothMark } from '../components/MothLogo';
+import { PENDING_PILL } from './Runs';
 import { Button, Card, CardHead, Crumbs, ErrorBox, Loading, Pill, Select, useAction, useToast } from '../components/ui';
 
 export function AnswerPage({ id, rid }: { id: number; rid: number }) {
@@ -31,7 +33,7 @@ export function AnswerPage({ id, rid }: { id: number; rid: number }) {
         <div className="font-mono text-xs text-muted-foreground">{r.model_id}{r.resolved_model && r.resolved_model !== r.model_id ? ` → ${r.resolved_model}` : ''}</div>
         <h1 className="mt-0.5 text-xl font-semibold tracking-tight"><a href={href('p', id, 'q', r.question_id)} className="no-underline hover:underline">{r.question}</a></h1>
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          {r.status === 'pending' ? <Pill tone="warn">Asking…</Pill> : r.status !== 'ok' ? <Pill tone="err">Error</Pill> : r.brand_mentioned ? <Pill tone="ok">Mentioned · #{r.brand_position ?? '?'}</Pill> : <Pill>Not mentioned</Pill>}
+          {r.status === 'pending' ? <Pill tone="warn" className={PENDING_PILL}><MothMark tone="current" size={16} loop title={null} className="-ms-1" />Asking…</Pill> : r.status !== 'ok' ? <Pill tone="err">Error</Pill> : r.brand_mentioned ? <Pill tone="ok">Mentioned · #{r.brand_position ?? '?'}</Pill> : <Pill>Not mentioned</Pill>}
           {r.recommended ? <Pill tone="ok">Recommended</Pill> : null}
           {r.sentiment && <Pill tone={r.sentiment === 'positive' ? 'ok' : r.sentiment === 'negative' ? 'err' : 'default'}>{r.sentiment}</Pill>}
           {r.brand_cited ? <Pill tone="ok">Cited as source ★</Pill> : null}

@@ -12,12 +12,12 @@ import { useMemo, type ReactNode } from 'react';
 import { useToast } from './ui';
 
 // "Prompt this spot" (point at UI → AI-agent prompt / Linear ticket) and "Send feedback",
-// backed by this app's own endpoints: screenshots are stored in data/screenshots, feedback in SQLite.
+// backed by this app's own endpoints: screenshots go to Vercel Blob when hosted (data/screenshots locally), feedback to Postgres.
 export function PromptThisSpot({ children }: { children: ReactNode }) {
   const toast = useToast();
   const config = useMemo<PromptThisSpotConfig>(() => ({
     notify: (t: any) => toast({ title: t.title, description: t.description, variant: t.variant === 'destructive' ? 'destructive' : 'default' }),
-    repoSlug: 'Brotsky-LLC/ai-question-tracker',
+    repoSlug: 'Brotsky-LLC/mentionmoth',
     uploadPromptScreenshot: createScreenshotUploader('/api/spot/screenshot'),
     uploadFeedbackScreenshot: createScreenshotUploader('/api/spot/screenshot'),
     promptScreenshotRetentionDays: 30,
