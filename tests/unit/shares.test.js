@@ -1,4 +1,5 @@
-// Shareable report links (lib/shares.js): unguessable, revocable, expiring, and the public payload leaks nothing private.
+// Shareable report links (lib/shares.js): unguessable, revocable, expiring, and the public payload leaks nothing private
+// beyond the report and its evidence pages (the AI answers themselves).
 const { describe, test, expect } = require('bun:test');
 const { db, makeProject, makeQuestion } = require('./helpers');
 const shares = require('../../lib/shares');
@@ -38,7 +39,12 @@ describe('report share links', () => {
     expect(r.kpis.visibility).toBe(1);
     expect(r.summary).toBe('Acme is **rising**.');
     const raw = JSON.stringify(r);
-    for (const secret of ['SECRET-SYSTEM-PROMPT', 'SECRET-FACTS', 'SECRET-KEY', 'SECRET_KEY', 'SECRET-RAW-ANSWER-TEXT', 'sk-or-', 'lin_']) expect(raw).not.toContain(secret);
+    for (const secret of ['SECRET-SYSTEM-PROMPT', 'SECRET-FACTS', 'SECRET-KEY', 'SECRET_KEY', 'sk-or-', 'lin_']) expect(raw).not.toContain(secret);
+    // Evidence pages: the shared report carries each answer, its verdict and its sources.
+    const [evidence] = r.appendix.questions[0].cells.find(Boolean).answers;
+    expect(evidence).toMatchObject({ content: 'SECRET-RAW-ANSWER-TEXT', brand_mentioned: true, recommended: null, citations: [{ url: 'https://reviews.example/widgets', title: '' }] });
+    expect(Object.keys(evidence).sort()).toEqual(['brand_cited', 'brand_mentioned', 'brand_position', 'citations', 'competitors', 'content', 'created_at',
+      'id', 'inaccurate', 'recommended', 'resolved_model', 'run_number', 'sample_idx', 'web_search']);
 
     const card = await shares.shareCard(s.token);
     expect(card).toEqual({
@@ -84,7 +90,7 @@ describe('report share links', () => {
     expect(await shares.publicReport(live.token)).toBeNull(); // links go with their project
   });
 
-  test('private print appendix matches the default-persona snapshot and keeps every sample in scope', async () => {
+  test('evidence appendix matches the default-persona snapshot and keeps every sample in scope', async () => {
     const pid = await seeded();
     const [q] = await db.prepare('SELECT id FROM questions WHERE project_id=?').all(pid);
     const hidden = await makeQuestion(pid, 'Ignored question', { ignored: 1 });
@@ -107,7 +113,23 @@ describe('report share links', () => {
     expect(cell.samples).toBe(2);
     expect(cell.answers.map((a) => a.content)).toEqual([long, 'Second sample']);
     const link = await shares.create(pid);
-    expect(await shares.publicReport(link.token)).not.toHaveProperty('appendix');
+    expect((await shares.publicReport(link.token)).appendix).toEqual(appendix); // share links show the same evidence
+  });
+
+  test('evidence answers carry the verdict, competitors and only web citations', () => {
+    const a = shares.evidenceAnswer({
+      id: 'ans_1', content: 'Try Acme or Globex.', resolved_model: 'openai/gpt-x', sample_idx: 1, created_at: '2026-11-30 10:00:00',
+      run_number: '4', web_search: 1, brand_mentioned: 1, brand_position: 2, judged: 1, recommended: 0, brand_cited: 1, inaccurate: 1,
+      competitors: JSON.stringify(['Globex', 7]),
+      citations: JSON.stringify([{ url: 'https://acme.dev/a', title: 'Acme' }, 'https://g.example/x', { url: 'javascript:alert(1)' }, { title: 'no url' }]),
+    });
+    expect(a).toEqual({
+      id: 'ans_1', content: 'Try Acme or Globex.', resolved_model: 'openai/gpt-x', sample_idx: 1, created_at: '2026-11-30T10:00:00Z',
+      run_number: 4, web_search: 1, brand_mentioned: true, brand_position: 2, recommended: false, brand_cited: true, inaccurate: true,
+      competitors: ['Globex'], citations: [{ url: 'https://acme.dev/a', title: 'Acme' }, { url: 'https://g.example/x', title: '' }],
+    });
+    const blank = shares.evidenceAnswer({ id: 'ans_2', content: '', judged: 0, recommended: 1, competitors: 'not json', citations: '{"url":"x"}' });
+    expect(blank).toMatchObject({ brand_mentioned: false, brand_position: null, recommended: null, competitors: [], citations: [] });
   });
 
   test('API routes', async () => {

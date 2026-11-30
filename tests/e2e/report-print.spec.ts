@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('private dark-theme reports print the matrix and every sample without clipping, public reports do not', async ({ page, request }, info) => {
+test('dark-theme reports print the matrix and every sample without clipping, on the private and public report', async ({ page, request }, info) => {
   const project = await (await request.post('/api/projects', { data: { name: 'Print Audit', target_domain: 'print.test' } })).json();
   const latest = { id: 'run_print', number: 2, created_at: '2026-11-30T10:00:00Z' };
   const models = Array.from({ length: 9 }, (_, i) => ({ id: `fixture-${i}`, name: `Assistant ${i + 1}` }));
@@ -19,8 +19,8 @@ test('private dark-theme reports print the matrix and every sample without clipp
   await page.goto(`/app#/p/${project.id}/share`);
   await expect(page.getByRole('button', { name: 'Print / Save as PDF' })).toBeVisible();
   await page.evaluate(() => document.documentElement.classList.add('dark'));
-  await expect(page.locator('.report-document')).toHaveCSS('color', 'rgb(24, 24, 27)');
-  await expect(page.getByRole('heading', { name: 'Answer matrix' })).toBeHidden();
+  await expect(page.locator('.report-document').first()).toHaveCSS('color', 'rgb(24, 24, 27)');
+  await expect(page.getByRole('heading', { name: 'Answer matrix' })).toBeVisible();
 
   // The admin inspection launcher is portalled outside the app shell. It must never overlay a PDF.
   await expect(page.getByTestId('inspect-prompt-toggle')).toBeVisible();
@@ -32,14 +32,14 @@ test('private dark-theme reports print the matrix and every sample without clipp
   await expect(page.getByRole('columnheader', { name: 'Assistant 9' })).toBeVisible();
   await expect(page.getByText('Beginning of first answer', { exact: false })).toContainText('End of first answer');
   await expect(page.getByText('Second complete answer ends here.')).toBeVisible();
-  await expect(page.locator('.report-document')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('.report-document').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(page.locator('.report-document header .text-muted-foreground').first()).toHaveCSS('color', 'rgb(69, 69, 82)');
   await page.pdf({ path: info.outputPath('private-report.pdf'), format: 'Letter', printBackground: false });
 
   const link = await (await request.post(`/api/projects/${project.id}/shares`, { data: {} })).json();
   await page.goto(`/r/${link.token}`);
   await expect(page.getByRole('heading', { name: 'Print Audit' })).toBeVisible();
-  await expect(page.locator('.report-appendix')).toHaveCount(0);
+  await expect(page.locator('.report-appendix')).toHaveCount(1); // evidence pages are part of shared reports too
   // Link previews get a dynamic report card, which unfurlers can load signed out and nobody caches.
   const cardPath = `/r/${link.token}/opengraph-image`;
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', new RegExp(`${cardPath}(\\?|$)`));
@@ -50,6 +50,6 @@ test('private dark-theme reports print the matrix and every sample without clipp
   const png = await card.body();
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
   expect((await request.get(`/r/${'A'.repeat(32)}/opengraph-image`)).status()).toBe(404);
-  await expect(page.locator('.report-document')).toHaveCSS('color', 'rgb(24, 24, 27)');
+  await expect(page.locator('.report-document').first()).toHaveCSS('color', 'rgb(24, 24, 27)');
   await page.pdf({ path: info.outputPath('public-report.pdf'), format: 'A4', printBackground: false });
 });
