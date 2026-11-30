@@ -84,7 +84,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
           <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-muted-foreground">Samples in this run:</span>
             {r.siblings.map((s: any) => (
-              <a key={s.id} href={href('p', id, 'a', s.id)} className={cn('rounded-full border px-2 py-0.5 no-underline', s.id === r.id ? 'border-primary bg-primary text-white' : 'border-border bg-card')}>
+              <a key={s.id} href={href('p', id, 'a', s.id)} className={cn('rounded-full border px-2 py-0.5 no-underline', s.id === r.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card')}>
                 {s.persona ? `${s.persona} · ` : ''}#{s.sample_idx + 1} {s.brand_mentioned ? '✓' : '·'}
               </a>
             ))}
@@ -132,7 +132,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
               {j.features?.length > 0 && <div className="mt-2.5"><div className="mb-1 text-xs text-muted-foreground">Features credited</div><div className="flex flex-wrap gap-1">{j.features.map((f: string) => <Pill key={f}>{f}</Pill>)}</div></div>}
               {j.inaccuracies?.length > 0 && (
                 <div className="mt-3 rounded-md bg-err-soft p-2.5 text-xs">
-                  <div className="mb-1 font-semibold text-destructive">Inaccurate claims</div>
+                  <div className="mb-1 font-semibold text-destructive-foreground">Inaccurate claims</div>
                   {j.inaccuracies.map((x: any, i: number) => <div key={i} className="mb-1"><span className="font-medium">“{x.claim}”</span>{x.correction && <> — {x.correction}</>}</div>)}
                 </div>
               )}

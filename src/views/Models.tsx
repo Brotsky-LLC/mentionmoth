@@ -98,7 +98,7 @@ export function Models() {
           <CardHead title={<span className="inline-flex items-center gap-1.5"><Sparkles className="size-4 text-ai" /> New on OpenRouter since you last looked</span>}
             right={<Button size="sm" onClick={() => api('/catalog/ack', { body: {} }).then(() => cat.reload(true))}>Dismiss</Button>} />
           <div className="flex flex-wrap gap-1.5">{cat.data.new_models.slice(0, 20).map((m: any) => (
-            <button key={m.id} onClick={() => toggle(m)} className={`rounded-full border px-2.5 py-0.5 text-xs ${selected.has(m.id) ? 'border-primary bg-primary text-white' : 'border-border bg-card hover:border-ring'}`}>
+            <button key={m.id} onClick={() => toggle(m)} className={`rounded-full border px-2.5 py-0.5 text-xs ${selected.has(m.id) ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-ring'}`}>
               {m.flagship ? '★ ' : ''}{m.name}
             </button>
           ))}</div>

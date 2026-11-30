@@ -349,16 +349,31 @@
   --hit-soft: var(--color-emerald-50);
   --comp: var(--color-amber-700);
   --comp-soft: var(--color-amber-50);
+  --miss: var(--muted-foreground);
   --miss-soft: --alpha(var(--color-black) / 3%);
   --err-soft: var(--color-red-50);
   --ai: var(--color-violet-700);
   --ai-soft: var(--color-violet-50);
+}
+/* App tints are backgrounds, not lightened text. In dark mode, tint the
+   card surface instead of blending a light swatch over dark content. */
+.dark {
+  --hit: var(--color-emerald-300);
+  --hit-soft: color-mix(in srgb, var(--card) 84%, var(--color-emerald-600));
+  --comp: var(--color-amber-300);
+  --comp-soft: color-mix(in srgb, var(--card) 84%, var(--color-amber-600));
+  --miss: var(--color-neutral-400);
+  --miss-soft: --alpha(var(--color-white) / 5%);
+  --err-soft: color-mix(in srgb, var(--card) 84%, var(--color-red-600));
+  --ai: var(--color-violet-300);
+  --ai-soft: color-mix(in srgb, var(--card) 82%, var(--color-violet-500));
 }
 @theme inline {
   --color-hit: var(--hit);
   --color-hit-soft: var(--hit-soft);
   --color-comp: var(--comp);
   --color-comp-soft: var(--comp-soft);
+  --color-miss: var(--miss);
   --color-miss-soft: var(--miss-soft);
   --color-err-soft: var(--err-soft);
   --color-ai: var(--ai);
