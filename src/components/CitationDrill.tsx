@@ -1,3 +1,4 @@
+import { runReference } from '../../lib/runLabels';
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react';
 import { useApi } from '../lib/api';
@@ -79,7 +80,7 @@ function ResponsePanel({ pid, it, project }: { pid: string; it: Item; project: a
   return (
     <div className="mx-4 mb-3 ms-10 rounded-lg border bg-background p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-mono text-muted-foreground">{r.model_id}{r.resolved_model && r.resolved_model !== r.model_id ? ` → ${shortModel(r.resolved_model)}` : ''} · run #{r.run_number ?? r.run_id}</span>
+        <span className="font-mono text-muted-foreground">{r.model_id}{r.resolved_model && r.resolved_model !== r.model_id ? ` → ${shortModel(r.resolved_model)}` : ''} · {runReference(r.run_number, 'run')}</span>
         <Button size="sm" variant="ghost" onClick={() => (location.hash = href('p', pid, 'a', r.id))}>Open answer page →</Button>
       </div>
       <Markdown md={r.content || '(empty response)'} brand={project.brand_terms} competitors={project.competitor_terms.flatMap((c: any) => c.terms)} className="max-h-[480px] overflow-auto" />

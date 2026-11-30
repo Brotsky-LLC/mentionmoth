@@ -2,8 +2,8 @@ import { X } from 'lucide-react';
 import { qs, useApi } from '../lib/api';
 import { href, setQuery, type Route } from '../lib/router';
 import { cn } from '../lib/cn';
-import { fmtDay, money, pct, shortModel } from '../lib/format';
-import { Bars, LineChart } from '../components/charts';
+import { money, pct, shortModel } from '../lib/format';
+import { Bars, LineChart, runLabel } from '../components/charts';
 import { Button, Card, CardHead, Empty, Kpi, LinkButton, Loading, Pill, Select } from '../components/ui';
 
 export function useFilters(route: Route) {
@@ -97,7 +97,7 @@ export function Overview({ id, route, onRun }: { id: string; route: Route; onRun
         <Card className="mb-3.5">
           <CardHead title="Visibility over time" sub={<span className="inline-flex items-center gap-1.5"><i className="inline-block size-2.5 rounded-full bg-ai" /> model version changed</span>} />
           <LineChart series={[{ name: 'Visibility', bold: true, points: trend.map((t: any) => ({
-            x: `#${t.id} ${fmtDay(t.created_at)}`, y: t.visibility, id: t.id,
+            x: runLabel(t), y: t.visibility, id: t.id,
             marker: t.version_changes?.length ? t.version_changes.map((c: any) => `${shortModel(c.model)}: ${shortModel(c.from)} → ${shortModel(c.to)}`).join('\n') : undefined,
           })) }]} onPoint={(p) => p.id && (location.hash = href('p', id, 'runs', p.id))} />
         </Card>

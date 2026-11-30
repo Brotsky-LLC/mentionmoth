@@ -405,7 +405,11 @@ mark.c { @apply rounded-sm bg-amber-100 px-0.5 text-amber-900 dark:bg-amber-500/
   overflow-wrap: anywhere;
 }
 
-.report-answer-text { white-space: pre-wrap; }
+.report-answer-text { --muted: #f2f2f4; }
+.report-answer-text :is(h4, h5, h6) { margin: 1em 0 0.35em; font-size: 1.08em; font-weight: 650; }
+.report-answer-text table { table-layout: fixed; }
+.report-answer-text pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; }
+.report-answer-text pre code { background: transparent; padding: 0; }
 .report-matrix thead { display: table-header-group; }
 .report-matrix th, .report-matrix td { vertical-align: top; text-align: left; padding: 0.4em; border: 1px solid var(--border); }
 .report-matrix .report-question-column { width: 35%; }
@@ -433,7 +437,11 @@ mark.c { @apply rounded-sm bg-amber-100 px-0.5 text-amber-900 dark:bg-amber-500/
   .report-matrix tr { break-inside: avoid; }
   .report-matrix th, .report-matrix td { font-size: 10pt; }
   .report-evidence a { color: var(--foreground); text-decoration: none; }
-  .report-answer-text { widows: 2; orphans: 2; }
+  .report-answer-text { font-size: 11pt; widows: 2; orphans: 2; }
+  .report-evidence .report-answer-text :is(h4, h5, h6) {
+    font-size: 12pt; break-after: avoid;
+  }
+  .report-answer-text :is(code, table) { font-size: 10pt; }
   body:has(.report-document) [data-slot="sidebar"] { display: none !important; }
   body:has(.report-document) [data-slot="sidebar-wrapper"] { display: block !important; }
   .digest-ai-summary { background: white; border-color: var(--color-violet-200); }
