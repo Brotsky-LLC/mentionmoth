@@ -78,7 +78,7 @@ export function ProjectPage({ id, route }: { id: string; route: Route }) {
       {sub === 'overview' && <Overview id={id} route={route} onRun={() => setRunOpen(true)} />}
       {sub === 'questions' && <Questions id={id} project={p} onChange={() => reload(true)} />}
       {sub === 'q' && <QuestionPage id={id} qid={route.path[3]} project={p} />}
-      {sub === 'a' && <AnswerPage id={id} rid={route.path[3]} />}
+      {sub === 'a' && <AnswerPage key={route.path[3]} id={id} rid={route.path[3]} />}
       {sub === 'runs' && (route.path[3] ? <RunDetail id={id} runId={route.path[3]} onChange={() => runs.reload(true)} /> : <Runs id={id} runs={runs.data || []} />)}
       {sub === 'reports' && <Reports id={id} project={p} report={route.path[3] || 'digest'} route={route} />}
       {sub === 'c' && <CompetitorPage id={id} name={route.path[3]} />}
