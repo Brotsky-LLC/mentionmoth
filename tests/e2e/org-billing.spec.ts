@@ -27,7 +27,7 @@ test('platform admin can find a Clerk organization and explicitly save an isolat
   });
   await page.goto('/admin');
   const billing = page.getByRole('region', { name: 'Organization billing' });
-  await expect(billing.getByText(/Checkout and payment processing are not active/)).toBeVisible();
+  await expect(billing.getByText(/Live payments are not active/)).toBeVisible();
   await expect(billing.getByText('Sandbox config: missing or invalid webhook secret')).toBeVisible();
   await expect(billing.getByText('Fixture One', { exact: true })).toBeVisible();
   await billing.getByRole('textbox', { name: 'Search organizations' }).fill('Two');

@@ -267,3 +267,48 @@ Use the `STRIPE_SANDBOX_*` and `STRIPE_LIVE_*` server-only settings listed in `.
 Platform administrators can use **Export project for AI** on a project or **Admin → Export all projects for AI** for the entire instance, including archived projects. The download contains a guide, a versioned manifest with dataset counts, and JSON Lines files for project context, prompts/questions, runs, model answers with citations and costs, insights, actions, and action notes. Existing CSV and project-template exports are unchanged.
 
 These are downloadable snapshots, not backups or public links. Credentials, user accounts, billing internals, raw provider errors, shared-report tokens, and unrelated feedback stay out. The export also redacts common credential patterns in text, but cannot know which prompts, answer text, or notes are confidential. Review the archive and only upload it to an AI service you are authorized to use. For very large exports or slow connections, try downloading project by project.
+
+### Stripe subscriptions (sandbox pilot only)
+
+Test-only Checkout and Customer Portal are off by default. This flow does **not**
+change BYOK quotas, consume or grant usable credits, accept real money, or sell
+credit packs. It is not ready to enable paid subscriptions on a production site.
+
+1. Use an isolated Clerk organization and disposable/preview database. Bind the
+   instance with `MM_FREE_BYOK_ORG_ID` and select **Sandbox** for that org in
+   **Admin → Organization billing**. Only Clerk admins of that same organization
+   can create Checkout and Portal sessions; regular members can view test status.
+2. Set `MM_STRIPE_SANDBOX_SUBSCRIPTIONS=true`,
+   `MM_STRIPE_SANDBOX_APP_ORIGIN=https://<dedicated-sandbox-host>` (exact origin,
+   no path), `STRIPE_SANDBOX_SECRET_KEY` (test key only),
+   `STRIPE_SANDBOX_WEBHOOK_SECRET`, and the
+   `STRIPE_SANDBOX_PRICE_STARTER_MONTHLY` / `STRIPE_SANDBOX_PRICE_TEAM_MONTHLY`
+   test price IDs. Stripe prices must be fixed per-unit USD recurring monthly
+   prices of $39 and $99 respectively. A restricted key needs Checkout Sessions
+   read/write and Prices and Subscriptions read.
+3. Point **only the Stripe sandbox** webhook at
+   `/api/billing/sandbox/webhook`, using its own signing secret. Subscribe to
+   `checkout.session.completed`, `checkout.session.expired`,
+   `customer.subscription.created`, `customer.subscription.updated`, and
+   `customer.subscription.deleted`. This route validates Stripe's signature
+   and does not use Clerk. To smoke test a protected preview without opening it
+   publicly, start with Stripe CLI forwarding to a local test instance. Do not
+   disable blanket Vercel protection or put its bypass token in a Stripe URL.
+4. Optional: set `STRIPE_SANDBOX_PORTAL_CONFIG_ID` to an active sandbox portal
+   configuration with subscription updates and customer profile updates disabled.
+   Payment method updates and cancellation can be enabled. Give the restricted
+   key Customer Portal configuration read and session write permissions.
+5. Open **Plans & usage → Stripe sandbox**. Starter simulates 400 credits and
+   1 project; Team simulates 1,000 credits and 5 projects. Use Stripe test card
+   data only. Returning from Checkout does not itself confirm a subscription:
+   refresh once the signed webhook reconciles it. If an interrupted session
+   cannot be safely recovered, inspect the Stripe sandbox Dashboard before
+   allowing another attempt; the app fails closed rather than risk creating a
+   duplicate. The test database can be reset only after open sessions and test
+   subscriptions are reconciled.
+
+Before live launch: isolate tenant data, specify refill/renewal and past-due
+policy, implement a durable credit ledger and enforce paid credits and project
+limits atomically before starting work, reconcile failures and provider costs,
+and verify the lifecycle end-to-end in a dedicated sandbox. No submitted real
+payments or packs are supported by this implementation.

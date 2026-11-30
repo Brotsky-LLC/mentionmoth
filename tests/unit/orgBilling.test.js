@@ -57,7 +57,6 @@ describe('organization Stripe settings', () => {
       STRIPE_SANDBOX_WEBHOOK_SECRET: 'whsec_FixtureOnly',
       STRIPE_SANDBOX_PRICE_STARTER_MONTHLY: 'price_StarterFixture',
       STRIPE_SANDBOX_PRICE_TEAM_MONTHLY: 'price_TeamFixture',
-      STRIPE_SANDBOX_PRICE_CREDITS_100: 'price_PackFixture',
       STRIPE_LIVE_SECRET_KEY: 'sk_test_NotLive',
       STRIPE_WEBHOOK_SECRET: 'whsec_UnscopedIgnored',
     };
