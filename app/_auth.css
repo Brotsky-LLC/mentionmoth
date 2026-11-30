@@ -1,0 +1,25 @@
+/* Clerk and the app share the root theme chosen before first paint. Set paired
+   colors here instead of letting Clerk's defaults mix with a fixed white card. */
+.mm-auth {
+  --auth-surface: #fff;
+  --auth-text: #1b1729;
+  --auth-secondary: #524a65;
+  --auth-input: #fbfaff;
+  --auth-neutral: #241e34;
+  --auth-accent: #6246ce;
+  --auth-on-accent: #fff;
+  --auth-danger: #b42332;
+  --auth-ring: #6246ce;
+}
+
+.dark .mm-auth {
+  --auth-surface: #231d33;
+  --auth-text: #f5f0ff;
+  --auth-secondary: #c8bdd9;
+  --auth-input: #171322;
+  --auth-neutral: #f5f0ff;
+  --auth-accent: #bdabff;
+  --auth-on-accent: #21173c;
+  --auth-danger: #ff9ba6;
+  --auth-ring: #bdabff;
+}
