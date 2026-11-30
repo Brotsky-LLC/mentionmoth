@@ -5,7 +5,7 @@ import { Download, Play, Printer } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
 import { href, type Route } from '../lib/router';
 import { money } from '../lib/format';
-import { Button, ErrorBox, LinkButton, Loading, PageHead, Tabs, useToast } from '../components/ui';
+import { Button, ErrorBox, LinkButton, Loading, Notice, PageHead, Tabs, useToast } from '../components/ui';
 import { Overview } from './Overview';
 import { Questions } from './Questions';
 import { QuestionPage } from './QuestionPage';
@@ -65,6 +65,14 @@ export function ProjectPage({ id, route }: { id: number; route: Route }) {
           <span className="tabular-nums">{active.completed}/{active.total}{active.failed ? ` · ${active.failed} failed` : ''} · {money(active.cost)}</span>
           <Button size="sm" onClick={() => api(`/runs/${active.id}/cancel`, { method: 'POST' }).then(() => toast({ title: 'Cancelling…' }))}>Cancel</Button>
         </div>
+      )}
+      {p.archived_at && (
+        <Notice tone="info" className="mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2" data-testid="archived-notice">
+            <span>This project is archived: it's hidden from the sidebar and scheduled runs are off.</span>
+            <Button size="sm" onClick={() => api(`/projects/${id}/unarchive`, { body: {} }).then(() => { reload(true); toast({ title: `Restored ${p.name}` }); window.dispatchEvent(new Event('mm:projects-changed')); })}>Restore project</Button>
+          </div>
+        </Notice>
       )}
       <Tabs items={tabs} active={tabKey} />
       {sub === 'overview' && <Overview id={id} route={route} onRun={() => setRunOpen(true)} />}

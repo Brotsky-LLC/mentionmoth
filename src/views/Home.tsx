@@ -1,4 +1,4 @@
-import { CalendarClock, ListTodo, Plus } from 'lucide-react';
+import { Archive, CalendarClock, ListTodo, Plus } from 'lucide-react';
 import { useApi } from '../lib/api';
 import { href } from '../lib/router';
 import { ago, pct } from '../lib/format';
@@ -10,8 +10,10 @@ import { Mote } from '../components/mote/Mote';
 export function Home({ onNew }: { onNew: () => void }) {
   const { data, loading } = useApi<{ projects: any[] }>('/home');
   if (loading && !data) return <Loading />;
-  const projects = data?.projects || [];
-  if (!projects.length) return <Empty media={<Mote pose="hello" size={120} motion={['wave', 'blink']} />} title="Track what AI says about your projects" action={<Button variant="primary" onClick={onNew} icon={<Plus className="size-4" />}>Create your first project</Button>}>Create a project, add the questions your customers ask AI assistants, pick the models to watch, and run.</Empty>;
+  const all = data?.projects || [];
+  const projects = all.filter((p) => !p.archived_at);
+  const archived = all.filter((p) => p.archived_at);
+  if (!all.length) return <Empty media={<Mote pose="hello" size={120} motion={['wave', 'blink']} />} title="Track what AI says about your projects" action={<Button variant="primary" onClick={onNew} icon={<Plus className="size-4" />}>Create your first project</Button>}>Create a project, add the questions your customers ask AI assistants, pick the models to watch, and run.</Empty>;
   return (
     <>
       <PageHead title="All projects" sub="Headline numbers from the latest answer to each question × model." actions={<Button onClick={onNew} icon={<Plus className="size-4" />}>New project</Button>} />
@@ -36,6 +38,19 @@ export function Home({ onNew }: { onNew: () => void }) {
           </a>
         ))}
       </div>
+      {!projects.length && <p className="text-muted-foreground text-sm">Every project is archived.</p>}
+      {archived.length > 0 && (
+        <section className="mt-8" aria-labelledby="archived-heading">
+          <h2 id="archived-heading" className="mb-2 font-semibold text-muted-foreground text-sm">Archived</h2>
+          <div className="flex flex-wrap gap-2">
+            {archived.map((p) => (
+              <a key={p.id} href={href('p', p.id, 'settings')} className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-sm no-underline hover:border-ring">
+                <Archive className="size-3.5 text-muted-foreground" />{p.name}
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }

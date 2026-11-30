@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Download, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Archive, ArchiveRestore, Copy, Download, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { api, useApi } from '../lib/api';
 import { href } from '../lib/router';
@@ -101,6 +101,8 @@ export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => vo
         </Card>
       </div>
 
+      <DangerZone id={id} name={v.name} archivedAt={data?.project?.archived_at || null} onChanged={() => { onSaved(); reloadProjects(); }} />
+
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-2xl border bg-card/95 p-3 shadow-sm backdrop-blur xl:col-span-2">
         <Button variant="primary" onClick={save} loading={busy === 'save'}>Save settings</Button>
         <span className="mx-2 h-5 w-px bg-border" />
@@ -114,10 +116,6 @@ export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => vo
           const p = await run('imp', () => api<any>('/projects/import', { body }), 'Project imported');
           if (p) { reloadProjects(); location.hash = href('p', p.id); }
         }} />
-        <Button variant="danger" className="ml-auto" icon={<Trash2 className="size-4" />} onClick={async () => {
-          if (!confirm(`Delete "${v.name}" and all its questions and answers? This can't be undone.`)) return;
-          await api(`/projects/${id}`, { method: 'DELETE' }); reloadProjects(); location.hash = '#/';
-        }}>Delete project</Button>
       </div>
     </div>
   );
@@ -220,5 +218,50 @@ export function NewProjectModal({ open, onClose, onCreated }: { open: boolean; o
       )}
       <p className="text-xs text-muted-foreground">Tip: you can also import a project exported from another tracker under project Settings.</p>
     </Modal>
+  );
+}
+
+/** Archive (reversible: hidden from the sidebar, scheduled runs stop) and Delete (permanent), kept apart from everyday settings. */
+function DangerZone({ id, name, archivedAt, onChanged }: { id: number; name: string; archivedAt: string | null; onChanged: () => void }) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [typed, setTyped] = useState('');
+  const { busy, run } = useAction();
+  const { reloadProjects } = useApp();
+  return (
+    <Card className="border-destructive/30 xl:col-span-2" data-testid="danger-zone">
+      <CardHead title={<span className="text-destructive-foreground">Danger zone</span>} />
+      <div className="divide-y divide-border">
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0">
+          <div className="min-w-0 text-sm">
+            <div className="font-medium">{archivedAt ? 'Restore this project' : 'Archive this project'}</div>
+            <div className="text-muted-foreground">{archivedAt
+              ? `Archived ${fmtDate(archivedAt)}. Restoring puts it back in the sidebar; turn its schedule back on if you want scheduled runs.`
+              : 'Hides it from the sidebar and stops scheduled runs. Questions, answers and reports are kept, and you can restore it any time.'}</div>
+          </div>
+          <Button icon={archivedAt ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />} loading={busy === 'archive'}
+            onClick={() => run('archive', () => api(`/projects/${id}/${archivedAt ? 'unarchive' : 'archive'}`, { body: {} }), archivedAt ? `Restored ${name}` : `Archived ${name}`).then((ok) => { if (ok) onChanged(); })}>
+            {archivedAt ? 'Restore project' : 'Archive project'}
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 py-3 last:pb-0">
+          <div className="min-w-0 text-sm">
+            <div className="font-medium">Delete this project</div>
+            <div className="text-muted-foreground">Deletes its questions, answers, runs, reports and actions for good. This can't be undone.</div>
+          </div>
+          <Button variant="danger" icon={<Trash2 className="size-4" />} onClick={() => { setTyped(''); setConfirmDelete(true); }}>Delete project</Button>
+        </div>
+      </div>
+      {confirmDelete && (
+        <Modal open onClose={() => setConfirmDelete(false)} title={`Delete ${name}?`}
+          footer={<>
+            <Button variant="ghost" onClick={() => setConfirmDelete(false)}>Cancel</Button>
+            <Button variant="danger" disabled={typed.trim() !== name.trim()} loading={busy === 'delete'}
+              onClick={() => run('delete', () => api(`/projects/${id}`, { method: 'DELETE' }), `Deleted ${name}`).then((ok) => { if (ok !== undefined) { reloadProjects(); location.hash = '#/'; } })}>Delete for good</Button>
+          </>}>
+          <p className="mb-3 text-sm">This deletes every question, answer, run, report and action in <strong>{name}</strong>. If you might want it later, archive it instead.</p>
+          <Field label={`Type ${name} to confirm`}><Input aria-label="Project name to confirm" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>
+        </Modal>
+      )}
+    </Card>
   );
 }
