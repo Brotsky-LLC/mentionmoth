@@ -12,6 +12,7 @@ import { Select as CossSelect, SelectItem, SelectPopup, SelectTrigger, SelectVal
 import { Dialog, DialogFooter, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from '@coss/ui/components/dialog';
 import { Tabs as CossTabs, TabsList, TabsTab } from '@coss/ui/components/tabs';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@coss/ui/components/breadcrumb';
+import { Mote, type MotePose } from './mote/Mote';
 import { Empty as CossEmpty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@coss/ui/components/empty';
 import { Alert, AlertDescription } from '@coss/ui/components/alert';
 import { Spinner as CossSpinner } from '@coss/ui/components/spinner';
@@ -167,10 +168,13 @@ export function Tabs({ items, active }: { items: { key: string; label: ReactNode
 
 export const Spinner = ({ className }: { className?: string }) => <CossSpinner className={cn('text-muted-foreground', className)} />;
 export const Loading = ({ label = 'Loading…' }: { label?: string }) => <div className="flex items-center gap-2 py-12 text-muted-foreground"><Spinner /> {label}</div>;
-export function Empty({ title, children, action, media }: { title: string; children?: ReactNode; action?: ReactNode; media?: ReactNode }) {
+/** Empty state. Shows Mote (sad by default; think for "do this first", sleep for quiet) with a gentle bob and blink,
+ *  decorative next to the title. Pass `media` to replace it or `mote={false}` to hide it. */
+export function Empty({ title, children, action, media, mote = 'sad' }: { title: string; children?: ReactNode; action?: ReactNode; media?: ReactNode; mote?: MotePose | false }) {
+  const art = media ?? (mote ? <Mote pose={mote} size={96} motion={['bob', 'blink']} /> : null);
   return (
     <CossEmpty>
-      <EmptyHeader>{media && <EmptyMedia>{media}</EmptyMedia>}<EmptyTitle>{title}</EmptyTitle>{children && <EmptyDescription>{children}</EmptyDescription>}</EmptyHeader>
+      <EmptyHeader>{art && <EmptyMedia>{art}</EmptyMedia>}<EmptyTitle>{title}</EmptyTitle>{children && <EmptyDescription>{children}</EmptyDescription>}</EmptyHeader>
       {action && <EmptyContent>{action}</EmptyContent>}
     </CossEmpty>
   );

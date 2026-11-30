@@ -16,8 +16,8 @@ const gated = clerkMiddleware(async (auth, req) => {
 }, { signInUrl: '/sign-in', signUpUrl: '/sign-up' }); // our branded pages, not Clerk's hosted accounts.* portal
 
 export default function proxy(req: NextRequest, event: NextFetchEvent) {
-  // MCP has its own bearer auth; do not send its credentials through Clerk.
-  if (!clerkOn || req.nextUrl.pathname === '/api/mcp') return NextResponse.next();
+  // MCP and the cron route have their own bearer auth; do not send their credentials through Clerk.
+  if (!clerkOn || req.nextUrl.pathname === '/api/mcp' || req.nextUrl.pathname === '/api/cron') return NextResponse.next();
   return gated(req, event);
 }
 

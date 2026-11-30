@@ -78,7 +78,7 @@ export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => vo
             </>}
           </div>
           {v.schedule.freq !== 'off' && <Check className="mt-3" label="Use web search" checked={!!v.schedule.web} onChange={(e) => up({ schedule: { ...v.schedule, web: e.target.checked } })} />}
-          <p className="mt-2 text-xs text-muted-foreground">Runs while the app is running (turn on Start at login in app Settings to keep it running).</p>
+          <p className="mt-2 text-xs text-muted-foreground">Runs automatically on this schedule. (On your own computer, the app has to be running; turn on Start at login in Settings.)</p>
         </Card>
 
         <Card>

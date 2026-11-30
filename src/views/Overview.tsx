@@ -49,8 +49,8 @@ export function Overview({ id, route, onRun }: { id: number; route: Route; onRun
   const { data: s, loading } = useApi<any>(`/projects/${id}/summary${filterQuery(f)}`);
   if (!s) return loading ? <Loading /> : null;
   const k = s.kpis;
-  if (!s.questions.length) return <Empty title="Add some questions" action={<LinkButton variant="primary" href={href('p', id, 'questions')}>Add questions</LinkButton>}>Write the questions a buyer would type into ChatGPT, Claude, Gemini or Perplexity.</Empty>;
-  if (!s.models.length) return <Empty title="Choose models to track" action={<LinkButton variant="primary" href="#/models">Choose models</LinkButton>} />;
+  if (!s.questions.length) return <Empty title="Add some questions" mote="think" action={<LinkButton variant="primary" href={href('p', id, 'questions')}>Add questions</LinkButton>}>Write the questions a buyer would type into ChatGPT, Claude, Gemini or Perplexity.</Empty>;
+  if (!s.models.length) return <Empty title="Choose models to track" mote="think" action={<LinkButton variant="primary" href="#/models">Choose models</LinkButton>} />;
   if (!k.cells) return (
     <>
       <FilterBar s={s} f={f} />

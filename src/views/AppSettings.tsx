@@ -60,7 +60,7 @@ function MoreSettings({ toast }: { toast: ReturnType<typeof useToast> }) {
         <CardHead title="Alerts delivery" sub="rules live in each project's Settings" />
         <Field label="Slack incoming webhook URL"><Input value={v.slack_webhook_url || ''} onChange={(e) => setV({ ...v, slack_webhook_url: e.target.value })} placeholder="https://hooks.slack.com/services/…" /></Field>
         <Field label="Generic webhook URL" hint="JSON POST"><Input value={v.webhook_url || ''} onChange={(e) => setV({ ...v, webhook_url: e.target.value })} placeholder="https://…" /></Field>
-        <Field label="App URL in alerts" hint="defaults to this machine"><Input value={v.app_url || ''} onChange={(e) => setV({ ...v, app_url: e.target.value })} placeholder="http://localhost:3737" /></Field>
+        <Field label="App URL in alerts" hint="where alert links point"><Input value={v.app_url || ''} onChange={(e) => setV({ ...v, app_url: e.target.value })} placeholder={location.origin} /></Field>
         <div className="flex gap-2">
           <Button onClick={() => save({ slack_webhook_url: v.slack_webhook_url || null, webhook_url: v.webhook_url || null, app_url: v.app_url || null })} loading={busy === 's'}>Save</Button>
           <Button variant="ghost" onClick={() => api('/settings/test-webhook', { body: {} }).then(() => toast({ title: 'Test alert sent' }))}>Send test</Button>
@@ -72,16 +72,19 @@ function MoreSettings({ toast }: { toast: ReturnType<typeof useToast> }) {
         <Field label="Team key" hint="e.g. ENG"><Input value={v.linear_team || ''} onChange={(e) => setV({ ...v, linear_team: e.target.value })} /></Field>
         <Button onClick={() => save({ linear_api_key: v.linear_api_key || null, linear_team: v.linear_team || null })} loading={busy === 's'}>Save</Button>
       </Card>
-      <Card>
-        <CardHead title="Start at login" sub={v.autostart.supported ? (v.autostart.enabled ? <Pill tone="ok">on</Pill> : <Pill>off</Pill>) : <Pill>macOS only</Pill>} />
-        <p className="mb-3 text-sm text-muted-foreground">Runs the tracker in the background whenever you log in (macOS launchd), so scheduled runs happen without a Terminal window. Logs go to <span className="font-mono">data/server.log</span>.</p>
-        {v.autostart.supported && (
-          <Button loading={busy === 'auto'} onClick={() => run('auto', () => api('/settings/autostart', { method: 'PUT', body: { enabled: !v.autostart.enabled } }),
-            v.autostart.enabled ? 'Start at login turned off' : 'Start at login turned on — you can close the Terminal window; the background copy takes over').then(() => reload(true))}>
-            {v.autostart.enabled ? 'Turn off' : 'Turn on'}
-          </Button>
-        )}
-      </Card>
+      {/* Start at login only applies to the Mac app; hosted (app.mentionmoth.com) schedules run from Vercel Cron. */}
+      {v.autostart.supported && (
+        <Card>
+          <CardHead title="Start at login" sub={v.autostart.supported ? (v.autostart.enabled ? <Pill tone="ok">on</Pill> : <Pill>off</Pill>) : <Pill>macOS only</Pill>} />
+          <p className="mb-3 text-sm text-muted-foreground">Runs the tracker in the background whenever you log in (macOS launchd), so scheduled runs happen without a Terminal window. Logs go to <span className="font-mono">data/server.log</span>.</p>
+          {v.autostart.supported && (
+            <Button loading={busy === 'auto'} onClick={() => run('auto', () => api('/settings/autostart', { method: 'PUT', body: { enabled: !v.autostart.enabled } }),
+              v.autostart.enabled ? 'Start at login turned off' : 'Start at login turned on — you can close the Terminal window; the background copy takes over').then(() => reload(true))}>
+              {v.autostart.enabled ? 'Turn off' : 'Turn on'}
+            </Button>
+          )}
+        </Card>
+      )}
     </>
   );
 }

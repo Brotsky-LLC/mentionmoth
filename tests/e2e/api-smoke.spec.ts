@@ -124,3 +124,11 @@ test('a full tracking run feeds every report', async ({ request }) => {
   const del = await request.delete(`/api/projects/${(await dup.json()).id}`);
   expect(del.status()).toBeLessThan(400);
 });
+
+test('the cron route needs the cron secret', async ({ request }) => {
+  expect((await request.get('/api/cron')).status()).toBe(401);
+  expect((await request.get('/api/cron', { headers: { authorization: 'Bearer wrong' } })).status()).toBe(401);
+  const ok = await request.get('/api/cron', { headers: { authorization: 'Bearer e2e-cron-secret' } });
+  expect(ok.status()).toBe(200);
+  expect(await ok.json()).toHaveProperty('stale');
+});

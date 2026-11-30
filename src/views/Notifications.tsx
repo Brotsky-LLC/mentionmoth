@@ -12,7 +12,7 @@ export function Notifications({ onRead }: { onRead: () => void }) {
   return (
     <>
       <PageHead title="Alerts" sub="Visibility drops, new competitors, inaccurate claims, scheduled runs and new models. Configure rules per project; send them to Slack from Settings." />
-      {!data.length ? <Empty title="No alerts yet" /> : (
+      {!data.length ? <Empty title="No alerts yet" mote="sleep" /> : (
         <Card className="p-0">
           {data.map((n) => (
             <a key={n.id} href={n.link || '#'} className={cn('flex gap-3 border-b border-border px-4 py-3 no-underline last:border-0 hover:bg-muted/60', !n.read && 'bg-accent/40')}>

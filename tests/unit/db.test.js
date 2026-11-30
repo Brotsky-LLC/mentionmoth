@@ -34,5 +34,8 @@ describe('stale runs', () => {
     expect((await db.prepare('SELECT status FROM runs WHERE id=?').get(old)).status).toBe('interrupted');
     expect((await db.prepare('SELECT status FROM runs WHERE id=?').get(fresh)).status).toBe('running');
     expect((await db.prepare('SELECT status FROM responses WHERE run_id=?').get(old)).status).toBe('error');
+    // the interrupted answer counts as a failed answer, so the run list and "Retry failed" agree
+    const counts = await db.prepare('SELECT completed, failed FROM runs WHERE id=?').get(old);
+    expect(counts).toEqual({ completed: 1, failed: 1 });
   });
 });

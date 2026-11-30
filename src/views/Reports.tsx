@@ -126,7 +126,7 @@ function Diff({ id, route }: { id: number; route: Route }) {
         →
         <Select value={b || d?.b || ''} onChange={(e) => setQuery({ b: e.target.value })}>{done.map((r) => <option key={r.id} value={r.id}>#{r.id} · {fmtDay(r.created_at)}{r.web_search ? ' · web' : ''}</option>)}</Select>
       </div>
-      {!d ? (loading ? <Loading /> : null) : d.empty ? <Empty title="Need two finished runs to compare" /> : (
+      {!d ? (loading ? <Loading /> : null) : d.empty ? <Empty title="Need two finished runs to compare" mote="think" /> : (
         <>
           <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-4">
             <Kpi label="Visibility" value={`${pct(d.before.visibility)} → ${pct(d.after.visibility)}`} sub={<Delta a={d.before.visibility} b={d.after.visibility} />} />
@@ -179,7 +179,7 @@ function HeadToHead({ id, project, fq, route }: { id: number; project: any; fq: 
   const comp = route.query.get('competitor') || project.competitor_terms[0]?.name || '';
   const { data, loading } = useApi<any>(comp ? `/projects/${id}/reports/head-to-head${fq({ competitor: comp })}` : null);
   const [bucket, setBucket] = useState('');
-  if (!project.competitor_terms.length) return <Empty title="Add competitors first" action={<a href={href('p', id, 'settings')}>Project settings</a>} />;
+  if (!project.competitor_terms.length) return <Empty title="Add competitors first" mote="think" action={<a href={href('p', id, 'settings')}>Project settings</a>} />;
   const labels: Record<string, string> = { only_them: `Only ${comp}`, only_you: `Only ${project.name}`, both: 'Both', neither: 'Neither' };
   const rows = (data?.rows || []).filter((r: any) => !bucket || r.bucket === bucket);
   return (
@@ -282,7 +282,7 @@ function Positions({ id, fq, names }: { id: number; fq: (e?: any) => string; nam
 function WebCompare({ id, fq }: { id: number; fq: (e?: any) => string }) {
   const { data, loading } = useApi<any>(`/projects/${id}/reports/web-compare${fq()}`);
   if (!data) return loading ? <Loading /> : null;
-  if (!data.on.cells || !data.off.cells) return <Empty title="Run both kinds">This report compares runs with web search off (training data) and on (live web). You have {data.off.cells ? 'off' : 'no off'} and {data.on.cells ? 'on' : 'no on'} runs so far.</Empty>;
+  if (!data.on.cells || !data.off.cells) return <Empty title="Run both kinds" mote="think">This report compares runs with web search off (training data) and on (live web). You have {data.off.cells ? 'off' : 'no off'} and {data.on.cells ? 'on' : 'no on'} runs so far.</Empty>;
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-3.5 xl:grid-cols-3">

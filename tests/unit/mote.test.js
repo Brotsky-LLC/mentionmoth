@@ -6,7 +6,7 @@ const PARTS = ['mote', 'wings', 'wing-left', 'wing-right', 'body', 'feet', 'foot
 
 describe('Mote kit', () => {
   test('all six poses are present on the same 320×320 grid with every named part', () => {
-    expect(Object.keys(MOTE_POSES).sort()).toEqual(['found', 'hello', 'hover', 'search', 'sleep', 'think']);
+    expect(Object.keys(MOTE_POSES).sort()).toEqual(['found', 'hello', 'hover', 'sad', 'search', 'sleep', 'think']);
     for (const [name, p] of Object.entries(MOTE_POSES)) {
       expect(p.viewBox).toBe('0 0 320 320');
       for (const part of PARTS) expect(p.inner, `${name} has #${part}`).toContain(`id="${part}"`);
@@ -14,6 +14,12 @@ describe('Mote kit', () => {
     }
     expect(MOTE_POSES.search.inner).toContain('id="magnifier"');
     expect(MOTE_POSES.found.inner).toContain('id="alert"');
+  });
+  test('the derived sad pose only changes the face of the hover pose', () => {
+    const strip = (x) => x.replace(/<g id="brows">.*?<\/g>/, '').replace(/<g id="mouth">.*?<\/g>/, '');
+    expect(strip(MOTE_POSES.sad.inner)).toBe(strip(MOTE_POSES.hover.inner));
+    expect(MOTE_POSES.sad.inner).toContain('id="brows"');
+    expect(MOTE_POSES.sad.inner).not.toContain('M151 165Q159 173 168 164'); // the smile
   });
   test('brand palette is untouched: lilac and violet upper wings, mint lower wings', () => {
     for (const p of Object.values(MOTE_POSES)) {
