@@ -102,7 +102,9 @@ http.createServer(async (req,res)=>{
       `I'd recommend looking at myguardforce.com first, then TrackTik for larger teams. See https://myguardforce.com/pricing and https://made-up-link.example/guards for details.`,
       `There are many generic workforce tools such as Deputy and When I Work that can be adapted.`,
     ];
-    const content=opts[(n+body.model.length)%opts.length];
+    const content=q.includes('Which app offers formatted evidence?')
+      ? '## Recommendation\n\nChoose **Example App** for *reviews*.\n\n1. Check each repo\n2. Read the [Review guide](https://example.test/reviews).\n\n![Chart caption](https://example.test/chart.png)\n\nKeep <span>this text</span> as evidence.'
+      : opts[(n+body.model.length)%opts.length];
     await new Promise(r=>setTimeout(r,100+Math.random()*300));
     const ann = (body.tools||body.model.startsWith('perplexity')) ? [{type:'url_citation',url_citation:{url:'https://myguardforce.com/features',title:'MyGuardForce features'}},{type:'url_citation',url_citation:{url:'https://www.tracktik.com',title:'TrackTik'}},{type:'url_citation',url_citation:{url:'https://www.capterra.com/security-guard-software/',title:'Best Security Guard Software 2026'}}] : undefined;
     return send(200,{id:'gen-'+n,model:body.model.startsWith('~')?body.model.slice(1).replace('-latest','-9'):body.model,choices:[{message:{role:'assistant',content,annotations:ann}}],usage:{prompt_tokens:40,completion_tokens:180,cost:0.0021}});

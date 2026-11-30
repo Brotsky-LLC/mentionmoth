@@ -64,7 +64,7 @@ export function ReportDocument({ data: r }: { data: ReportData }) {
         {r.latest ? <>{runReference(r.latest.number, 'Latest run')} · {fmtDate(r.latest.created_at)} · </> : null}Models: {r.models.join(', ')}
       </footer>
     </article>
-    {r.appendix && <ReportAnswers data={r.appendix} brand={r.project.name} />}
+    {r.appendix && <ReportAnswers data={r.appendix} brand={r.project.name} site={site} />}
     </>
   );
 }
