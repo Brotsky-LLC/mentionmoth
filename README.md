@@ -51,8 +51,15 @@ signed-in allowed user); the browser subscribes with `useLive` (`src/lib/realtim
 
 **Database.** Postgres, via `DATABASE_URL` (default `postgres://mentionmoth:mentionmoth@127.0.0.1:5433/mentionmoth`, the
 docker-compose database). Migrations in `lib/schema.js` run on startup. Coming from the SQLite version? On first start against an empty
-Postgres, `data/tracker.db` is imported automatically (ids kept; the SQLite file is left as a backup). To import by hand:
+Postgres, `data/tracker.db` is imported automatically (rows get new ids and every reference is rewired; the SQLite file is left as a backup). To import by hand:
 `npm run db:import-sqlite [path/to/tracker.db] [--force]`.
+
+**IDs.** Every row has a prefixed id like MyGuardForce: `prj_` projects, `qst_` questions, `run_` runs, `ans_` answers,
+`ins_` insights, `act_` actions, `anote_` action notes, `ntf_` notifications, `fbk_` feedback, `mcp_` MCP tokens and
+`mem_` members, followed by 8 random letters and digits (`generate_prefixed_id()` in Postgres; prefixes live in
+`id_prefixes`). Each table also keeps a `seq` number for creation order, so sort by `seq`, never by `id`. Tracked models
+keep their OpenRouter model id and settings keep their key. Old numeric ids are kept in `legacy_ids`, so old links
+(`#/p/2/a/242`) redirect to the new ones and runs that were in progress during the switch still finish.
 
 ## MentionMoth MCP
 

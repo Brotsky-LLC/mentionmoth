@@ -15,7 +15,7 @@ const parseCompetitors = (text: string) => text.split('\n').map((l) => l.trim())
 const formatCompetitors = (cs: any[]) => cs.map((c) => (c.terms.length <= 1 && c.terms[0] === c.name ? c.name : `${c.name}: ${c.terms.filter((t: string) => t !== c.name).join(', ')}`)).join('\n');
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => void }) {
+export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => void }) {
   const { data } = useApi<any>(`/projects/${id}/summary?persona=`);
   const [v, setV] = useState<any>(null);
   const { busy, run } = useAction();
@@ -113,7 +113,7 @@ export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => vo
 }
 
 // Per-project OpenRouter + Linear keys; blank = use the global keys from app Settings.
-function ProjectKeys({ id }: { id: number }) {
+function ProjectKeys({ id }: { id: string }) {
   const { data, reload } = useApi<any>(`/projects/${id}/keys`);
   const [orKey, setOrKey] = useState('');
   const [linKey, setLinKey] = useState('');
@@ -213,7 +213,7 @@ export function NewProjectModal({ open, onClose, onCreated }: { open: boolean; o
 }
 
 /** Archive (reversible: hidden from the sidebar, scheduled runs stop) and Delete (permanent), kept apart from everyday settings. */
-function DangerZone({ id, name, archivedAt, onChanged }: { id: number; name: string; archivedAt: string | null; onChanged: () => void }) {
+function DangerZone({ id, name, archivedAt, onChanged }: { id: string; name: string; archivedAt: string | null; onChanged: () => void }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [typed, setTyped] = useState('');
   const { busy, run } = useAction();

@@ -33,18 +33,23 @@ export function App({ admin = false }: { admin?: boolean }) {
   useLive('projects', null, () => projects.reload(true));
   usePoll(() => status.reload(true), liveAlerts ? 120000 : 30000, true);
   useEffect(() => { window.scrollTo(0, 0); }, [route.path.join('/')]);
+  // Links from before prefixed ids (#/p/1/runs/42, old bookmarks and alerts): swap in the new ids once.
+  useEffect(() => {
+    if (!/(^|\/)(p|runs|q|a|actions)\/\d+(\/|$)/.test(route.path.join('/'))) return;
+    api<{ path: string }>(`/legacy-path?path=${encodeURIComponent(location.hash)}`).then((r) => { if (r.path !== location.hash) location.replace(r.path); }).catch(() => {});
+  }, [route.path.join('/')]);
   useEffect(() => { const f = () => projects.reload(true); window.addEventListener('mm:projects-changed', f); return () => window.removeEventListener('mm:projects-changed', f); }, []);
   // #/new opens the new-project dialog over the dashboard (used at the end of first-time setup).
   useEffect(() => { if (route.path[0] === 'new') { setNewOpen(true); location.replace('#/'); } }, [route.path[0]]);
 
   const [section, id] = route.path;
-  const activeProject = section === 'p' ? Number(id) : null;
+  const activeProject = section === 'p' ? id : null;
   const needsKey = status.data && !status.data.key_configured && section !== 'settings';
 
   let page;
   if (!status.data && status.loading) page = <Loading />;
   else if (needsKey) page = <AppSettings firstRun />;
-  else if (section === 'p' && id) page = <ProjectPage key={id} id={Number(id)} route={route} />;
+  else if (section === 'p' && id) page = <ProjectPage key={id} id={id} route={route} />;
   else if (section === 'models') page = <Models />;
   else if (section === 'settings') page = <AppSettings />;
   else if (section === 'feedback') page = <Feedback />;
@@ -145,13 +150,13 @@ export { api };
  * The new order shows at once and is saved with PUT /api/projects/order.
  */
 function SortableProjects({ projects, active, onReordered, onSaved }: {
-  projects: ProjectLite[]; active: number | null; onReordered: (ids: number[]) => void; onSaved: () => void;
+  projects: ProjectLite[]; active: string | null; onReordered: (ids: string[]) => void; onSaved: () => void;
 }) {
-  const [dragId, setDragId] = useState<number | null>(null);
-  const [overId, setOverId] = useState<number | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
   const ids = projects.map((p) => p.id);
-  const move = async (id: number, to: number) => {
+  const move = async (id: string, to: number) => {
     const from = ids.indexOf(id);
     if (from < 0 || to < 0 || to >= ids.length || from === to) return;
     const next = [...ids];

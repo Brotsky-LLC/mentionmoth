@@ -19,7 +19,7 @@ import { Actions } from './Actions';
 import { ProjectSettings } from './ProjectSettings';
 import { ShareReport } from './ShareReport';
 
-export function ProjectPage({ id, route }: { id: number; route: Route }) {
+export function ProjectPage({ id, route }: { id: string; route: Route }) {
   const sub = route.path[2] || 'overview';
   const { data: project, error, reload } = useApi<any>(`/projects/${id}/summary?persona=`, []);
   const runs = useApi<any[]>(`/projects/${id}/runs`);
@@ -77,13 +77,13 @@ export function ProjectPage({ id, route }: { id: number; route: Route }) {
       <Tabs items={tabs} active={tabKey} />
       {sub === 'overview' && <Overview id={id} route={route} onRun={() => setRunOpen(true)} />}
       {sub === 'questions' && <Questions id={id} project={p} onChange={() => reload(true)} />}
-      {sub === 'q' && <QuestionPage id={id} qid={Number(route.path[3])} project={p} />}
-      {sub === 'a' && <AnswerPage id={id} rid={Number(route.path[3])} />}
-      {sub === 'runs' && (route.path[3] ? <RunDetail id={id} runId={Number(route.path[3])} onChange={() => runs.reload(true)} /> : <Runs id={id} runs={runs.data || []} />)}
+      {sub === 'q' && <QuestionPage id={id} qid={route.path[3]} project={p} />}
+      {sub === 'a' && <AnswerPage id={id} rid={route.path[3]} />}
+      {sub === 'runs' && (route.path[3] ? <RunDetail id={id} runId={route.path[3]} onChange={() => runs.reload(true)} /> : <Runs id={id} runs={runs.data || []} />)}
       {sub === 'reports' && <Reports id={id} project={p} report={route.path[3] || 'digest'} route={route} />}
       {sub === 'c' && <CompetitorPage id={id} name={route.path[3]} />}
       {sub === 'ai' && <AIPage id={id} project={p} />}
-      {sub === 'actions' && <Actions id={id} actionId={route.path[3] ? Number(route.path[3]) : undefined} />}
+      {sub === 'actions' && <Actions id={id} actionId={route.path[3] || undefined} />}
       {sub === 'settings' && <ProjectSettings id={id} onSaved={() => reload(true)} />}
       <RunModal open={runOpen} onClose={() => setRunOpen(false)} project={project} onStarted={() => { setRunOpen(false); runs.reload(true); }} />
     </>

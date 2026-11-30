@@ -7,7 +7,7 @@ import { Markdown } from '../components/Markdown';
 import { Button, Loading } from '../components/ui';
 
 // Shareable / printable report (#15) — print to PDF from the browser.
-export function ShareReport({ id }: { id: number }) {
+export function ShareReport({ id }: { id: string }) {
   const s = useApi<any>(`/projects/${id}/summary?persona=`);
   const d = useApi<any>(`/projects/${id}/reports/digest?days=30`);
   const g = useApi<any[]>(`/projects/${id}/reports/gaps?persona=`);

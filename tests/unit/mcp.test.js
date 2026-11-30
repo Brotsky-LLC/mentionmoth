@@ -24,7 +24,7 @@ describe('read-only MCP credentials', () => {
     const expiring = await createCredential({ label: 'Expire me', projectIds: [p], days: 1 });
     await db.prepare("UPDATE mcp_read_tokens SET expires_at=now()-interval '1 second' WHERE id=?").run(expiring.id);
     expect(await authenticate('Bearer ' + expiring.token)).toBeNull();
-    await expect(createCredential({ label: 'Missing', projectIds: [2_147_483_647], days: 1 })).rejects.toThrow('do not exist');
+    await expect(createCredential({ label: 'Missing', projectIds: ['prj_Missing1'], days: 1 })).rejects.toThrow('do not exist');
     await expect(createCredential({ label: 'Wildcard', projectIds: [], days: 1 })).rejects.toThrow('existing project IDs');
   });
 

@@ -127,7 +127,7 @@ describe('list ordering', () => {
     const blocked = await A.create(pid, { title: 'blocked' }); await A.update(blocked.id, { status: 'blocked' });
     const dismissed = await A.create(pid, { title: 'dismissed' }); await A.update(dismissed.id, { status: 'dismissed' });
     expect((await A.list(pid)).map((a) => a.title)).toEqual(['wip', 'blocked', 'high open', 'low open', 'done', 'dismissed']);
-    expect(low.id).toBeGreaterThan(0); expect(high.id).toBeGreaterThan(0);
+    expect(low.id).toMatch(/^act_[A-Za-z0-9]{8}$/); expect(high.id).toMatch(/^act_[A-Za-z0-9]{8}$/);
   });
   test('is scoped to the project', async () => {
     await A.create(pid, { title: 'mine' });
@@ -141,7 +141,7 @@ describe('clearUntouchedSuggestions (plan regeneration)', () => {
     const ins = async (title, kind, status = 'open') => (await db.prepare('INSERT INTO actions (project_id, title, kind, status) VALUES (?,?,?,?)').run(pid, title, kind, status)).lastInsertRowid;
     await ins('untouched ai', 'content');
     await ins('untouched ai no kind', null);
-    const noted = await ins('ai with note', 'outreach'); await A.addNote(Number(noted), 'working on it');
+    const noted = await ins('ai with note', 'outreach'); await A.addNote(noted, 'working on it');
     await ins('ai in progress', 'content', 'in_progress');
     await ins('ai done', 'content', 'done');
     await ins('ai dismissed', 'content', 'dismissed');
@@ -150,7 +150,7 @@ describe('clearUntouchedSuggestions (plan regeneration)', () => {
     expect((await A.list(pid)).map((a) => a.title).sort()).toEqual(['ai dismissed', 'ai done', 'ai in progress', 'ai with note', 'my own']);
   });
   test('a status change back to open still counts as touched (it has a log entry)', async () => {
-    const id = Number((await db.prepare(`INSERT INTO actions (project_id, title, kind) VALUES (?,?,?)`).run(pid, 'reopened', 'content')).lastInsertRowid);
+    const id = (await db.prepare(`INSERT INTO actions (project_id, title, kind) VALUES (?,?,?)`).run(pid, 'reopened', 'content')).lastInsertRowid;
     await A.update(id, { status: 'done' }); await A.update(id, { status: 'open' });
     expect((await A.clearUntouchedSuggestions(pid))).toBe(0);
   });

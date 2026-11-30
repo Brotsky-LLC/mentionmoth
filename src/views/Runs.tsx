@@ -25,7 +25,7 @@ function AnswerStatus({ status, error }: { status: string; error?: string }) {
   );
 }
 
-export function Runs({ id, runs }: { id: number; runs: any[] }) {
+export function Runs({ id, runs }: { id: string; runs: any[] }) {
   const rows = useMemo(() => runs.map((r) => ({ ...r, id: String(r.id), rid: r.number ?? r.id })), [runs]);
   if (!runs.length) return <Empty title="No runs yet">Each run asks every selected question to every selected model and stores the answers.</Empty>;
   const columns: Col<any>[] = [
@@ -51,7 +51,7 @@ export function Runs({ id, runs }: { id: number; runs: any[] }) {
     expand={(r) => r.summary ? <div className="px-4 py-3"><Markdown md={r.summary} /></div> : <div className="px-4 py-3 text-muted-foreground">No AI summary for this run.</div>} />;
 }
 
-export function RunDetail({ id, runId, onChange }: { id: number; runId: number; onChange: () => void }) {
+export function RunDetail({ id, runId, onChange }: { id: string; runId: string; onChange: () => void }) {
   const { data, error, reload } = useApi<any>(`/runs/${runId}`);
   const { busy, run } = useAction();
   const live = useLive('run', runId, () => { reload(true); });

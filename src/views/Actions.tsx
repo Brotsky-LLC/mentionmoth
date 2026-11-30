@@ -27,12 +27,12 @@ export function StatusSelect({ value, onChange, size }: { value: string; onChang
 }
 
 // Prioritized action list (#34) — click an item to open it, change status inline.
-export function Actions({ id, actionId }: { id: number; actionId?: number }) {
+export function Actions({ id, actionId }: { id: string; actionId?: string }) {
   if (actionId) return <ActionDetail id={id} actionId={actionId} />;
   return <ActionList id={id} />;
 }
 
-function ActionList({ id }: { id: number }) {
+function ActionList({ id }: { id: string }) {
   const { data, loading, reload } = useApi<any[]>(`/projects/${id}/actions`);
   const { busy, run } = useAction();
   const [title, setTitle] = useState('');
@@ -97,7 +97,7 @@ function ActionList({ id }: { id: number }) {
   );
 }
 
-function ActionDetail({ id, actionId }: { id: number; actionId: number }) {
+function ActionDetail({ id, actionId }: { id: string; actionId: string }) {
   const { data: a, error, reload, setData } = useApi<any>(`/actions/${actionId}`);
   const questions = useApi<any[]>(`/projects/${id}/questions`);
   const [v, setV] = useState<any>(null);
@@ -161,7 +161,7 @@ function ActionDetail({ id, actionId }: { id: number; actionId: number }) {
           </Field>
           {a.question && <a href={href('p', id, 'q', a.question.id)} className="-mt-2 mb-4 block text-sm">Open question #{a.question.id} →</a>}
           <div className="flex items-center gap-2">
-            <Button variant="primary" disabled={!dirty} loading={busy === 'p'} onClick={() => patch({ ...v, question_id: v.question_id ? Number(v.question_id) : null }, 'Saved')}>Save changes</Button>
+            <Button variant="primary" disabled={!dirty} loading={busy === 'p'} onClick={() => patch({ ...v, question_id: v.question_id ? String(v.question_id) : null }, 'Saved')}>Save changes</Button>
             {dirty && <Button variant="ghost" onClick={() => setV({ title: a.title, detail: a.detail || '', impact: a.impact, kind: a.kind || '', question_id: a.question_id ? String(a.question_id) : '' })}>Discard</Button>}
           </div>
           <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t pt-3 text-muted-foreground text-xs">

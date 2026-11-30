@@ -11,7 +11,7 @@ import { MothMark } from '../components/MothLogo';
 import { PENDING_PILL } from './Runs';
 import { Button, Card, CardHead, Check, Crumbs, ErrorBox, Loading, Modal, Pill, Select, useAction, useToast } from '../components/ui';
 
-export function AnswerPage({ id, rid }: { id: number; rid: number }) {
+export function AnswerPage({ id, rid }: { id: string; rid: string }) {
   const { data: r, error, reload } = useApi<any>(`/responses/${rid}`);
   const [cmp, setCmp] = useState<string>('');
   const [finding, setFinding] = useState(false);
@@ -163,7 +163,7 @@ export function AnswerPage({ id, rid }: { id: number; rid: number }) {
 type Suggestion = { name: string; terms: string[]; existing?: string };
 
 /** AI reads this answer and lists the companies it recommends; pick which to add as the project's competitors. */
-function CompetitorsFromAnswer({ responseId, projectId, onClose, onAdded }: { responseId: number; projectId: number; onClose: () => void; onAdded: () => void }) {
+function CompetitorsFromAnswer({ responseId, projectId, onClose, onAdded }: { responseId: string; projectId: string; onClose: () => void; onAdded: () => void }) {
   const [list, setList] = useState<Suggestion[] | null>(null);
   const [error, setError] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
