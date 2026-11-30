@@ -1,3 +1,4 @@
+import { runReference } from '../../lib/runLabels';
 // Evidence pages: the report's page one is backed by one page per AI answer (src/components/ReportAnswers.tsx).
 
 export type Citation = { url: string; title: string };
@@ -42,7 +43,7 @@ export function answerVerdicts(a: EvidenceAnswer): Verdict[] {
 export function answerMeta(a: EvidenceAnswer, model: Model, when: (iso: string) => string): string {
   return [
     a.resolved_model && a.resolved_model !== model.name ? a.resolved_model : null,
-    a.run_number != null ? `Run #${a.run_number}` : null,
+    a.run_number != null ? runReference(a.run_number) : null,
     a.sample_idx != null ? `Sample ${a.sample_idx + 1}` : null,
     a.created_at ? when(a.created_at) : null,
     a.web_search != null ? `Web search ${a.web_search ? 'on' : 'off'}` : null,
