@@ -84,7 +84,7 @@ export function CompetitorHistory({ projectId }: { projectId: string }) {
             <span className="text-muted-foreground">First seen {dateLabel(active.first_seen!)} · Last seen {dateLabel(active.last_seen)}</span>
           </div>
           <LineChart label={`${active.name} answers by date`} maxValue={max} valueFormat={(v) => String(v)}
-            series={[{ name: active.name, points: data.timeline.map((d) => ({ x: shortDate(d.day), at: Date.parse(d.day), y: d.answers })) }]} />
+            series={[{ name: active.name, points: data.timeline.map((d) => ({ x: shortDate(d.day), detail: dateLabel(d.day), at: Date.parse(d.day), y: d.answers })) }]} />
           <p className="mt-2 text-xs text-muted-foreground">Some older answers only captured tool names. Those appearances are marked as candidates unless other saved evidence identified an alternative. First and last seen use all available history.</p>
         </>}
       </Card>

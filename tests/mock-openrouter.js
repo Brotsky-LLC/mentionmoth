@@ -27,6 +27,7 @@ const models = [
  ['meta/muse-spark-1.3','Meta: Muse Spark 1.3',now-86400*60,0.00000125,0.000004],
 ].map(([id,name,created,p,c])=>({id,name,created,context_length:200000,pricing:{prompt:String(p),completion:String(c)},architecture:{input_modalities:['text'],output_modalities:id.includes('embed')?['embeddings']:['text']}}));
 let n=0;
+const rateLimited = new Set();
 http.createServer(async (req,res)=>{
   const send=(code,o)=>{res.writeHead(code,{'content-type':'application/json'});res.end(JSON.stringify(o));};
   // Fake websites for project auto-fill (SITE_FETCH_BASE=http://127.0.0.1:<port>/site): /site/<domain>
@@ -50,7 +51,13 @@ http.createServer(async (req,res)=>{
   if(req.url==='/api/v1/key') return send(200,{data:{usage:1.234,limit:50}});
   if(req.url==='/api/v1/chat/completions'){
     let b='';for await(const c of req)b+=c; const body=JSON.parse(b); n++;
-    if(n%11===0) return send(429,{error:{message:'rate limited'}});
+    // Simulate a transient 429 only once per request shape, so concurrent jobs cannot
+    // randomly fail the same answer on its second (final) attempt.
+    const retryKey = JSON.stringify(body);
+    if(n%11===0 && !rateLimited.has(retryKey)) {
+      rateLimited.add(retryKey);
+      return send(429,{error:{message:'rate limited'}});
+    }
     if(body.model.startsWith('perplexity') && body.tools) return send(404,{error:{message:'No endpoints found that support tool use. To learn more about provider routing, visit: https://openrouter.ai/docs'}});
     if(body.model.includes('mistral')) return send(400,{error:{message:'model not available in your region'}});
     const q=body.messages.at(-1).content;

@@ -39,11 +39,29 @@ test('a run lists competitors across models and charts first and repeat appearan
     await summary.getByRole('link', { name: 'View history' }).click();
 
     await expect(page.getByRole('heading', { name: 'Competitor appearances over time' })).toBeVisible();
-    await expect(page.getByRole('table', { name: 'Saved competitors' }).getByRole('row', { name: /Never Named/ })).toContainText('Not seen yet');
+    await expect(page.getByRole('region', { name: 'Saved competitors' }).getByRole('row', { name: /Never Named/ })).toContainText('Not seen yet');
+    // Real directory and DB identity; mock the paid research response so no provider is called.
+    const iconId = (await db.query("SELECT id FROM project_competitors WHERE project_id=$1 AND canonical_key='nevernamed'", [projectId])).rows[0].id;
+    let research = 0;
+    await page.route(`**/api/projects/${projectId}/competitor-logos/${iconId}*`, (route) => {
+      if (route.request().method() === 'POST') {
+        expect(route.request().postDataJSON()).toEqual({ confirmed: true });
+        research++;
+        return route.fulfill({ json: { found: true, cost: 0 } });
+      }
+      return route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP42uQJRAwQCgAzvgcBg4scogAAAABJRU5ErkJggg==', 'base64') });
+    });
+    const candidate = page.getByRole('region', { name: 'Saved competitors' }).getByRole('row', { name: /Never Named/ });
+    await candidate.getByRole('button', { name: 'Find logo for Never Named with AI' }).click();
+    await expect(candidate.getByText(/may charge OpenRouter/)).toBeVisible();
+    expect(research).toBe(0);
+    await candidate.getByRole('button', { name: 'Find with AI' }).click();
+    await expect.poll(() => research).toBe(1);
+    await expect(candidate.locator('img')).toHaveAttribute('src', new RegExp(`/competitor-logos/${iconId}\\?v=`));
     await page.getByRole('combobox', { name: 'Competitor' }).click();
     await page.getByRole('option', { name: 'Old Rival' }).click();
     await expect(page.getByRole('img', { name: 'Old Rival answers by date' })).toBeVisible();
-    const dates = page.getByRole('table', { name: 'Old Rival appearance dates' });
+    const dates = page.getByRole('region', { name: 'Old Rival appearance dates' });
     await expect(dates.getByText(dayLabel(5))).toBeVisible();
     await expect(dates.getByText(dayLabel(2))).toBeVisible();
     await expect(dates.getByText(dayLabel(100))).toHaveCount(0);

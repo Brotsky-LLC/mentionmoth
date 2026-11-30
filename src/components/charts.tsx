@@ -23,7 +23,7 @@ export function Bars({ rows, max, format = pct, tone }: { rows: { key: string; l
   );
 }
 
-type Pt = { x: string; at?: number; y: number | null; marker?: string; id?: string };
+type Pt = { x: string; detail?: string; at?: number; y: number | null; marker?: string; id?: string };
 /** Multi-series line chart, 0–100% y axis, optional vertical markers (#38 model version changes). */
 export function LineChart({ series, height = 190, onPoint, maxValue = 1, valueFormat = pct, label }: { series: { name: string; points: Pt[]; color?: string; bold?: boolean }[]; height?: number; onPoint?: (p: Pt) => void; maxValue?: number; valueFormat?: (v: number) => string; label?: string }) {
   const W = 820, H = height, L = 44, Rr = 14, T = 10, B = 26;
@@ -69,7 +69,7 @@ export function LineChart({ series, height = 190, onPoint, maxValue = 1, valueFo
             {segs.map((dd, k) => <path key={k} d={dd} fill="none" stroke={color} strokeWidth={s.bold ? 2.6 : 1.7} />)}
             {s.points.map((p, i) => p.y != null && (
               <circle key={i} cx={x(i)} cy={y(p.y)} r={s.bold ? 3.6 : 2.6} fill={color} className={onPoint ? 'cursor-pointer' : ''} onClick={() => onPoint?.(p)}>
-                <title>{`${s.name} · ${p.x} · ${valueFormat(p.y)}${p.marker ? `\n${p.marker}` : ''}`}</title>
+                <title>{`${s.name} · ${p.detail || p.x} · ${valueFormat(p.y)}${p.marker ? `\n${p.marker}` : ''}`}</title>
               </circle>
             ))}
           </g>

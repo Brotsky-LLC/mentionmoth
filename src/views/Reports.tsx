@@ -20,7 +20,7 @@ const REPORTS: [string, string][] = [
 
 export function Reports({ id, project, report, route }: { id: string; project: any; report: string; route: Route }) {
   const f = useFilters(route);
-  const { data: s } = useApi<any>(`/projects/${id}/summary${filterQuery(f)}`);
+  const { data: s } = useApi<any>(report === 'competitor-history' ? null : `/projects/${id}/summary${filterQuery(f)}`);
   const fq = (extra: Record<string, any> = {}) => filterQuery(f, extra);
   const noFilter = ['digest', 'diff', 'cost', 'competitor-history'].includes(report);
   return (
