@@ -1,5 +1,6 @@
 import { useLive } from '../lib/realtime';
 import { useEffect, useRef, useState } from 'react';
+import { AnalysisExportButton } from '../components/AnalysisExportButton';
 import { Mote } from '../components/mote/Mote';
 import { Download, Play, Printer } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
@@ -19,7 +20,7 @@ import { Actions } from './Actions';
 import { ProjectSettings } from './ProjectSettings';
 import { ShareReport } from './ShareReport';
 
-export function ProjectPage({ id, route }: { id: string; route: Route }) {
+export function ProjectPage({ id, route, admin = false }: { id: string; route: Route; admin?: boolean }) {
   const sub = route.path[2] || 'overview';
   const { data: project, error, reload } = useApi<any>(`/projects/${id}/summary?persona=`, []);
   const runs = useApi<any[]>(`/projects/${id}/runs`);
@@ -54,6 +55,7 @@ export function ProjectPage({ id, route }: { id: string; route: Route }) {
         actions={<>
           <LinkButton href={href('p', id, 'share')} variant="ghost"><Printer className="size-4" /> Report</LinkButton>
           <LinkButton href={`/api/projects/${id}/export.csv`}><Download className="size-4" /> Export CSV</LinkButton>
+          {admin && <AnalysisExportButton projectId={id} />}
           <Button variant="primary" icon={<Play className="size-4" />} onClick={() => setRunOpen(true)} disabled={!!active}>Run questions</Button>
         </>}
       />
