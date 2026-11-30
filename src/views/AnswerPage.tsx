@@ -1,6 +1,6 @@
 import { useLive } from '../lib/realtime';
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Copy, ExternalLink, GitCompare, Link2, RefreshCw, RotateCcw, Sparkles, UsersRound, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Copy, ExternalLink, GitCompare, Share2, RefreshCw, RotateCcw, Sparkles, UsersRound, XCircle } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
 import { modelChoices, preferredModelAnswer } from '../lib/answerModels';
 import { go, href } from '../lib/router';
@@ -9,6 +9,7 @@ import { copy, favicon, fmtDate, hostOf, money } from '../lib/format';
 import { wordDiff } from '../lib/markdown';
 import { ModelPicker, type ModelGroup } from '../components/ModelPicker';
 import { Markdown } from '../components/Markdown';
+import { AnswerShareDialog } from '../components/AnswerShareDialog';
 import { MothMark } from '../components/MothLogo';
 import { PENDING_PILL } from './Runs';
 import { Button, Card, CardHead, Check, Crumbs, ErrorBox, Loading, Modal, Pill, Select, useAction, useToast } from '../components/ui';
@@ -18,6 +19,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
   const [cmp, setCmp] = useState<string>('');
   const [askingModel, setAskingModel] = useState(false);
   const [finding, setFinding] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const other = useApi<any>(cmp ? `/responses/${cmp}` : null);
   const { busy, run } = useAction();
   const toast = useToast();
@@ -31,7 +33,6 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
   const comps = p.competitor_terms.flatMap((c: any) => c.terms);
   const domain = (p.target_domain || '').replace(/^www\./, '');
   const j = r.judge;
-  const permalink = `${location.origin}/#/p/${id}/a/${r.id}`;
 
   return (
     <>
@@ -66,7 +67,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
           {r.completion_tokens ? <Pill>{r.completion_tokens} tok</Pill> : null}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" icon={<Link2 className="size-3.5" />} onClick={() => copy(permalink).then(() => toast({ title: 'Permalink copied' }))}>Copy link</Button>
+          <Button size="sm" icon={<Share2 className="size-3.5" />} onClick={() => setSharing(true)}>Share</Button>
           {r.status === 'error' && <Button size="sm" icon={<RotateCcw className="size-3.5" />} loading={busy === 'retry'} onClick={() => run('retry', () => api(`/responses/${r.id}/retry`, { body: {} }), 'Asking again').then(() => reload(true))}>Retry this answer</Button>}
           {r.status === 'ok' && <Button size="sm" variant="ai" icon={<UsersRound className="size-3.5" />} onClick={() => setFinding(true)}>Find competitors with AI</Button>}
           {r.status === 'ok' && <Button size="sm" variant="ai" icon={<RefreshCw className="size-3.5" />} loading={busy === 'j'} onClick={() => run('j', () => api(`/responses/${r.id}/judge`, { body: {} }), 'Re-scored').then(() => reload(true))}>{r.judged ? 'Re-score with AI' : 'Score with AI'}</Button>}
@@ -171,6 +172,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
           )}
         </div>
       </div>
+      {sharing && <AnswerShareDialog projectId={id} answerId={r.id} onClose={() => setSharing(false)} />}
       {askingModel && <AskAnotherModel responseId={r.id} onClose={() => setAskingModel(false)} onAsked={(answerId) => {
         setAskingModel(false);
         if (answerId !== r.id) go(href('p', id, 'a', answerId));
