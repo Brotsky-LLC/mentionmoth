@@ -1,3 +1,4 @@
+import { useApp } from '../lib/app';
 import { runNumberLabel, runReference } from '../../lib/runLabels';
 import { useMemo, useState } from 'react';
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, FileText, Plus, Sparkles } from 'lucide-react';
@@ -20,6 +21,7 @@ const REPORTS: [string, string][] = [
 ];
 
 export function Reports({ id, project, report, route }: { id: string; project: any; report: string; route: Route }) {
+  const { canViewProviderCosts } = useApp();
   const f = useFilters(route);
   const { data: s } = useApi<any>(report === 'competitor-history' ? null : `/projects/${id}/summary${filterQuery(f)}`);
   const fq = (extra: Record<string, any> = {}) => filterQuery(f, extra);
@@ -27,7 +29,7 @@ export function Reports({ id, project, report, route }: { id: string; project: a
   return (
     <div className="grid gap-5 lg:grid-cols-[200px_1fr]">
       <nav className="flex flex-col gap-0.5 lg:sticky lg:top-4 lg:self-start">
-        {REPORTS.map(([k, l]) => (
+        {REPORTS.filter(([k]) => k !== 'cost' || canViewProviderCosts).map(([k, l]) => (
           <a key={k} href={`${href('p', id, 'reports', k)}${route.raw.includes('?') ? '?' + route.raw.split('?')[1] : ''}`}
             className={cn('rounded-md px-2.5 py-1.5 text-sm no-underline', report === k ? 'bg-accent font-semibold text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>{l}</a>
         ))}
@@ -48,7 +50,7 @@ export function Reports({ id, project, report, route }: { id: string; project: a
         {report === 'accuracy' && <Accuracy id={id} fq={fq} />}
         {report === 'discovery' && <Discovery id={id} fq={fq} project={project} />}
         {report === 'competitor-history' && <CompetitorHistory key={id} projectId={id} />}
-        {report === 'cost' && <Cost id={id} />}
+        {report === 'cost' && (canViewProviderCosts ? <Cost id={id} /> : <Empty title="Check credits">Credits are not recorded for these runs yet.</Empty>)}
       </div>
     </div>
   );

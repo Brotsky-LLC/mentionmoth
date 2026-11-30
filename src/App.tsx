@@ -59,12 +59,13 @@ export function App({ admin = false }: { admin?: boolean }) {
   else if (section === 'notifications') page = <Notifications onRead={() => status.reload(true)} />;
   else page = <Home onNew={() => setNewOpen(true)} />;
 
+  const canViewProviderCosts = admin && status.data?.can_view_provider_costs === true;
   const keyOk = status.data?.key_configured && !status.data.key?.error;
   const heading = section === 'p' ? projects.data?.find((p) => p.id === activeProject)?.name
     : section ? ({ models: 'Models', settings: 'Settings', plans: 'Plans & usage', feedback: 'Feedback inbox', notifications: 'Alerts' } as Record<string, string>)[section] ?? section : 'All projects';
 
   return (
-    <AppCtx.Provider value={{ status: status.data, projects: projects.data || [], reloadStatus: () => status.reload(true), reloadProjects: () => projects.reload(true) }}>
+    <AppCtx.Provider value={{ canViewProviderCosts, status: status.data, projects: projects.data || [], reloadStatus: () => status.reload(true), reloadProjects: () => projects.reload(true) }}>
       <SidebarProvider>
         <Sidebar collapsible="icon" className="no-print">
           <SidebarHeader>
@@ -127,7 +128,7 @@ export function App({ admin = false }: { admin?: boolean }) {
             <a href="#/settings" className="px-2 pt-1 text-muted-foreground text-xs no-underline group-data-[collapsible=icon]:hidden">
               <span className={cn('me-1.5 inline-block size-1.5 rounded-full align-middle', keyOk ? 'bg-success' : 'bg-destructive')} />
               {status.data?.key_configured ? (status.data.key?.error ? 'OpenRouter key error' : 'OpenRouter connected') : 'Add OpenRouter key'}
-              {status.data?.key?.usage != null && <div className="ps-3">{money(status.data.key.usage)} used{status.data.key.limit ? ` of ${money(status.data.key.limit)}` : ''}</div>}
+              {canViewProviderCosts && status.data?.key?.usage != null && <div className="ps-3">{money(status.data.key.usage)} used{status.data.key.limit ? ` of ${money(status.data.key.limit)}` : ''}</div>}
             </a>
             <AccountButton />
           </SidebarFooter>

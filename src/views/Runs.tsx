@@ -1,3 +1,5 @@
+import { usageDisplay } from '../lib/usageDisplay';
+import { useApp } from '../lib/app';
 import { runNumberLabel, runReference } from '../../lib/runLabels';
 import { useLive } from '../lib/realtime';
 import { useMemo } from 'react';
@@ -6,7 +8,7 @@ import { MothMark } from '../components/MothLogo';
 import { RotateCcw, Sparkles } from 'lucide-react';
 import { qs, api, useApi, usePoll } from '../lib/api';
 import { href } from '../lib/router';
-import { fmtDate, money } from '../lib/format';
+import { fmtDate } from '../lib/format';
 import { Markdown } from '../components/Markdown';
 import { Table, type Col } from '../components/Table';
 import { Button, Card, CardHead, Crumbs, Empty, ErrorBox, Loading, Pill, useAction } from '../components/ui';
@@ -29,6 +31,7 @@ function AnswerStatus({ status, error }: { status: string; error?: string }) {
 }
 
 export function Runs({ id, runs }: { id: string; runs: any[] }) {
+  const { canViewProviderCosts } = useApp();
   const rows = useMemo(() => runs.map((r) => ({ ...r, id: String(r.id) })), [runs]);
   if (!runs.length) return <Empty title="No runs yet" mote="launch">Each run asks every selected question to every selected model and stores the answers.</Empty>;
   const columns: Col<any>[] = [
@@ -48,13 +51,14 @@ export function Runs({ id, runs }: { id: string; runs: any[] }) {
     ) },
     { key: 'completed', header: 'Answered', className: 'text-right tabular-nums', render: (_v, r) => `${r.completed - r.failed}/${r.total}` },
     { key: 'failed', header: 'Failed', sortable: true, className: 'text-right tabular-nums', render: (v) => v || '' },
-    { key: 'cost', header: 'Cost', sortable: true, className: 'text-right tabular-nums', render: (v) => money(v) },
+    { key: canViewProviderCosts ? 'cost' : 'check_credits', header: canViewProviderCosts ? 'Cost' : 'Check credits', sortable: true, className: 'text-right tabular-nums', render: (_v, x) => usageDisplay(canViewProviderCosts, x.cost, x.check_credits) },
   ];
   return <Table label="Runs" rows={rows} columns={columns} onRowClick={(r) => (location.hash = href('p', id, 'runs', r.id))}
     expand={(r) => r.summary ? <div className="px-4 py-3"><Markdown md={r.summary} /></div> : <div className="px-4 py-3 text-muted-foreground">No AI summary for this run.</div>} />;
 }
 
 export function RunDetail({ id, runId, onChange }: { id: string; runId: string; onChange: () => void }) {
+  const { canViewProviderCosts } = useApp();
   const { data, error, reload } = useApi<any>(`/runs/${runId}`);
   const { busy, run } = useAction();
   const live = useLive('run', runId, () => { reload(true); });
@@ -85,7 +89,7 @@ export function RunDetail({ id, runId, onChange }: { id: string; runId: string; 
     { key: 'brand_mentioned', header: 'You', sortable: true, render: (v, x) => (x.status !== 'ok' ? '' : v ? <Pill tone="ok">#{x.brand_position ?? '?'}{x.brand_cited ? ' ★' : ''}</Pill> : <span className="text-muted-foreground">—</span>) },
     { key: 'competitors', header: 'Competitors', render: (v: string[]) => <div className="flex flex-wrap gap-1">{v.map((c) => <Pill key={c} tone="warn">{c}</Pill>)}</div> },
     { key: 'latency_ms', header: 'Latency', sortable: true, className: 'text-right tabular-nums', render: (v) => (v ? `${(v / 1000).toFixed(1)}s` : '') },
-    { key: 'cost', header: 'Cost', sortable: true, className: 'text-right tabular-nums', render: (v, x) => (v != null ? money(v + (x.judge_cost || 0)) : '') },
+    { key: canViewProviderCosts ? 'cost' : 'check_credits', header: canViewProviderCosts ? 'Cost' : 'Check credits', sortable: true, className: 'text-right tabular-nums', render: (_v, x) => x.status === 'pending' ? '' : usageDisplay(canViewProviderCosts, x.cost == null ? null : x.cost + (x.judge_cost || 0), x.check_credits) },
   ];
   return (
     <>
@@ -93,7 +97,7 @@ export function RunDetail({ id, runId, onChange }: { id: string; runId: string; 
         <div>
           <Crumbs items={[{ label: 'Runs', href: href('p', id, 'runs') }, { label: runReference(r.number) }]} />
           <h2 className="text-lg font-semibold">{runReference(r.number)} <Pill tone={statusTone(r.status)}>{r.status}</Pill></h2>
-          <div className="text-xs text-muted-foreground">{fmtDate(r.created_at)} · {r.web_search ? 'web search on · ' : r.settings.searchComparison ? 'no web search requested · ' : ''}{r.trigger} · {money(r.cost)}
+          <div className="text-xs text-muted-foreground">{fmtDate(r.created_at)} · {r.web_search ? 'web search on · ' : r.settings.searchComparison ? 'no web search requested · ' : ''}{r.trigger} · {usageDisplay(canViewProviderCosts, r.cost, r.check_credits)}
             {r.settings.resolved && Object.keys(r.settings.resolved).length > 0 && <> · auto models: {Object.entries(r.settings.resolved).map(([k, v]) => `${k} → ${v}`).join(', ')}</>}</div>
         </div>
         <div className="flex gap-2">

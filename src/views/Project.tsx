@@ -1,3 +1,4 @@
+import { usageDisplay } from '../lib/usageDisplay';
 import { runReference } from '../../lib/runLabels';
 import { useLive } from '../lib/realtime';
 import { useEffect, useRef, useState } from 'react';
@@ -7,7 +8,7 @@ import { Mote } from '../components/mote/Mote';
 import { Download, Play, Printer } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
 import { href, type Route } from '../lib/router';
-import { money } from '../lib/format';
+import { useApp } from '../lib/app';
 import { Button, ErrorBox, LinkButton, Loading, Notice, PageHead, Tabs, useToast } from '../components/ui';
 import { Overview } from './Overview';
 import { Questions } from './Questions';
@@ -23,6 +24,7 @@ import { ProjectSettings } from './ProjectSettings';
 import { ShareReport } from './ShareReport';
 
 export function ProjectPage({ id, route, admin = false }: { id: string; route: Route; admin?: boolean }) {
+  const { canViewProviderCosts } = useApp();
   const sub = route.path[2] || 'overview';
   const { data: project, error, reload } = useApi<any>(`/projects/${id}/summary?persona=`, []);
   const runs = useApi<any[]>(`/projects/${id}/runs`);
@@ -67,7 +69,7 @@ export function ProjectPage({ id, route, admin = false }: { id: string; route: R
           <Mote pose="radar" size={36} motion={['listen']} />
           <a href={href('p', id, 'runs', active.id)} className="min-w-0 break-words font-semibold no-underline">{runReference(active.number)}</a>
           <div className="col-span-3 row-start-2 h-1.5 min-w-4 flex-1 overflow-hidden rounded bg-info/16 sm:order-none"><div className="h-full bg-info transition-all" style={{ width: `${(active.completed / active.total) * 100}%` }} /></div>
-          <span className="col-span-3 row-start-3 min-w-0 break-words text-xs tabular-nums sm:text-sm">{active.completed}/{active.total}{active.failed ? ` · ${active.failed} failed` : ''} · {money(active.cost)}</span>
+          <span className="col-span-3 row-start-3 min-w-0 break-words text-xs tabular-nums sm:text-sm">{active.completed}/{active.total}{active.failed ? ` · ${active.failed} failed` : ''} · {usageDisplay(canViewProviderCosts, active.cost, active.check_credits)}</span>
           <Button size="sm" className="col-start-3 row-start-1 max-sm:min-h-11" onClick={() => api(`/runs/${active.id}/cancel`, { method: 'POST' }).then(() => toast({ title: 'Cancelling…' }))}>Cancel</Button>
         </div>
       )}

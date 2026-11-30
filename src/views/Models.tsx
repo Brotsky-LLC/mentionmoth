@@ -1,3 +1,4 @@
+import { useApp } from '../lib/app';
 import { Checkbox } from '@coss/ui/components/checkbox';
 import { useMemo, useState } from 'react';
 import { Infinity as InfinityIcon, GitCompare, Plus, RefreshCw, Sparkles, X } from 'lucide-react';
@@ -12,6 +13,7 @@ import { Button, Card, CardHead, Check, ErrorBox, Input, Loading, PageHead, Pill
 const price = (m: any) => `$${(m.prompt_price * 1e6).toFixed(2)} / $${(m.completion_price * 1e6).toFixed(2)}`;
 
 export function Models() {
+  const { canViewProviderCosts } = useApp();
   const cat = useApi<any>('/catalog');
   const tracked = useApi<any[]>('/models');
   const [sel, setSel] = useState<Map<string, any> | null>(null);
@@ -49,11 +51,11 @@ export function Models() {
     ) },
     { key: 'provider', header: 'Provider', sortable: true },
     { key: 'created', header: 'Released', sortable: true, render: (v) => (v ? fmtDay(new Date(v * 1000).toISOString()) : '') },
-    { key: 'prompt_price', header: 'Price in/out per 1M', sortable: true, className: 'text-right tabular-nums', render: (_v, m) => price(m) },
+    ...(canViewProviderCosts ? ([{ key: 'prompt_price', header: 'Price in/out per 1M', sortable: true, className: 'text-right tabular-nums', render: (_v, m) => price(m) },
     { key: 'completion_price', header: 'Est. per answer', sortable: true, className: 'text-right tabular-nums', render: (_v, m) => {
       const a = perAnswer(m, usage.data ?? undefined);
       return <span title={`~${a.prompt_tokens} tokens in + ~${a.completion_tokens} out${a.source === 'history' ? `, from ${a.answers} of your answers` : a.source === 'average' ? ', from your average answer' : ', typical answer'}`}>{money(a.cost)}</span>;
-    } },
+    } }] as Col<any>[]) : []),
   ];
   const addSet = (ids: string[]) => setMap((x) => ids.forEach((id) => byId[id] && x.set(id, { ...byId[id], enabled: 1 })));
   const questionsN = usage.data?.active_questions || 0;
@@ -69,7 +71,7 @@ export function Models() {
         </>} />
 
       <Card className="mb-4" data-testid="quick-sets">
-        <CardHead title="Quick add" sub={`Curated from the live catalog: one model per major AI company. Cost is for one answer from each${questionsN ? `, and a full run of your ${questionsN} active questions` : ''}.`} />
+        <CardHead title="Quick add" sub="Curated from the live catalog: one model per major AI company." />
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           {(cat.data.sets || []).map((set: any) => {
             const ms = set.ids.map((id: string) => byId[id]).filter(Boolean);
@@ -83,9 +85,9 @@ export function Models() {
                   {added ? <Pill tone="ok">added</Pill> : <span className="text-muted-foreground text-xs">{ms.length} {ms.length === 1 ? "model" : "models"}</span>}
                 </span>
                 <span className="text-muted-foreground text-xs">{set.blurb}</span>
-                <span className="mt-auto pt-1 text-xs tabular-nums">
+                {canViewProviderCosts && <span className="mt-auto pt-1 text-xs tabular-nums">
                   {set.key === 'free' ? 'Free' : <>{money(c.per_answer)} per question{questionsN ? <> · {money(c.total)} per full run</> : null}</>}
-                </span>
+                </span>}
                 <span className="line-clamp-2 text-muted-foreground text-xs" title={ms.map((m: any) => m.name).join(', ')}>{ms.map((m: any) => m.name.replace(/^[^:]+:\s*/, '')).join(', ') || 'None in the catalog right now'}</span>
               </button>
             );
@@ -131,7 +133,7 @@ export function Models() {
           <Table label="OpenRouter catalog" rows={rows} columns={columns} onRowClick={toggle} />
         </div>
         <Card className="xl:sticky xl:top-4">
-          <CardHead title={<>Tracking <span className="text-muted-foreground">{selected.size}</span></>} sub={dirty ? <Pill tone="warn">unsaved</Pill> : 'price per 1M in/out'} />
+          <CardHead title={<>Tracking <span className="text-muted-foreground">{selected.size}</span></>} sub={dirty ? <Pill tone="warn">unsaved</Pill> : canViewProviderCosts ? 'price per 1M in/out' : undefined} />
           {[...selected.values()].map((m) => {
             const comparable = canCompareWebTool({ ...byId[m.id], ...m });
             return (
@@ -141,7 +143,7 @@ export function Models() {
                   <div className="truncate font-mono text-xs text-muted-foreground">{m.id}{m.resolves_to ? ` → ${m.resolves_to}` : ''}{!byId[m.id] && !m.id.startsWith('auto:') ? ' · not in catalog' : ''}</div>
                   {(() => { const r = trackedCost.rows.find((x) => x.id === m.id); return r ? (
                     <div className="text-xs text-muted-foreground tabular-nums" data-testid="model-estimate">
-                      ~{r.prompt_tokens} + {r.completion_tokens} tokens · {money(r.cost)}/answer{questionsN ? ` · ${money(r.per_run)}/run` : ''}{r.source === 'history' ? ' · from your answers' : ''}
+                      ~{r.prompt_tokens} + {r.completion_tokens} tokens{canViewProviderCosts && ` · ${money(r.cost)}/answer${questionsN ? ` · ${money(r.per_run)}/run` : ''}`}{r.source === 'history' ? ' · from your answers' : ''}
                     </div>) : null; })()}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -160,7 +162,7 @@ export function Models() {
             );
           })}
           {!selected.size && <p className="text-muted-foreground">Nothing selected. Try a quick-add set or “Use always-latest set”.</p>}
-          {selected.size > 0 && (
+          {canViewProviderCosts && selected.size > 0 && (
             <div className="mt-3 rounded-lg bg-muted/60 p-3 text-sm" data-testid="run-estimate">
               <div className="flex items-baseline justify-between gap-2"><span className="font-medium">Estimated cost</span><span className="font-semibold tabular-nums">{money(questionsN ? trackedCost.total : trackedCost.per_answer)}</span></div>
               <div className="mt-1 text-muted-foreground text-xs tabular-nums">
