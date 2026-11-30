@@ -41,6 +41,8 @@ const env = {
   OPENROUTER_API_KEY: 'test-key',
   DISABLE_SCHEDULER: '1',
   CRON_SECRET: 'e2e-cron-secret',
+  VERCEL_DEPLOYMENT_ID: '',
+  VERCEL_GIT_COMMIT_SHA: 'a'.repeat(40),
   // Dedicated test signature only; never inherit a real Stripe signing secret.
   STRIPE_LIVE_WEBHOOK_SECRET: 'whsec_playwright_fixture_only',
   PROJECT_ICON_TEST_BASE: `http://127.0.0.1:${MOCK_PORT}/site`,

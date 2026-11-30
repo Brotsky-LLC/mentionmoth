@@ -6,6 +6,8 @@ import { loadTeam } from '../../../lib/organizationTeam';
 import { ThemeToggle } from '../../../src/components/ThemeToggle';
 import { OrganizationChoice } from '../../../src/components/OrganizationChoice';
 import { OrganizationTeam } from '../../../src/views/OrganizationTeam';
+import { getAppVersion } from '../../../lib/appVersion';
+import { DeployUpdateNotifier } from '../../../src/components/DeployUpdateNotifier';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Organization', robots: { index: false } };
@@ -32,6 +34,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
       <h1 className="text-2xl font-semibold">{team?.name || 'Your organization'}</h1>
       {access.status === 200 ? <>
         <OrganizationChoice current={access.orgId} />
+        <DeployUpdateNotifier loadedVersion={getAppVersion()} />
         {issue && <p className="text-sm text-destructive" role="alert">{issue}</p>}
         {team && <OrganizationTeam team={team} offset={offset} />}
       </> : <p className="mt-4 text-sm text-muted-foreground">Organization details require an approved Clerk sign-in. Return to the app to sign in or switch accounts.</p>}
