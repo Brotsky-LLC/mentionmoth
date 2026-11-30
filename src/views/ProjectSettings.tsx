@@ -5,6 +5,7 @@ import { api, useApi } from '../lib/api';
 import { href } from '../lib/router';
 import { fmtDate, money } from '../lib/format';
 import { useApp } from '../lib/app';
+import { describe as describeSchedule, HOUR_STEPS, isActive, upcoming, type Schedule } from '../lib/schedule';
 import { Button, Card, CardHead, Check, Field, Input, LinkButton, Loading, Modal, Select, Textarea, useAction, useToast } from '../components/ui';
 
 const parseCompetitors = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
@@ -24,7 +25,8 @@ export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => vo
     if (!data) return;
     const p = data.project;
     setV({ ...p, brand: p.brand_terms.join(', '), comps: formatCompetitors(p.competitor_terms), exclude: p.exclude_terms.join(', '),
-      schedule: { freq: 'off', hour: 9, dow: 1, web: false, samples: 1, ...p.schedule }, alerts: { drop_pts: 10, new_competitor: true, inaccuracy: true, run_complete: false, ...p.alerts } });
+      // New schedules use your browser's time zone; older ones without one keep running in UTC until you save.
+      schedule: { freq: 'off', hour: 9, minute: 0, dow: 1, days: [1], every: 4, dom: 1, web: false, samples: 1, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...p.schedule }, alerts: { drop_pts: 10, new_competitor: true, inaccuracy: true, run_complete: false, ...p.alerts } });
   }, [data]);
   if (!v) return <Loading />;
   const up = (patch: any) => setV({ ...v, ...patch });
@@ -67,19 +69,8 @@ export function ProjectSettings({ id, onSaved }: { id: number; onSaved: () => vo
           ))}
         </Card>
 
-        <Card>
-          <CardHead title="Schedule" sub={data.next_run_at ? `next: ${fmtDate(data.next_run_at)}` : ''} />
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label="Frequency" className="mb-0"><Select value={v.schedule.freq} onChange={(e) => up({ schedule: { ...v.schedule, freq: e.target.value } })}><option value="off">Off</option><option value="daily">Daily</option><option value="weekly">Weekly</option></Select></Field>
-            {v.schedule.freq === 'weekly' && <Field label="Day" className="mb-0"><Select value={v.schedule.dow} onChange={(e) => up({ schedule: { ...v.schedule, dow: Number(e.target.value) } })}>{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</Select></Field>}
-            {v.schedule.freq !== 'off' && <>
-              <Field label="Hour" className="mb-0"><Select value={v.schedule.hour} onChange={(e) => up({ schedule: { ...v.schedule, hour: Number(e.target.value) } })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' })}</option>)}</Select></Field>
-              <Field label="Samples" className="mb-0"><Select value={v.schedule.samples} onChange={(e) => up({ schedule: { ...v.schedule, samples: Number(e.target.value) } })}>{[1, 2, 3].map((n) => <option key={n}>{n}</option>)}</Select></Field>
-            </>}
-          </div>
-          {v.schedule.freq !== 'off' && <Check className="mt-3" label="Use web search" checked={!!v.schedule.web} onChange={(e) => up({ schedule: { ...v.schedule, web: e.target.checked } })} />}
-          <p className="mt-2 text-xs text-muted-foreground">Runs automatically on this schedule. (On your own computer, the app has to be running; turn on Start at login in Settings.)</p>
-        </Card>
+        <ScheduleCard value={v.schedule} onChange={(schedule) => up({ schedule })} tags={data.tags || []}
+          models={(data.models || []).map((m: any) => ({ id: m.id, name: m.name || m.id }))} />
 
         <Card>
           <CardHead title="Alerts" sub={<a href="#/settings">Slack / webhook setup</a>} />
@@ -262,6 +253,92 @@ function DangerZone({ id, name, archivedAt, onChanged }: { id: number; name: str
           <Field label={`Type ${name} to confirm`}><Input aria-label="Project name to confirm" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} /></Field>
         </Modal>
       )}
+    </Card>
+  );
+}
+
+const ZONES = ['UTC', 'America/Los_Angeles', 'America/Denver', 'America/Chicago', 'America/New_York', 'America/Sao_Paulo',
+  'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Asia/Dubai', 'Asia/Kolkata', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney'];
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const chip = (on: boolean) => cn('rounded-full border px-2.5 py-0.5 text-xs', on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:border-ring');
+
+/** When scheduled runs happen and what they ask. The preview uses the same code the server uses (src/lib/schedule.ts). */
+function ScheduleCard({ value: s, onChange, tags, models }: { value: Schedule; onChange: (s: Schedule) => void; tags: string[]; models: { id: string; name: string }[] }) {
+  const set = (patch: Partial<Schedule>) => onChange({ ...s, ...patch });
+  const toggle = <T,>(list: T[] | undefined, x: T) => ((list || []).includes(x) ? (list || []).filter((y) => y !== x) : [...(list || []), x]);
+  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zones = [...new Set([s.tz || 'UTC', browserZone, ...ZONES])];
+  const next = upcoming(s, Date.now(), 5);
+  const on = s.freq && s.freq !== 'off';
+  const fmt = (t: number) => new Date(t).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: s.tz || 'UTC', timeZoneName: 'short' });
+  return (
+    <Card data-testid="schedule-card">
+      <CardHead title="Schedule" sub={on ? describeSchedule(s) : 'Off'} />
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Runs" className="mb-0">
+          <Select aria-label="Frequency" value={s.freq || 'off'} onChange={(e) => set({ freq: e.target.value as Schedule['freq'] })}>
+            <option value="off">Off</option><option value="hours">Every few hours</option><option value="daily">Daily</option>
+            <option value="weekdays">Weekdays (Mon–Fri)</option><option value="days">On chosen days</option>
+            {s.freq === 'weekly' && <option value="weekly">Weekly</option>}<option value="monthly">Monthly</option>
+          </Select>
+        </Field>
+        {s.freq === 'hours' && (
+          <Field label="Every" className="mb-0"><Select aria-label="Every how many hours" value={s.every || 4} onChange={(e) => set({ every: Number(e.target.value) })}>
+            {HOUR_STEPS.map((h) => <option key={h} value={h}>{h === 1 ? 'hour' : `${h} hours`}</option>)}</Select></Field>
+        )}
+        {s.freq === 'weekly' && <Field label="Day" className="mb-0"><Select value={s.dow ?? 1} onChange={(e) => set({ dow: Number(e.target.value) })}>{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</Select></Field>}
+        {s.freq === 'monthly' && (
+          <Field label="Day of month" className="mb-0"><Select aria-label="Day of month" value={s.dom ?? 1} onChange={(e) => set({ dom: Number(e.target.value) })}>
+            {Array.from({ length: 28 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}<option value={0}>Last day</option></Select></Field>
+        )}
+        {on && s.freq !== 'hours' && (
+          <Field label="At" className="mb-0">
+            <div className="flex gap-1">
+              <Select aria-label="Hour" value={s.hour ?? 9} onChange={(e) => set({ hour: Number(e.target.value) })}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{new Date(Date.UTC(2000, 0, 1, h)).toLocaleTimeString([], { hour: 'numeric', timeZone: 'UTC' })}</option>)}</Select>
+              <Select aria-label="Minute" value={s.minute ?? 0} onChange={(e) => set({ minute: Number(e.target.value) })}>{[0, 15, 30, 45].map((m) => <option key={m} value={m}>:{String(m).padStart(2, '0')}</option>)}</Select>
+            </div>
+          </Field>
+        )}
+        {s.freq === 'hours' && (
+          <Field label="At minute" className="mb-0"><Select aria-label="Minute" value={s.minute ?? 0} onChange={(e) => set({ minute: Number(e.target.value) })}>{[0, 15, 30, 45].map((m) => <option key={m} value={m}>:{String(m).padStart(2, '0')}</option>)}</Select></Field>
+        )}
+        {on && <Field label="Time zone" className="mb-0"><Select aria-label="Time zone" value={s.tz || 'UTC'} onChange={(e) => set({ tz: e.target.value })}>{zones.map((z) => <option key={z} value={z}>{z}</option>)}</Select></Field>}
+      </div>
+
+      {s.freq === 'days' && (
+        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Days">
+          {SHORT_DAYS.map((d, i) => <button key={d} type="button" aria-pressed={(s.days || []).includes(i)} className={chip((s.days || []).includes(i))} onClick={() => set({ days: toggle(s.days, i).sort() })}>{d}</button>)}
+        </div>
+      )}
+
+      {on && (
+        <div className="mt-4 grid gap-3 border-t border-border pt-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label="Web search" className="mb-0"><Select aria-label="Web search" value={s.web === 'both' ? 'both' : s.web ? 'on' : 'off'} onChange={(e) => set({ web: e.target.value === 'both' ? 'both' : e.target.value === 'on' })}>
+              <option value="off">Off</option><option value="on">On</option><option value="both">Both (two runs)</option></Select></Field>
+            <Field label="Samples" className="mb-0"><Select aria-label="Samples" value={s.samples || 1} onChange={(e) => set({ samples: Number(e.target.value) })}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</Select></Field>
+            <Check label="Only questions where you're not mentioned yet" checked={!!s.gaps_only} onChange={(e) => set({ gaps_only: e.target.checked })} />
+          </div>
+          {tags.length > 0 && (
+            <div>
+              <div className="mb-1 text-xs text-muted-foreground">Tags {s.tags?.length ? '' : '(all questions)'}</div>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Scheduled tags">{tags.map((t) => <button key={t} type="button" aria-pressed={!!s.tags?.includes(t)} className={chip(!!s.tags?.includes(t))} onClick={() => set({ tags: toggle(s.tags, t) })}>{t}</button>)}</div>
+            </div>
+          )}
+          {models.length > 1 && (
+            <div>
+              <div className="mb-1 text-xs text-muted-foreground">Models {s.model_ids?.length ? '' : '(every tracked model)'}</div>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Scheduled models">{models.map((m) => <button key={m.id} type="button" aria-pressed={!!s.model_ids?.includes(m.id)} className={chip(!!s.model_ids?.includes(m.id))} onClick={() => set({ model_ids: toggle(s.model_ids, m.id) })}>{m.name}</button>)}</div>
+            </div>
+          )}
+          <Check label="Pause this schedule" checked={!!s.paused} onChange={(e) => set({ paused: e.target.checked })} />
+          <div className="rounded-lg bg-muted/60 p-3 text-sm" data-testid="schedule-preview">
+            <div className="mb-1 font-medium">{isActive(s) ? 'Next runs' : s.paused ? 'Paused: no runs until you resume' : 'Pick at least one day'}</div>
+            {isActive(s) && <ul className="grid gap-0.5 text-muted-foreground tabular-nums">{next.map((t) => <li key={t}>{fmt(t)}{s.web === 'both' ? ' · with and without web search' : ''}</li>)}</ul>}
+          </div>
+        </div>
+      )}
+      <p className="mt-2 text-xs text-muted-foreground">Runs automatically on this schedule. (On your own computer, the app has to be running; turn on Start at login in Settings.)</p>
     </Card>
   );
 }
