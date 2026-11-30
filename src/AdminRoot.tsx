@@ -9,6 +9,7 @@ import { ToastProvider } from './components/ui';
 import { FreeQuotaAdmin } from './views/FreeQuotaAdmin';
 import { OrgBillingAdmin } from './views/OrgBillingAdmin';
 import { OwnedOrganizationsAdmin } from './views/OwnedOrganizationsAdmin';
+import { AiRequestEconomicsAdmin } from './views/AiRequestEconomicsAdmin';
 import { BillingEconomicsAdmin } from './views/BillingEconomicsAdmin';
 import { AdminUsers } from './views/AdminUsers';
 
@@ -32,6 +33,7 @@ export default function AdminRoot({ me, freeQuotaEnabled }: { me: string; freeQu
           <OwnedOrganizationsAdmin />
           <OrgBillingAdmin />
           <BillingEconomicsAdmin />
+          <AiRequestEconomicsAdmin />
           <section aria-label="Analysis export" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
             <div>
               <h2 className="font-semibold">Analysis export</h2>
