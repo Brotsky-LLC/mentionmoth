@@ -1,6 +1,7 @@
 import { useLive } from './lib/realtime';
 import { MothMark } from './components/MothLogo';
 import { AccountButton } from './components/AccountButton';
+import { ThemeToggle } from './components/ThemeToggle';
 import { useEffect, useState } from 'react';
 import { Bell, Boxes, CreditCard, FolderKanban, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react';
 import {
@@ -33,6 +34,7 @@ export function App({ admin = false }: { admin?: boolean }) {
   useLive('projects', null, () => projects.reload(true));
   usePoll(() => status.reload(true), liveAlerts ? 120000 : 30000, true);
   useEffect(() => { window.scrollTo(0, 0); }, [route.path.join('/')]);
+  useEffect(() => { const f = () => projects.reload(true); window.addEventListener('mm:projects-changed', f); return () => window.removeEventListener('mm:projects-changed', f); }, []);
   // #/new opens the new-project dialog over the dashboard (used at the end of first-time setup).
   useEffect(() => { if (route.path[0] === 'new') { setNewOpen(true); location.replace('#/'); } }, [route.path[0]]);
 
@@ -83,15 +85,10 @@ export function App({ admin = false }: { admin?: boolean }) {
               <SidebarGroupAction onClick={() => setNewOpen(true)} title="New project"><Plus /><span className="sr-only">New project</span></SidebarGroupAction>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {(projects.data || []).map((p) => (
-                    <SidebarMenuItem key={p.id}>
-                      <SidebarMenuButton isActive={activeProject === p.id} render={<a href={href('p', p.id)} />} tooltip={p.name}>
-                        <FolderKanban /><span>{p.name}</span>
-                      </SidebarMenuButton>
-                      <SidebarMenuBadge>{p.question_count}</SidebarMenuBadge>
-                    </SidebarMenuItem>
-                  ))}
-                  {projects.data?.length === 0 && <div className="px-2 py-1 text-muted-foreground text-xs">No projects yet</div>}
+                  <SortableProjects projects={(projects.data || []).filter((p) => !p.archived_at)} active={activeProject}
+                    onReordered={(order) => { projects.setData((l) => order.map((id) => (l || []).find((p) => p.id === id)!).concat((l || []).filter((p) => p.archived_at))); }}
+                    onSaved={() => projects.reload(true)} />
+                  {(projects.data || []).filter((p) => !p.archived_at).length === 0 && <div className="px-2 py-1 text-muted-foreground text-xs">No projects yet</div>}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
@@ -136,6 +133,7 @@ export function App({ admin = false }: { admin?: boolean }) {
             <SidebarTrigger />
             <Separator orientation="vertical" className="h-4" />
             <span className="truncate text-muted-foreground text-sm">{heading}</span>
+            <ThemeToggle className="ms-auto" />
           </header>
           <main className="print-page min-w-0 px-6 pt-6 pb-16 lg:px-8">{page}</main>
         </SidebarInset>
@@ -146,3 +144,47 @@ export function App({ admin = false }: { admin?: boolean }) {
 }
 
 export { api };
+
+/**
+ * Sidebar projects you can reorder: drag one onto another, or focus one and press Alt+↑ / Alt+↓.
+ * The new order shows at once and is saved with PUT /api/projects/order.
+ */
+function SortableProjects({ projects, active, onReordered, onSaved }: {
+  projects: ProjectLite[]; active: number | null; onReordered: (ids: number[]) => void; onSaved: () => void;
+}) {
+  const [dragId, setDragId] = useState<number | null>(null);
+  const [overId, setOverId] = useState<number | null>(null);
+  const [announce, setAnnounce] = useState('');
+  const ids = projects.map((p) => p.id);
+  const move = async (id: number, to: number) => {
+    const from = ids.indexOf(id);
+    if (from < 0 || to < 0 || to >= ids.length || from === to) return;
+    const next = [...ids];
+    next.splice(to, 0, ...next.splice(from, 1));
+    onReordered(next);
+    setAnnounce(`${projects[from].name} moved to position ${to + 1} of ${ids.length}`);
+    try { await api('/projects/order', { method: 'PUT', body: { ids: next } }); } finally { onSaved(); }
+  };
+  return (
+    <>
+      {projects.map((p, i) => (
+        <SidebarMenuItem key={p.id} draggable data-testid="sidebar-project"
+          onDragStart={(e) => { setDragId(p.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(p.id)); }}
+          onDragOver={(e) => { if (dragId == null) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOverId(p.id); }}
+          onDragLeave={() => setOverId((o) => (o === p.id ? null : o))}
+          onDrop={(e) => { e.preventDefault(); if (dragId != null) move(dragId, i); setDragId(null); setOverId(null); }}
+          onDragEnd={() => { setDragId(null); setOverId(null); }}
+          className={cn('rounded-md', dragId === p.id && 'opacity-50', overId === p.id && dragId !== p.id && 'ring-2 ring-primary/60')}>
+          <SidebarMenuButton isActive={active === p.id} tooltip={p.name}
+            render={<a href={href('p', p.id)} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title={`${p.name} (drag, or Alt+↑/↓, to reorder)`}
+              onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(p.id, i + (e.key === 'ArrowUp' ? -1 : 1)).then(() => (document.querySelector(`[data-project-link="${p.id}"]`) as HTMLElement | null)?.focus()); } }}
+              data-project-link={p.id} />}>
+            <FolderKanban /><span>{p.name}</span>
+          </SidebarMenuButton>
+          <SidebarMenuBadge>{p.question_count}</SidebarMenuBadge>
+        </SidebarMenuItem>
+      ))}
+      <span className="sr-only" aria-live="polite">{announce}</span>
+    </>
+  );
+}

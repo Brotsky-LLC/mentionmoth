@@ -96,7 +96,7 @@ describe('runs: Workflow engine', () => {
     const pid = await makeProject({ name: 'Workflow Co' });
     await makeQuestion(pid, 'durable');
     const started = [];
-    globalThis.__mmLaunchWorkflow = async (runId, ids, concurrency) => { started.push({ runId, ids, concurrency }); return 'wrun_test'; };
+    globalThis.__mmLaunchWorkflow = async (runId, lanes, perLane) => { started.push({ runId, ids: lanes.flat(), lanes, perLane }); return 'wrun_test'; };
     process.env.MM_WORKFLOW = '1';
     try {
       const { runId, engine } = await runner.startRun(pid, { force: true });
@@ -110,5 +110,75 @@ describe('runs: Workflow engine', () => {
       expect(await runner.finishRunIfDone(runId)).toBe(true);
       expect((await runRow(runId)).status).toBe('done');
     } finally { delete process.env.MM_WORKFLOW; delete globalThis.__mmLaunchWorkflow; }
+  });
+});
+
+describe('run estimates use past answers', () => {
+  test('same question on the same model is priced from what it cost before; new questions fall back', async () => {
+    const pid = await makeProject({ name: 'Estimate Co' });
+    const old = await makeQuestion(pid, 'asked before');
+    await makeQuestion(pid, 'brand new question');
+    const runId = Number((await db.prepare(`INSERT INTO runs (project_id, total, status) VALUES (?, 1, 'done')`).run(pid)).lastInsertRowid);
+    for (const cost of [0.05, 0.07]) {
+      await db.prepare(`INSERT INTO responses (run_id, project_id, question_id, model_id, status, cost, prompt_tokens, completion_tokens)
+        VALUES (?,?,?,'test/model','ok',?,100,900)`).run(runId, pid, old, cost);
+    }
+    const est = await runner.estimate(pid, {});
+    expect(est.calls).toBe(2);
+    expect(est.sources).toEqual({ same_question: 1, model_history: 1, list_price: 0 });
+    // the asked-before question costs its own average (0.06); the new one costs the model's average answer
+    const { perAnswer } = require('../../lib/modelSets');
+    const model = await db.prepare(`SELECT * FROM tracked_models WHERE id='test/model'`).get();
+    const fallback = perAnswer(model, await runner.modelUsage());
+    expect(est.cost).toBeCloseTo(0.06 + fallback.cost, 6);
+    expect(est.tokens).toBe(1000 + fallback.prompt_tokens + fallback.completion_tokens);
+    expect(est.by_model[0]).toMatchObject({ id: 'test/model', source: 'history' });
+  });
+});
+
+describe('run numbers', () => {
+  test('each project numbers its runs from 1', async () => {
+    const a = await makeProject({ name: 'Numbers A' });
+    const b = await makeProject({ name: 'Numbers B' });
+    await makeQuestion(a, 'numbered a');
+    await makeQuestion(b, 'numbered b');
+    const a1 = await runner.startRun(a, { force: true }); await a1.done;
+    const b1 = await runner.startRun(b, { force: true }); await b1.done;
+    const a2 = await runner.startRun(a, { force: true }); await a2.done;
+    expect([a1.number, b1.number, a2.number]).toEqual([1, 1, 2]);
+    expect(a2.runId).toBeGreaterThan(b1.runId); // internal ids stay global
+  });
+  test('two runs started at the same moment still get distinct numbers', async () => {
+    const p = await makeProject({ name: 'Numbers Race' });
+    await makeQuestion(p, 'race');
+    const [x, y] = await Promise.all([runner.startRun(p, { force: true }), runner.startRun(p, { force: true })]);
+    await Promise.all([x.done, y.done]);
+    expect([x.number, y.number].sort()).toEqual([1, 2]);
+  });
+});
+
+describe('parallel lanes', () => {
+  test('one lane per model, in id order', () => {
+    const { lanes, perLane } = runner.planLanes([{ id: 1, model_id: 'a' }, { id: 2, model_id: 'b' }, { id: 3, model_id: 'a' }], 4, 48);
+    expect(lanes).toEqual([[1, 3], [2]]);
+    expect(perLane).toBe(4);
+  });
+  test('answers per lane shrink so models × per-lane stays within the overall cap', () => {
+    const rows = Array.from({ length: 30 }, (_, i) => ({ id: i, model_id: `m${i % 15}` }));
+    expect(runner.planLanes(rows, 4, 48).perLane).toBe(3); // 15 models × 3 = 45
+    expect(runner.planLanes(rows, 4, 10).perLane).toBe(1); // never below 1
+  });
+  test('a run asks models side by side', async () => {
+    const pid = await makeProject({ name: 'Lanes Co' });
+    for (let i = 0; i < 3; i++) await makeQuestion(pid, `lane question ${i}`);
+    await db.prepare(`INSERT INTO tracked_models (id, name, enabled) VALUES ('test/model-2', 'Test 2', 1) ON CONFLICT (id) DO UPDATE SET enabled=1`).run();
+    let inFlight = 0, peak = 0;
+    const chat = or.chat;
+    or.chat = async (args) => { inFlight++; peak = Math.max(peak, inFlight); await new Promise((r) => setTimeout(r, 30)); inFlight--; return chat(args); };
+    try {
+      const { done } = await runner.startRun(pid, { force: true });
+      await done;
+    } finally { or.chat = chat; await db.prepare(`UPDATE tracked_models SET enabled=0 WHERE id='test/model-2'`).run(); }
+    expect(peak).toBeGreaterThanOrEqual(4); // 2 models × up to 3 answers each at once
   });
 });

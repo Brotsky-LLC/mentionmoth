@@ -160,6 +160,7 @@ describe('free-tier credential guard', () => {
       const first = await api(path, { method: 'POST', body, key: idempotencyKey('manual') }, member);
       expect(first.status).toBe(200);
       const admitted = await first.json();
+      expect(admitted).toMatchObject({ run_number: 1, replayed: false });
       const second = await api(path, { method: 'POST', body, key: idempotencyKey('manual') }, member);
       expect(await second.json()).toMatchObject({ ...admitted, replayed: true });
       expect((await api(path, { method: 'POST', body }, member)).status).toBe(400);

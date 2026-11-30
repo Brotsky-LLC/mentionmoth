@@ -1,6 +1,6 @@
 import { useLive } from '../lib/realtime';
-import { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Copy, ExternalLink, GitCompare, Link2, RefreshCw, RotateCcw, Sparkles, XCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Copy, ExternalLink, GitCompare, Link2, RefreshCw, RotateCcw, Sparkles, UsersRound, XCircle } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
 import { href } from '../lib/router';
 import { cn } from '../lib/cn';
@@ -9,11 +9,12 @@ import { wordDiff } from '../lib/markdown';
 import { Markdown } from '../components/Markdown';
 import { MothMark } from '../components/MothLogo';
 import { PENDING_PILL } from './Runs';
-import { Button, Card, CardHead, Crumbs, ErrorBox, Loading, Pill, Select, useAction, useToast } from '../components/ui';
+import { Button, Card, CardHead, Check, Crumbs, ErrorBox, Loading, Modal, Pill, Select, useAction, useToast } from '../components/ui';
 
 export function AnswerPage({ id, rid }: { id: number; rid: number }) {
   const { data: r, error, reload } = useApi<any>(`/responses/${rid}`);
   const [cmp, setCmp] = useState<string>('');
+  const [finding, setFinding] = useState(false);
   const other = useApi<any>(cmp ? `/responses/${cmp}` : null);
   const { busy, run } = useAction();
   const toast = useToast();
@@ -42,7 +43,7 @@ export function AnswerPage({ id, rid }: { id: number; rid: number }) {
           {r.inaccurate ? <Pill tone="err"><AlertTriangle className="size-3" /> inaccurate claim</Pill> : null}
           {r.competitors.map((c: string) => <a key={c} href={href('p', id, 'c', c)} className="no-underline"><Pill tone="warn">{c}</Pill></a>)}
           <Pill>{fmtDate(r.created_at)}</Pill>
-          <a href={href('p', id, 'runs', r.run_id)} className="no-underline"><Pill>Run #{r.run_id}{r.web_search ? ' · web' : ''}</Pill></a>
+          <a href={href('p', id, 'runs', r.run_id)} className="no-underline"><Pill>Run #{r.run_number ?? r.run_id}{r.web_search ? ' · web' : ''}</Pill></a>
           {r.persona && <Pill tone="info">{r.persona}</Pill>}
           {r.latency_ms ? <Pill>{(r.latency_ms / 1000).toFixed(1)}s</Pill> : null}
           {r.cost != null && <Pill>{money(r.cost + (r.judge_cost || 0))}</Pill>}
@@ -51,6 +52,7 @@ export function AnswerPage({ id, rid }: { id: number; rid: number }) {
         <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" icon={<Link2 className="size-3.5" />} onClick={() => copy(permalink).then(() => toast({ title: 'Permalink copied' }))}>Copy link</Button>
           {r.status === 'error' && <Button size="sm" icon={<RotateCcw className="size-3.5" />} loading={busy === 'retry'} onClick={() => run('retry', () => api(`/responses/${r.id}/retry`, { body: {} }), 'Asking again').then(() => reload(true))}>Retry this answer</Button>}
+          {r.status === 'ok' && <Button size="sm" variant="ai" icon={<UsersRound className="size-3.5" />} onClick={() => setFinding(true)}>Find competitors with AI</Button>}
           {r.status === 'ok' && <Button size="sm" variant="ai" icon={<RefreshCw className="size-3.5" />} loading={busy === 'j'} onClick={() => run('j', () => api(`/responses/${r.id}/judge`, { body: {} }), 'Re-scored').then(() => reload(true))}>{r.judged ? 'Re-score with AI' : 'Score with AI'}</Button>}
           {r.generation_id && (
             <Button size="sm" variant="ghost" title="OpenRouter generation ID — find it in your OpenRouter activity log" icon={<Copy className="size-3.5" />} onClick={() => copy(r.generation_id).then(() => toast({ title: 'Generation ID copied' }))}>
@@ -78,7 +80,7 @@ export function AnswerPage({ id, rid }: { id: number; rid: number }) {
               <GitCompare className="size-4 text-muted-foreground" />
               <Select value={cmp} onChange={(e) => setCmp(e.target.value)} aria-label="Compare with an earlier answer">
                 <option value="">Compare with an earlier answer…</option>
-                {r.previous.map((x: any) => <option key={x.id} value={x.id}>Run #{x.run_id} · {fmtDate(x.created_at)}</option>)}
+                {r.previous.map((x: any) => <option key={x.id} value={x.id}>Run #{x.run_number ?? x.run_id} · {fmtDate(x.created_at)}</option>)}
               </Select>
               {cmp && <Button size="sm" variant="ghost" onClick={() => setCmp('')}>Close diff</Button>}
             </div>
@@ -87,7 +89,7 @@ export function AnswerPage({ id, rid }: { id: number; rid: number }) {
             {r.status !== 'ok' ? <pre className="whitespace-pre-wrap font-mono text-xs text-destructive">{r.error}</pre>
               : cmp && other.data ? (
                 <>
-                  <div className="mb-3 text-xs text-muted-foreground">Changes from run #{other.data.run_id} → #{r.run_id} (<span className="bg-red-100 px-1">removed</span> <span className="bg-emerald-100 px-1">added</span>)</div>
+                  <div className="mb-3 text-xs text-muted-foreground">Changes from run #{other.data.run_number ?? other.data.run_id} → #{r.run_number ?? r.run_id} (<span className="bg-red-100 px-1">removed</span> <span className="bg-emerald-100 px-1">added</span>)</div>
                   <div className="diff whitespace-pre-wrap text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: wordDiff(other.data.content || '', r.content || '') }} />
                 </>
               ) : <Markdown md={r.content || '(empty response)'} brand={brand} competitors={comps} />}
@@ -153,6 +155,47 @@ export function AnswerPage({ id, rid }: { id: number; rid: number }) {
           )}
         </div>
       </div>
+      {finding && <CompetitorsFromAnswer responseId={r.id} projectId={id} onClose={() => setFinding(false)} onAdded={() => { setFinding(false); reload(true); }} />}
     </>
+  );
+}
+
+type Suggestion = { name: string; terms: string[]; existing?: string };
+
+/** AI reads this answer and lists the companies it recommends; pick which to add as the project's competitors. */
+function CompetitorsFromAnswer({ responseId, projectId, onClose, onAdded }: { responseId: number; projectId: number; onClose: () => void; onAdded: () => void }) {
+  const [list, setList] = useState<Suggestion[] | null>(null);
+  const [error, setError] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const { busy, run } = useAction();
+  const toast = useToast();
+  useEffect(() => {
+    api<{ suggestions: Suggestion[] }>(`/responses/${responseId}/ai/competitors`, { body: {} })
+      .then((r) => { setList(r.suggestions); setPicked(new Set(r.suggestions.filter((s) => !s.existing).map((s) => s.name))); })
+      .catch((e) => setError(e.message));
+  }, [responseId]);
+  const add = () => run('add', () => api<{ added: number; rescored: number }>(`/projects/${projectId}/competitors`, { body: { competitors: (list || []).filter((s) => picked.has(s.name)) } }))
+    .then((r) => { if (r) { toast({ title: `Added ${r.added} competitor${r.added === 1 ? '' : 's'}`, description: `Re-scored ${r.rescored} stored answers.` }); onAdded(); } });
+  const fresh = (list || []).filter((s) => !s.existing);
+  return (
+    <Modal open onClose={onClose} title="Competitors in this answer"
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button>
+        <Button variant="primary" loading={busy === 'add'} disabled={!picked.size} onClick={add}>{`Add ${picked.size} competitor${picked.size === 1 ? '' : 's'}`}</Button></>}>
+      {error ? <ErrorBox error={error} /> : !list ? <Loading label="Reading the answer…" /> : !list.length ? (
+        <p className="text-muted-foreground text-sm">The AI didn't find any other companies or products in this answer.</p>
+      ) : (
+        <div className="grid gap-2" data-testid="competitor-suggestions">
+          <p className="text-muted-foreground text-sm">{fresh.length ? 'Pick the ones to track. Stored answers are re-scored after adding.' : 'Every company in this answer is already a competitor.'}</p>
+          {list.map((s) => (
+            <div key={s.name} className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+              <Check label={<span><span className="font-medium">{s.name}</span>{s.terms.length > 1 && <span className="text-muted-foreground text-xs"> · also {s.terms.filter((t) => t !== s.name).join(', ')}</span>}</span>}
+                checked={s.existing ? true : picked.has(s.name)} disabled={!!s.existing}
+                onChange={(e) => setPicked((p) => { const n = new Set(p); e.target.checked ? n.add(s.name) : n.delete(s.name); return n; })} />
+              {s.existing && <Pill>already tracked{s.existing !== s.name ? ` as ${s.existing}` : ''}</Pill>}
+            </div>
+          ))}
+        </div>
+      )}
+    </Modal>
   );
 }

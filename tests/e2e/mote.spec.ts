@@ -48,7 +48,7 @@ test('search in the run banner while a run is running, found on the run once it 
   // exactly one Mote while running: searching, in the banner, next to the run's progress text
   await expect(page.locator('.mote')).toHaveCount(1);
   const banner = page.locator('.mote').locator('xpath=..');
-  await expect(banner).toContainText(`Run #${run.run_id}`);
+  await expect(banner).toContainText(`Run #${run.run_number}`);
   await expect(page.locator('.mote svg')).toHaveAttribute('data-pose', 'search');
   await expect(page.locator('.mote')).toHaveAttribute('data-motion', 'flutter');
   await expect(page.getByTestId('run-mote')).toHaveCount(0);
@@ -71,7 +71,7 @@ test('no Mote for a finished run without mentions', async ({ page, request }) =>
     await route.fulfill({ json });
   });
   await page.goto(`/app#/p/${p.id}/runs/${run.run_id}`);
-  await expect(page.getByRole('heading', { name: new RegExp(`Run #${run.run_id}`) })).toBeVisible();
+  await expect(page.getByRole('heading', { name: new RegExp(`Run #${run.run_number}\\b`) })).toBeVisible();
   await expect(page.getByTestId('run-mote')).toHaveCount(0);
 });
 

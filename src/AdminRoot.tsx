@@ -2,6 +2,7 @@
 // /admin (app/admin/page.tsx checks admin on the server; the API checks again).
 import { ArrowLeft } from 'lucide-react';
 import { AccountButton } from './components/AccountButton';
+import { ThemeToggle } from './components/ThemeToggle';
 import { MothMark } from './components/MothLogo';
 import { ToastProvider } from './components/ui';
 import { FreeQuotaAdmin } from './views/FreeQuotaAdmin';
@@ -17,7 +18,8 @@ export default function AdminRoot({ me, freeQuotaEnabled }: { me: string; freeQu
               <span className="flex size-8 items-center justify-center rounded-lg bg-[#543bc4]"><MothMark tone="mono-dark" size={22} title={null} /></span>MentionMoth
             </a>
             <span className="rounded-md bg-secondary px-2 py-0.5 font-medium text-muted-foreground text-xs">Admin</span>
-            <a href="/app" className="ms-auto inline-flex items-center gap-1.5 text-muted-foreground text-sm no-underline hover:text-foreground"><ArrowLeft className="size-4" />Back to app</a>
+            <ThemeToggle className="ms-auto" />
+            <a href="/app" className="inline-flex items-center gap-1.5 text-muted-foreground text-sm no-underline hover:text-foreground"><ArrowLeft className="size-4" />Back to app</a>
             <div className="[&>div]:p-0"><AccountButton /></div>
           </div>
         </header>

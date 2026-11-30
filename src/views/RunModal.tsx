@@ -55,7 +55,7 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
     try {
       const r: any = await api(`/projects/${p.id}/runs`, { body, idempotencyKey: priorRequest.current.id });
       priorRequest.current = null;
-      toast({ title: r.replayed ? `Run #${r.run_id} was already started` : `Run #${r.run_id} started (${r.total} calls)` });
+      toast({ title: r.replayed ? `Run #${r.run_number ?? r.run_id} was already started` : `Run #${r.run_number ?? r.run_id} started (${r.total} calls)` });
       reloadStatus();
       onStarted();
     }
@@ -68,7 +68,10 @@ export function RunModal({ open, onClose, project, onStarted }: { open: boolean;
     <Modal open={open} onClose={onClose} title="Run questions" wide
       footer={<>
         <span className="mr-auto self-center text-xs text-muted-foreground">
-          {est ? <>{est.calls} calls ({est.questions} q × {est.models} models{est.personas > 1 ? ` × ${est.personas} personas` : ''}{est.samples > 1 ? ` × ${est.samples} samples` : ''}) · est. ~{money(est.cost)}{status?.key?.limit ? '' : ''}</> : estErr || '…'}
+          {est ? <span data-testid="run-estimate">{est.calls} calls ({est.questions} q × {est.models} models{est.personas > 1 ? ` × ${est.personas} personas` : ''}{est.samples > 1 ? ` × ${est.samples} samples` : ''}) · est. ~{money(est.cost)}{est.tokens ? ` · ~${Math.round(est.tokens).toLocaleString()} tokens` : ''}
+            {est.sources && <span className="block" title="Same question on the same model uses what it cost before; otherwise the model's average answer; otherwise list prices.">
+              {est.sources.same_question ? `${est.sources.same_question} priced from past answers to the same question` : 'No past answers to these questions yet'}
+              {est.sources.model_history ? ` · ${est.sources.model_history} from each model's average` : ''}{est.sources.list_price ? ` · ${est.sources.list_price} from list prices` : ''}</span>}</span> : estErr || '…'}
         </span>
         <Button onClick={onClose}>Cancel</Button>
         <Button variant="primary" onClick={start} loading={starting} disabled={!est || !modelIds.length || (quota?.remaining === 0 && priorRequest.current?.payload !== requestPayload) || ((overRun || overMonth) && !force)}>Start run</Button>

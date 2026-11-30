@@ -26,7 +26,7 @@ function AnswerStatus({ status, error }: { status: string; error?: string }) {
 }
 
 export function Runs({ id, runs }: { id: number; runs: any[] }) {
-  const rows = useMemo(() => runs.map((r) => ({ ...r, id: String(r.id), rid: r.id })), [runs]);
+  const rows = useMemo(() => runs.map((r) => ({ ...r, id: String(r.id), rid: r.number ?? r.id })), [runs]);
   if (!runs.length) return <Empty title="No runs yet">Each run asks every selected question to every selected model and stores the answers.</Empty>;
   const columns: Col<any>[] = [
     { key: 'rid', header: 'Run', sortable: true, width: 70, render: (v) => `#${v}` },
@@ -47,7 +47,7 @@ export function Runs({ id, runs }: { id: number; runs: any[] }) {
     { key: 'failed', header: 'Failed', sortable: true, className: 'text-right tabular-nums', render: (v) => v || '' },
     { key: 'cost', header: 'Cost', sortable: true, className: 'text-right tabular-nums', render: (v) => money(v) },
   ];
-  return <Table label="Runs" rows={rows} columns={columns} onRowClick={(r) => (location.hash = href('p', id, 'runs', r.rid))}
+  return <Table label="Runs" rows={rows} columns={columns} onRowClick={(r) => (location.hash = href('p', id, 'runs', r.id))}
     expand={(r) => r.summary ? <div className="px-4 py-3"><Markdown md={r.summary} /></div> : <div className="px-4 py-3 text-muted-foreground">No AI summary for this run.</div>} />;
 }
 
@@ -88,8 +88,8 @@ export function RunDetail({ id, runId, onChange }: { id: number; runId: number; 
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Crumbs items={[{ label: 'Runs', href: href('p', id, 'runs') }, { label: `Run #${r.id}` }]} />
-          <h2 className="text-lg font-semibold">Run #{r.id} <Pill tone={statusTone(r.status)}>{r.status}</Pill></h2>
+          <Crumbs items={[{ label: 'Runs', href: href('p', id, 'runs') }, { label: `Run #${r.number ?? r.id}` }]} />
+          <h2 className="text-lg font-semibold">Run #{r.number ?? r.id} <Pill tone={statusTone(r.status)}>{r.status}</Pill></h2>
           <div className="text-xs text-muted-foreground">{fmtDate(r.created_at)} · {r.web_search ? 'web search on · ' : ''}{r.trigger} · {money(r.cost)}
             {r.settings.resolved && Object.keys(r.settings.resolved).length > 0 && <> · auto models: {Object.entries(r.settings.resolved).map(([k, v]) => `${k} → ${v}`).join(', ')}</>}</div>
         </div>
