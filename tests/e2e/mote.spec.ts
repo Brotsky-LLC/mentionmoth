@@ -107,3 +107,42 @@ test('mobile: project setup, snapshot and filtered empties each show their own a
   await expect(page.locator('.mote svg:not([data-leaving])')).toHaveAttribute('data-pose', 'filter');
   await expect(page.locator('.mote svg')).toHaveCount(1);
 });
+
+test('share of voice offers an accessible Settings link until competitors are tracked', async ({ page, request }) => {
+  const created = await request.post('/api/projects', { data: { name: 'Voice Co', target_domain: 'voice.test', brand_terms: ['Voice Co'] } });
+  expect(created.ok()).toBeTruthy();
+  const project = await created.json();
+  const questions = await request.post(`/api/projects/${project.id}/questions`, { data: { items: [{ text: 'Which tool tracks share of voice?' }] } });
+  expect(questions.ok()).toBeTruthy();
+  const run = await request.post(`/api/projects/${project.id}/runs`, { data: {} });
+  expect(run.ok()).toBeTruthy();
+  const started = await run.json();
+  await expect.poll(async () => (await (await request.get(`/api/runs/${started.run_id}`)).json()).run.status, { timeout: 90_000 }).toBe('done');
+
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto(`/app#/p/${project.id}`);
+  const shareOfVoice = page.getByRole('region', { name: 'Share of voice' });
+  await expect(shareOfVoice.getByText('No competitors tracked yet')).toBeVisible();
+  await expect(shareOfVoice.locator('.mote')).toHaveAttribute('aria-hidden', 'true');
+  await expect(shareOfVoice.locator('.mote svg')).toHaveAttribute('data-pose', 'voice');
+  const settings = shareOfVoice.getByRole('link', { name: 'Add competitors in Settings' });
+  await expect(settings).toHaveAttribute('href', `#/p/${project.id}/settings`);
+  await expect(settings).toHaveCSS('text-decoration-line', 'underline');
+  await settings.focus();
+  await expect(settings).toBeFocused();
+  await expect(settings).toHaveCSS('outline-width', '2px');
+  const box = await settings.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+  await settings.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`#/p/${project.id}/settings$`));
+  const field = page.getByRole('textbox', { name: 'Competitors' });
+  await expect(field).toBeVisible();
+  await field.fill('Rival Co: rival.test');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Saved', { exact: false }).first()).toBeVisible();
+  await page.goto(`/app#/p/${project.id}`);
+  await expect(shareOfVoice.getByRole('link', { name: /Rival Co/ })).toBeVisible();
+  await expect(shareOfVoice.getByText('No competitors tracked yet')).toHaveCount(0);
+  await expect(shareOfVoice.locator('.mote')).toHaveCount(0);
+});

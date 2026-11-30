@@ -1,9 +1,10 @@
-import { X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import { qs, useApi } from '../lib/api';
 import { href, setQuery, type Route } from '../lib/router';
 import { cn } from '../lib/cn';
 import { money, pct, shortModel } from '../lib/format';
 import { Bars, LineChart, runLabel } from '../components/charts';
+import { Mote } from '../components/mote/Mote';
 import { Button, Card, CardHead, Empty, Kpi, LinkButton, Loading, Pill, Select } from '../components/ui';
 
 export function useFilters(route: Route) {
@@ -83,13 +84,24 @@ export function Overview({ id, route, onRun }: { id: string; route: Route; onRun
             sub: m.resolved && m.resolved !== m.id ? <span className="font-mono text-xs">→ {shortModel(m.resolved)}</span> : undefined,
           }))} />
         </Card>
-        <Card>
+        <Card role="region" aria-label="Share of voice">
           <CardHead title="Share of voice" sub="cells mentioning each" />
           {s.shareOfVoice.length > 1 ? (
             <Bars max={sovMax} format={(v) => String(v ?? 0)} rows={[...s.shareOfVoice].sort((a: any, b: any) => b.cells - a.cells).map((x: any) => ({
               key: x.name, label: x.name, value: x.cells, you: !!x.you, href: x.you ? undefined : href('p', id, 'c', x.name),
             }))} />
-          ) : <p className="text-muted-foreground">Add competitors in <a href={href('p', id, 'settings')}>Settings</a> to compare.</p>}
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-dashed bg-muted/40 px-3 py-2.5">
+              <Mote pose="voice" size={60} className="shrink-0" />
+              <div className="min-w-0 flex-1 basis-40">
+                <p className="text-sm font-medium">No competitors tracked yet</p>
+                <p className="mt-1 text-sm text-muted-foreground">See how often AI mentions your brand compared to the competitors you track.</p>
+                <a href={href('p', id, 'settings')} className="inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm font-semibold text-primary underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  Add competitors in Settings <ArrowRight aria-hidden="true" className="size-3.5 shrink-0" />
+                </a>
+              </div>
+            </div>
+          )}
         </Card>
       </div>
 
