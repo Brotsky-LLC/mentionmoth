@@ -166,12 +166,12 @@ function SuggestField({ projectId, field, label, hint, draft, current, onApply, 
   );
   const preview = sug && (
     <div data-testid={`suggestion-${field}`} className={cn('rounded-lg border border-ai/20 bg-ai-soft p-2.5 text-sm text-foreground dark:border-violet-400/40 dark:bg-violet-950', render && 'mb-3')}>
-      {!sug.value ? <p className="text-muted-foreground">No suggestion: nothing new to add from this project.{sug.why ? ` ${sug.why}` : ''}</p>
-        : same ? <p className="text-muted-foreground">Nothing to change: this already matches what the project data suggests.</p>
+      {!sug.value ? <p className="text-muted-foreground dark:text-violet-300">No suggestion: nothing new to add from this project.{sug.why ? ` ${sug.why}` : ''}</p>
+        : same ? <p className="text-muted-foreground dark:text-violet-300">Nothing to change: this already matches what the project data suggests.</p>
         : <>
           <div className="mb-1 text-xs font-medium text-ai dark:text-violet-200">{sug.added.length ? `Adds ${sug.added.join(', ')}` : 'Suggested'}</div>
           <div className="whitespace-pre-wrap break-words" data-testid={`suggestion-${field}-value`}>{sug.value}</div>
-          {sug.why && <p className="mt-1 text-xs text-muted-foreground">{sug.why}</p>}
+          {sug.why && <p className="mt-1 text-xs text-muted-foreground dark:text-violet-300">{sug.why}</p>}
         </>}
       <div className="mt-2 flex gap-2">
         {sug.value && !same && <Button size="sm" variant="primary" onClick={() => { onApply(sug.value, sug); setSug(null); }}>Use suggestion</Button>}
