@@ -378,3 +378,11 @@ idempotently, excluding sandbox and taxes. Show net receipts after refunds and
 Stripe fees, managed OpenRouter cost, and their difference (contribution before
 other operating costs) for matching time windows. If sources are incomplete,
 show that explicitly rather than calculating a margin from partial data.
+
+The sidebar displays an organization credit balance when a spendable balance is
+available. An unknown balance is not zero and is not substituted with a provider
+key's dollar cap or a test allowance. AI feature estimates are separate from the
+answer estimate: scoring starts at ¼ credit per scored answer and summaries at
+1 credit per run (one per leg of a web comparison). Higher estimated provider
+costs increase either amount in quarter-credit steps. Settings and run
+estimates are previews only until subscription entitlements and debits are live.
