@@ -1,9 +1,11 @@
 import { Checkbox } from '@coss/ui/components/checkbox';
 import { useMemo, useState } from 'react';
-import { Infinity as InfinityIcon, Plus, RefreshCw, Sparkles, X } from 'lucide-react';
+import { Infinity as InfinityIcon, GitCompare, Plus, RefreshCw, Sparkles, X } from 'lucide-react';
 import { api, useApi } from '../lib/api';
 import { fmtDay, money } from '../lib/format';
 import { perAnswer, runCost, type Usage } from '../lib/estimates';
+import { canCompareWebTool } from '../../lib/searchComparison';
+import { ModelWebComparison } from '../components/ModelWebComparison';
 import { Table, type Col } from '../components/Table';
 import { Button, Card, CardHead, Check, ErrorBox, Input, Loading, PageHead, Pill, Select, useAction } from '../components/ui';
 
@@ -17,6 +19,7 @@ export function Models() {
   const [companies, setCompanies] = useState<string[]>([]); // empty = every company
   const usage = useApi<Usage & { active_questions: number }>('/models/usage');
   const [onlyAliases, setOnlyAliases] = useState(false);
+  const [comparison, setComparison] = useState<{ id: string; name?: string } | null>(null);
   const { busy, run } = useAction();
 
   const selected = useMemo(() => sel ?? new Map((tracked.data || []).map((m) => [m.id, m])), [sel, tracked.data]);
@@ -129,25 +132,33 @@ export function Models() {
         </div>
         <Card className="xl:sticky xl:top-4">
           <CardHead title={<>Tracking <span className="text-muted-foreground">{selected.size}</span></>} sub={dirty ? <Pill tone="warn">unsaved</Pill> : 'price per 1M in/out'} />
-          {[...selected.values()].map((m) => (
-            <div key={m.id} className="flex items-center justify-between gap-2 border-b border-border py-2 text-sm last:border-0">
-              <div className="min-w-0">
-                <div className="truncate">{m.name || m.id}</div>
-                <div className="truncate font-mono text-xs text-muted-foreground">{m.id}{m.resolves_to ? ` → ${m.resolves_to}` : ''}{!byId[m.id] && !m.id.startsWith('auto:') ? ' · not in catalog' : ''}</div>
-                {(() => { const r = trackedCost.rows.find((x) => x.id === m.id); return r ? (
-                  <div className="text-xs text-muted-foreground tabular-nums" data-testid="model-estimate">
-                    ~{r.prompt_tokens} + {r.completion_tokens} tokens · {money(r.cost)}/answer{questionsN ? ` · ${money(r.per_run)}/run` : ''}{r.source === 'history' ? ' · from your answers' : ''}
-                  </div>) : null; })()}
+          {[...selected.values()].map((m) => {
+            const comparable = canCompareWebTool({ ...byId[m.id], ...m });
+            return (
+              <div key={m.id} className="flex items-center justify-between gap-2 border-b border-border py-2 text-sm last:border-0">
+                <div className="min-w-0">
+                  <div className="truncate">{m.name || m.id}</div>
+                  <div className="truncate font-mono text-xs text-muted-foreground">{m.id}{m.resolves_to ? ` → ${m.resolves_to}` : ''}{!byId[m.id] && !m.id.startsWith('auto:') ? ' · not in catalog' : ''}</div>
+                  {(() => { const r = trackedCost.rows.find((x) => x.id === m.id); return r ? (
+                    <div className="text-xs text-muted-foreground tabular-nums" data-testid="model-estimate">
+                      ~{r.prompt_tokens} + {r.completion_tokens} tokens · {money(r.cost)}/answer{questionsN ? ` · ${money(r.per_run)}/run` : ''}{r.source === 'history' ? ' · from your answers' : ''}
+                    </div>) : null; })()}
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <Select className="h-7 text-xs" value={m.web_mode || 'tool'} title="How this model does web search"
+                      aria-label={`Web search method for ${m.name || m.id}`}
+                      onChange={(e) => setMap((x) => x.set(m.id, { ...m, web_mode: e.target.value }))}>
+                      <option value="tool">web: tool</option><option value="native">web: native</option><option value="none">web: skip</option>
+                    </Select>
+                    <button className="rounded p-1 hover:bg-muted" onClick={() => setMap((x) => x.delete(m.id))} aria-label="Remove"><X className="size-3.5" /></button>
+                  </div>
+                  {comparable && <Button size="sm" variant="ai" icon={<GitCompare className="size-3.5" />} disabled={dirty || !m.enabled}
+                    aria-label={`A/B test web tools for ${m.name || m.id}`} onClick={() => setComparison({ id: m.id, name: m.name })}>A/B test</Button>}
+                </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <Select className="h-7 text-xs" value={m.web_mode || 'tool'} title="How this model does web search"
-                  onChange={(e) => setMap((x) => x.set(m.id, { ...m, web_mode: e.target.value }))}>
-                  <option value="tool">web: tool</option><option value="native">web: native</option><option value="none">web: skip</option>
-                </Select>
-                <button className="rounded p-1 hover:bg-muted" onClick={() => setMap((x) => x.delete(m.id))} aria-label="Remove"><X className="size-3.5" /></button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
           {!selected.size && <p className="text-muted-foreground">Nothing selected. Try a quick-add set or “Use always-latest set”.</p>}
           {selected.size > 0 && (
             <div className="mt-3 rounded-lg bg-muted/60 p-3 text-sm" data-testid="run-estimate">
@@ -160,9 +171,11 @@ export function Models() {
               <div className="mt-1 text-muted-foreground text-xs">Each answer: tokens in × input price + tokens out × output price (per 1M), using your past answers when there are any.</div>
             </div>
           )}
-          <p className="mt-3 text-xs text-muted-foreground"><strong>web: tool</strong> adds OpenRouter's web search · <strong>native</strong> for models that search on their own (Perplexity) · <strong>skip</strong> leaves the model out of web runs. The app switches to native automatically if a model rejects the tool.</p>
+          <p className="mt-3 text-xs text-muted-foreground"><strong>web: tool</strong> adds OpenRouter's web search · <strong>native</strong> for models that search on their own (Perplexity) · <strong>skip</strong> leaves the model out of web runs. The app switches to native automatically if a model rejects the tool in a single run.</p>
+          <p className="mt-2 text-xs text-muted-foreground">A/B testing runs the same project questions twice for one model, once with the web tool and once without it. It's available only for enabled models that can switch the tool on and off.{dirty && ' Save your model changes first.'}</p>
         </Card>
       </div>
+      {comparison && <ModelWebComparison model={comparison} onClose={() => setComparison(null)} />}
     </>
   );
 }

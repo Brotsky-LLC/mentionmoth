@@ -26,7 +26,11 @@ type Variant = 'default' | 'primary' | 'ghost' | 'danger' | 'ai';
 const variantMap: Record<Variant, 'outline' | 'default' | 'ghost' | 'destructive-outline'> = {
   default: 'outline', primary: 'default', ghost: 'ghost', danger: 'destructive-outline', ai: 'outline',
 };
-const aiClass = 'border-ai/20 bg-ai-soft text-ai hover:bg-ai-soft/70 dark:bg-ai/10';
+const aiClass = cn(
+  'border-ai/20 bg-ai-soft text-ai hover:bg-ai-soft/70',
+  'dark:border-violet-500 dark:bg-violet-950 dark:text-violet-200',
+  'dark:hover:border-violet-400 dark:hover:bg-violet-900 dark:data-pressed:bg-violet-900 dark:focus-visible:ring-violet-300',
+);
 
 type BtnProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & {
   variant?: Variant; size?: 'sm' | 'md'; loading?: boolean; icon?: ReactNode; type?: 'button' | 'submit' | 'reset';

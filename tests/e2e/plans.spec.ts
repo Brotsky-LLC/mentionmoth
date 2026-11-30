@@ -17,3 +17,47 @@ test('Plans & usage renders the free quota and clearly marks paid pricing as una
   await expect(page.getByText(/Paid plans are not available yet\. No automatic overages\./)).toBeVisible();
   await expect(page.getByRole('button', { name: /subscribe|buy credits|checkout/i })).toHaveCount(0);
 });
+
+test('org admin can launch a sandbox-only plan and refresh its simulated allowance', async ({ page }) => {
+  let active = false;
+  let checkoutPending = false;
+  const requests: unknown[] = [];
+  await page.route('**/api/billing/sandbox', async (route) => {
+    if (route.request().method() === 'POST') {
+      requests.push(route.request().postDataJSON());
+      if (!active && !checkoutPending) {
+        checkoutPending = true;
+        return route.fulfill({ status: 502, json: { error: 'Stripe sandbox is unavailable. Retry to resume the same checkout.' } });
+      }
+      if (!active) return route.fulfill({ json: { url: 'https://checkout.stripe.com/c/pay/cs_test_fake' } });
+      return route.fulfill({ json: { url: 'https://billing.stripe.com/p/session/test_fake' } });
+    }
+    return route.fulfill({ json: { enabled: true, canManage: true, canPortal: active, checkoutPending: !active && checkoutPending, pendingPlan: !active && checkoutPending ? 'team' : null, subscription: active ? { plan: 'team', status: 'active', cancelAtPeriodEnd: false, testCredits: 1000, testProjects: 5 } : null } });
+  });
+  await page.route('https://checkout.stripe.com/c/pay/**', (route) => route.fulfill({ body: 'Fake Stripe test checkout' }));
+  await page.route('https://billing.stripe.com/p/session/**', (route) => route.fulfill({ body: 'Fake Stripe test portal' }));
+  await page.goto('/app#/plans');
+  const section = page.getByRole('region', { name: 'Stripe sandbox' });
+  await expect(section.getByText(/do not change your usage limits/)).toBeVisible();
+  await section.getByRole('button', { name: 'Test Team checkout' }).click();
+  await expect(section.getByRole('alert')).toHaveText(/resume the same checkout/);
+  expect(requests).toEqual([{ action: 'checkout', plan: 'team' }]);
+  await section.getByRole('button', { name: 'Resume Team test checkout' }).click();
+  await expect(page.getByText('Fake Stripe test checkout')).toBeVisible();
+  await page.goto('/app#/plans');
+  await expect(section.getByRole('status')).toHaveText(/Test checkout pending/);
+  active = true;
+  await section.getByRole('button', { name: 'Refresh test status' }).click();
+  await expect(section.getByRole('status')).toHaveText(/1,000 check credits · 5 projects/);
+  await expect(section.getByRole('button', { name: /checkout/ })).toHaveCount(0);
+  await section.getByRole('button', { name: 'Manage test billing in Stripe' }).click();
+  await expect(page.getByText('Fake Stripe test portal')).toBeVisible();
+  expect(requests).toEqual([{ action: 'checkout', plan: 'team' }, { action: 'checkout', plan: 'team' }, { action: 'portal' }]);
+});
+
+test('sandbox billing APIs fail closed when the feature switch is off', async ({ request }) => {
+  const status = await request.get('/api/billing/sandbox');
+  expect(await status.json()).toEqual({ enabled: false });
+  expect((await request.post('/api/billing/sandbox', { data: { action: 'checkout', plan: 'team' } })).status()).toBe(404);
+  expect((await request.post('/api/billing/sandbox/webhook', { data: {} })).status()).toBe(404);
+});
