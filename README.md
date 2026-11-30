@@ -430,3 +430,18 @@ Cron reports `notificationEmail` as `disabled`, `empty`, `already-claimed`,
 that email arrived. Confirm actual delivery in Resend and at the authorized
 mailbox. Ambiguous or failed sends are not retried automatically; alerts stay
 in-app and an hour's digest is durably claimed before sending to avoid duplicates.
+
+### MentionMoth-owned organizations
+
+Platform admins can create and list first-party organizations from **Admin →
+MentionMoth organizations**. Creation writes the organization and its initial
+owner in one transaction. Clerk verifies the user identity; it does not supply
+organization IDs or membership roles for these records.
+
+This is a non-destructive first step. Existing projects, Clerk organization
+records, sandbox billing, and invitation behavior are not migrated or enabled
+by creating an organization. Do not infer an owner or map records by name.
+Before switching over, explicitly map every existing project and legacy billing
+record to a verified organization. Enforce ownership in app and MCP routes,
+background work, exports, shares, and realtime subscriptions. Verify revocation
+and two-organization isolation before switching billing and enabling invitations.
