@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
+import { CompetitorIcon, CompetitorLogoAction } from '../components/CompetitorIcon';
 import { LineChart } from '../components/charts';
 import { Button, Card, CardHead, ErrorBox, Loading, Pill, Select } from '../components/ui';
 import { Table, type Col } from '../components/Table';
@@ -14,11 +15,17 @@ type RunReport = {
 };
 type Day = { day: string; total: number; scored: number; answers: number; models: number; strong_answers: number };
 type DirectoryEntry = Competitor & { last_seen: string | null };
-type History = { range: string; selected: string | null; directory: DirectoryEntry[]; competitors: (Competitor & { last_seen: string })[]; timeline: Day[] };
+type History = { can_research_logos: boolean; range: string; selected: string | null; directory: DirectoryEntry[]; competitors: (Competitor & { last_seen: string })[]; timeline: Day[] };
 
-const dateLabel = (day: string) => new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(day));
-const shortDate = (day: string) => new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(day));
+const full = new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+const short = new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', month: 'short', day: 'numeric' });
+const dateLabel = (day: string) => full.format(new Date(day));
+const shortDate = (day: string) => short.format(new Date(day));
 const badge = (r: Competitor) => r.tracked ? <Pill>Tracked</Pill> : !r.strong ? <Pill tone="warn">Needs review</Pill> : <Pill tone="info">Untracked</Pill>;
+
+const rowIcon = (projectId: string, competitor: Competitor) => competitor.competitor_id
+  ? <CompetitorIcon projectId={projectId} competitorId={competitor.competitor_id} name={competitor.name} hasLogo={competitor.logo_available} />
+  : null;
 
 export function RunCompetitors({ projectId, runId, revision }: { projectId: string; runId: string; revision: string }) {
   const { data, error, loading, reload } = useApi<RunReport>(`/runs/${encodeURIComponent(runId)}/competitors`, [revision]);
@@ -26,7 +33,7 @@ export function RunCompetitors({ projectId, runId, revision }: { projectId: stri
   const newCount = report?.competitors.filter((c) => c.strong && !c.first_seen).length ?? 0;
   const table = report?.competitors.map((r) => ({ ...r, id: r.key })) ?? [];
   const columns: Col<(typeof table)[number]>[] = [
-    { key: 'name', header: 'Competitor', sortable: true, render: (v, r) => <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">{v} {badge(r)}</span> },
+    { key: 'name', header: 'Competitor', sortable: true, render: (v, r) => <span className="inline-flex flex-wrap items-center gap-1.5 font-medium">{rowIcon(projectId, r)}{v} {badge(r)}</span> },
     { key: 'first_seen', header: 'Seen before?', render: (v, r) => v ? `First seen ${dateLabel(v)}` : <Pill tone={r.strong ? 'ok' : 'warn'}>{r.strong ? 'First seen in this run' : 'New candidate'}</Pill> },
     { key: 'answers', header: 'Answers', sortable: true },
     { key: 'models', header: 'Models', sortable: true },
@@ -50,7 +57,7 @@ export function RunCompetitors({ projectId, runId, revision }: { projectId: stri
 export function CompetitorHistory({ projectId }: { projectId: string }) {
   const [range, setRange] = useState('90');
   const [selected, select] = useState('');
-  const { data, error, loading } = useApi<History>(`/projects/${projectId}/reports/competitor-history?days=${range}&competitor=${encodeURIComponent(selected)}`);
+  const { data, error, loading, reload } = useApi<History>(`/projects/${projectId}/reports/competitor-history?days=${range}&competitor=${encodeURIComponent(selected)}`);
   const active = data?.competitors.find((r) => r.key === data.selected);
   const rows = data?.competitors.map((r) => ({ ...r, id: r.key })) ?? [];
   const directory = data?.directory.map((r) => ({ ...r, id: r.key })) ?? [];
@@ -73,7 +80,7 @@ export function CompetitorHistory({ projectId }: { projectId: string }) {
         </div>
         {error ? <ErrorBox error={error} /> : loading ? <Loading /> : !active || !data ? <p className="text-sm text-muted-foreground">No competitor appearances in this date range.</p> : <>
           <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-sm">
-            <strong>{active.name}</strong>{badge(active)}
+            {rowIcon(projectId, active)}<strong>{active.name}</strong>{badge(active)}
             <span className="text-muted-foreground">First seen {dateLabel(active.first_seen!)} · Last seen {dateLabel(active.last_seen)}</span>
           </div>
           <LineChart label={`${active.name} answers by date`} maxValue={max} valueFormat={(v) => String(v)}
@@ -97,11 +104,15 @@ export function CompetitorHistory({ projectId }: { projectId: string }) {
       {!loading && !error && directory.length > 0 && <>
         <CardHead title="Saved competitors" sub={`${directory.length} in this project`} />
         <Table label="Saved competitors" rows={directory} columns={[
-          { key: 'name', header: 'Competitor', sortable: true, render: (v, r) => <span className="inline-flex flex-wrap items-center gap-1.5">{r.answers ? <Button variant="ghost" size="sm" onClick={() => select(r.key)}>{v}</Button> : <span className="font-medium">{v}</span>} {badge(r)}</span> },
+          { key: 'name', header: 'Competitor', sortable: true, render: (v, r) => <span className="inline-flex flex-wrap items-center gap-1.5">{rowIcon(projectId, r)}{r.answers ? <Button variant="ghost" size="sm" onClick={() => select(r.key)}>{v}</Button> : <span className="font-medium">{v}</span>} {badge(r)}</span> },
           { key: 'first_seen', header: 'First seen', sortable: true, render: (v) => v ? dateLabel(v) : 'Not seen yet' },
           { key: 'last_seen', header: 'Last seen', sortable: true, render: (v) => v ? dateLabel(v) : '—' },
           { key: 'answers', header: 'Answers in range', sortable: true },
           { key: 'models', header: 'Models in range', sortable: true },
+          ...(data?.can_research_logos ? [{
+            key: 'logo', header: 'App icon', render: (_v: unknown, r: (typeof directory)[number]) =>
+              r.competitor_id && !r.logo_available && <CompetitorLogoAction projectId={projectId} competitorId={r.competitor_id} name={r.name} onChanged={() => { reload(true); }} />,
+          }] : []),
         ]} />
       </>}
     </>
