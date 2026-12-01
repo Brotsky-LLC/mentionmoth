@@ -22,12 +22,17 @@ export const planOffers: readonly PlanOffer[] = [
 /** Live Checkout only sells plans with an approved monthly credit grant (Agency has none yet). */
 export const liveCheckoutPlans: readonly PaidPlan[] = ['starter', 'team'];
 
-export type LiveBillingStatus = { enabled: boolean; canManage?: boolean };
+export type LiveBillingStatus = {
+  enabled: boolean; canManage?: boolean; canPortal?: boolean; checkoutPending?: boolean; pendingPlan?: PaidPlan | null;
+  subscription?: { plan: PaidPlan; status: string; cancelAtPeriodEnd: boolean } | null;
+};
+const endedStatuses = new Set(['canceled', 'incomplete_expired']);
 
 /** Plans a live owner may start. An organization already on a paid plan manages it instead of buying another. */
 export function liveCheckoutChoices(status: LiveBillingStatus | null | undefined, currentPlan?: ProjectPlan): PaidPlan[] {
   if (!status?.enabled || !status.canManage) return [];
   if (currentPlan && currentPlan !== 'free') return [];
+  if (status.subscription && !endedStatuses.has(status.subscription.status)) return [];
   return [...liveCheckoutPlans];
 }
 
