@@ -1,3 +1,5 @@
+import { auth } from '@clerk/nextjs/server';
+import db from '../../../lib/db';
 // Every /api/* request goes to the shared route table in lib/api.js.
 import { dispatch } from '../../../lib/api';
 import { currentAccess } from '../../../lib/currentAccess';
@@ -25,6 +27,12 @@ const handle = async (req: Request) => {
     }
   }
   const ok = access && access.ok ? access : null;
-  return dispatch(req, { admin: !!ok?.admin, email: ok?.email || (ok?.local ? 'local' : ''), orgId: ok?.orgId, orgAdmin: ok?.orgAdmin });
+  const loopback = (host: string) => ['localhost', '127.0.0.1', '[::1]'].includes(host);
+  const localProjectAccess = !!ok?.local && process.env.NODE_ENV !== 'production' && !process.env.VERCEL
+    && loopback(new URL(req.url).hostname) && loopback(new URL(db.url).hostname);
+  return dispatch(req, {
+    admin: !!ok?.admin, email: ok?.email || (ok?.local ? 'local' : ''), orgId: ok?.orgId, orgAdmin: ok?.orgAdmin,
+    localProjectAccess, projectUserId: async () => ok && !ok.local ? (await auth()).userId : null,
+  });
 };
 export { handle as GET, handle as POST, handle as PUT, handle as PATCH, handle as DELETE };

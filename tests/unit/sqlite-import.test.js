@@ -37,8 +37,10 @@ test('importing an old SQLite file gives prefixed ids and rewires every referenc
       (async () => {
         try {
           await db.init();
-          await require('./lib/sqliteImport').importSqlite(db, process.argv[1], { force: true });
-          const p = await db.prepare('SELECT id FROM projects').get();
+          const organizationId = '20ceb94b-95a5-42d0-88be-ad627e468697';
+          await db.prepare("INSERT INTO owned_organizations(id,name,slug) VALUES (?,'SQLite fixture','sqlite-fixture')").run(organizationId);
+          await require('./lib/sqliteImport').importSqlite(db, process.argv[1], { force: true, organizationId });
+          const p = await db.prepare('SELECT id,owned_organization_id FROM projects').get();
           const questions = await db.prepare('SELECT id,parent_id,project_id FROM questions ORDER BY seq').all();
           const run = await db.prepare('SELECT id FROM runs').get();
           const a = await db.prepare('SELECT run_id,question_id,project_id FROM responses').get();
@@ -48,6 +50,7 @@ test('importing an old SQLite file gives prefixed ids and rewires every referenc
       })().catch((e) => { console.error(e); process.exitCode = 1; });
     `, file], { cwd: path.join(__dirname, '../..'), env: { ...process.env, DATABASE_URL: url.toString(), DATABASE_URL_UNPOOLED: url.toString() }, encoding: 'utf8' });
     const { p, questions: [parent, child], run, a, notification, legacy } = JSON.parse(raw);
+    expect(p.owned_organization_id).toBe('20ceb94b-95a5-42d0-88be-ad627e468697');
     expect(p.id).toMatch(/^prj_[A-Za-z0-9]{8}$/);
     expect(child.parent_id).toBe(parent.id);
     expect(child.project_id).toBe(p.id);

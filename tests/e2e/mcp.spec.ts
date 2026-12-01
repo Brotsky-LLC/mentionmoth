@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -86,13 +86,15 @@ test('a writer creates and edits only granted projects, without scheduling a run
   await db.connect();
   const projectIds: number[] = [];
   let grantId: number | undefined;
+  const organizationId = randomUUID();
   try {
+    await db.query("INSERT INTO owned_organizations (id,name,slug) VALUES ($1,'MCP E2E fixture',$1::uuid::text)", [organizationId]);
     const existing = (await db.query("INSERT INTO projects (name,target_domain) VALUES ('Other project','scoped.example') RETURNING id")).rows[0].id;
     projectIds.push(existing);
     grantId = (await db.query(`
-      INSERT INTO mcp_read_tokens (label,token_hash,expires_at,can_create_projects,can_edit_projects)
-      VALUES ('writer fixture',$1,now()+interval '1 hour',1,1) RETURNING id
-    `, [createHash('sha256').update(token).digest('hex')])).rows[0].id;
+      INSERT INTO mcp_read_tokens (label,token_hash,expires_at,can_create_projects,can_edit_projects,create_organization_id)
+      VALUES ('writer fixture',$1,now()+interval '1 hour',1,1,$2) RETURNING id
+    `, [createHash('sha256').update(token).digest('hex'), organizationId])).rows[0].id;
     await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers } }));
     const { tools } = await client.listTools();
     expect(tools.filter((t) => t.annotations?.readOnlyHint === false).map((t) => t.name).sort())
@@ -120,7 +122,7 @@ test('a writer creates and edits only granted projects, without scheduling a run
       .toMatchObject({ items: [] });
     expect((await client.callTool({ name: 'list_tracked_questions', arguments: { projectId: project.id, activeOnly: false } })).structuredContent)
       .toMatchObject({ items: [{ text: prompt.text, active: false }] });
-    expect((await db.query('SELECT schedule FROM projects WHERE id=$1', [project.id])).rows[0].schedule).toBe('{}');
+    expect((await db.query('SELECT schedule, owned_organization_id FROM projects WHERE id=$1', [project.id])).rows[0]).toEqual({ schedule: '{}', owned_organization_id: organizationId });
     expect((await db.query('SELECT count(*)::int count FROM runs WHERE project_id=$1', [project.id])).rows[0].count).toBe(0);
     await db.query('UPDATE mcp_read_tokens SET revoked_at=now() WHERE id=$1', [grantId]);
     expect((await request.post(url.href, { headers, data: {} })).status()).toBe(401);

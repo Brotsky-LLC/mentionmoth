@@ -132,8 +132,10 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={async (e) => {
           const f = e.target.files?.[0]; e.target.value = '';
           if (!f) return;
-          const body = JSON.parse(await f.text());
-          const p = await run('imp', () => api<any>('/projects/import', { body }), 'Project imported');
+          const p = await run('imp', async () => {
+            const exported = JSON.parse(await f.text());
+            return api<any>('/projects/import', { body: { ...exported, sourceProjectId: id } });
+          }, 'Project imported');
           if (p) { reloadProjects(); location.hash = href('p', p.id); }
         }} />
       </div>
@@ -230,12 +232,16 @@ export const competitorsText = (cs: { name: string; terms?: string[] }[]) => cs.
 
 export function NewProjectModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
   const [v, setV] = useState<NewProject>(EMPTY);
+  const [organizationId, setOrganizationId] = useState('');
+  const orgs = useApi<{ id: string; name: string }[]>(open ? '/project-organizations' : null);
+  const organizations = orgs.data ?? [];
+  const selectedOrg = organizationId || (organizations.length === 1 ? organizations[0].id : '');
   // what the last auto-fill wrote, so a second auto-fill can replace it without clobbering your own edits
   const [auto, setAuto] = useState<Partial<NewProject>>({});
   const [filled, setFilled] = useState<{ source: string | null; fetch_error: string | null } | null>(null);
   const toast = useToast();
   const [busy, setBusy] = useState<'' | 'create' | 'fill'>('');
-  const reset = () => { setV(EMPTY); setAuto({}); setFilled(null); };
+  const reset = () => { setV(EMPTY); setAuto({}); setFilled(null); setOrganizationId(''); };
   const fill = async () => {
     if (!v.target_domain.trim()) return;
     setBusy('fill');
@@ -256,7 +262,7 @@ export function NewProjectModal({ open, onClose, onCreated }: { open: boolean; o
   const create = async () => {
     setBusy('create');
     try {
-      const p: any = await api('/projects', { body: { name: v.name, description: v.description, target_domain: v.target_domain,
+      const p: any = await api('/projects', { body: { organizationId: selectedOrg, name: v.name, description: v.description, target_domain: v.target_domain,
         brand_terms: v.brand ? v.brand.split(',') : [], competitor_terms: parseCompetitors(v.comps), ...(v.facts.trim() ? { facts: v.facts } : {}) } });
       onCreated(); onClose(); reset();
       location.hash = href('p', p.id, 'questions');
@@ -264,7 +270,17 @@ export function NewProjectModal({ open, onClose, onCreated }: { open: boolean; o
     finally { setBusy(''); }
   };
   return (
-    <Modal open={open} onClose={onClose} title="New project" footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={create} loading={busy === 'create'} disabled={!v.name.trim() || busy === 'fill'}>Create</Button></>}>
+    <Modal open={open} onClose={onClose} title="New project" footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={create} loading={busy === 'create'} disabled={!v.name.trim() || !selectedOrg || !!orgs.error || orgs.loading || busy === 'fill'}>Create</Button></>}>
+      <Field label="Project organization">
+        {orgs.loading ? <p role="status" className="text-sm">Loading organizations…</p>
+          : orgs.error ? <p role="alert" className="text-sm text-destructive">{orgs.error}</p>
+            : !organizations.length ? <p className="text-sm text-muted-foreground">Join a MentionMoth organization before creating a project. <a href="/app/organizations">Your organizations</a></p>
+              : <select aria-label="Project organization" value={selectedOrg} onChange={(event) => setOrganizationId(event.target.value)}
+                className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
+                <option value="" disabled>Choose an organization</option>
+                {organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}
+              </select>}
+      </Field>
       <Field label="Your domain" hint="type it and let AI fill in the rest">
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); fill(); }}>
           <Input className="flex-1" value={v.target_domain} onChange={(e) => setV({ ...v, target_domain: e.target.value })} placeholder="prlane.com" aria-label="Your domain" autoFocus />
