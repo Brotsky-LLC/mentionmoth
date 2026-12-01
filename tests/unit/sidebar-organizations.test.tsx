@@ -55,11 +55,11 @@ test('app home shows all memberships, and an organization shows links only for i
   expect(selected).toContain('All organizations');
 });
 
-test('the project link includes its domain and preserves the directory access gate', () => {
+test('project cards include their domain and icon and preserve the directory access gate', () => {
   const active = { name: 'Brotsky, LLC', slug: 'brotsky', role: 'member' as const };
   const props = { organizations: [active], active, projects: [
     { id: 'prj_WithDomain', name: 'Brotsky Designs', target_domain: 'brotskydesigns.com' },
-    { id: 'prj_NoDomain', name: 'Untitled domain' },
+    { id: 'prj_NoDomain', name: 'Untitled domain', archived_at: '2026-12-01' },
   ], verified: true };
   const href = '/app?org=brotsky#/p/prj_WithDomain';
   const html = renderToStaticMarkup(<OrganizationDirectory {...props} trackerAccess />);
@@ -67,11 +67,15 @@ test('the project link includes its domain and preserves the directory access ga
   expect(anchor).toContain(href);
   expect(anchor).toContain('Brotsky Designs');
   expect(anchor).toContain('brotskydesigns.com');
+  expect(anchor).toContain('/api/projects/prj_WithDomain/icon?site=brotskydesigns.com');
+  expect(html).toContain('aria-label="Organization projects"');
+  expect(html).toContain('>Archived</span>');
   expect(html.match(/<a[^>]*href="[^"]*prj_NoDomain"[^>]*>.*?<\/a>/)?.[0]).toContain('Untitled domain');
 
   const readOnly = renderToStaticMarkup(<OrganizationDirectory {...props} trackerAccess={false} />);
   expect(readOnly).toContain('brotskydesigns.com');
   expect(readOnly).not.toContain(href);
+  expect(readOnly).not.toContain('/api/projects/prj_WithDomain/icon');
 });
 
 test('sidebar filters active project names or websites without leaking archived projects', () => {

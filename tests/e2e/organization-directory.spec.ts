@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { build } from 'esbuild';
 
 test('organization inventory requires a verified account and guesses do not expose project names', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -36,22 +37,59 @@ test('the standard mobile sidebar opens and closes on Organizations', async ({ p
   await expect(page.getByRole('link', { name: 'Back to app', exact: true })).toBeVisible();
 });
 
-test('selecting the domain in an organization project row opens that project', async ({ page, request }) => {
-  const { execFileSync } = await import('node:child_process');
-  const response = await request.post('/api/projects', { data: { name: 'Brotsky Designs fixture', target_domain: 'brotskydesigns.example' } });
-  expect(response.ok()).toBe(true);
-  const project = await response.json();
+test('organization projects show responsive cards, website icons and fallbacks, and open in their org', async ({ page, request }) => {
+  const ids = await Promise.all([
+    ['Brotsky Designs fixture', 'icon-fixture.dev'],
+    ['Missing icon fixture', 'no-icon-fixture.dev'],
+    ['Archived fixture', ''],
+  ].map(async ([name, target_domain]) => {
+    const response = await request.post('/api/projects', { data: { name, target_domain } });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  }));
+  const [branded, missing, archived] = ids;
+  const projects = [branded, missing, { ...archived, archived_at: '2026-12-01' }];
 
-  // The local browser suite runs without Clerk. Render the real directory
-  // with an approved membership fixture; leave the project destination live.
-  const html = execFileSync('bun', ['tests/e2e/fixtures/render-organization-directory.tsx', JSON.stringify(project)], { encoding: 'utf8' });
-  await page.route('**/app/organizations?org=brotsky-fixture', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
-  await page.setViewportSize({ width: 390, height: 844 });
+  // Clerk is absent in the local suite. Mount the real directory in the browser with
+  // an approved membership fixture; leave the icon endpoint and destination live.
+  const { outputFiles } = await build({ entryPoints: ['tests/e2e/fixtures/organization-project-cards.tsx'],
+    bundle: true, minify: true, write: false, define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}' } });
+  const app = await (await request.get('/app')).text();
+  const styles = app.match(/<link[^>]*rel="stylesheet"[^>]*>/g) ?? [];
+  expect(styles.length).toBeGreaterThan(0);
+  const data = JSON.stringify(projects).replaceAll('&', '&amp;').replaceAll("'", '&#39;').replaceAll('<', '&lt;');
+  await page.route('**/app/organizations?org=brotsky-fixture', route => route.fulfill({ contentType: 'text/html; charset=utf-8',
+    body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">' +
+      styles.join('') + `<div id="fixture" data-projects='${data}'></div>` }));
+
+  await page.setViewportSize({ width: 1100, height: 800 });
   await page.goto('/app/organizations?org=brotsky-fixture');
+  await page.addScriptTag({ content: outputFiles[0]!.text });
+  const cards = page.getByRole('list', { name: 'Organization projects' });
+  const link = cards.getByRole('link', { name: 'Brotsky Designs fixture icon-fixture.dev' });
+  const missingCard = cards.getByRole('link', { name: /Missing icon fixture/ });
+  const archivedCard = cards.getByRole('link', { name: /Archived fixture/ });
+  const icon = link.getByTestId('project-icon');
+  await expect(icon.locator('img')).toBeVisible();
+  await expect(icon.getByTestId('project-icon-fallback')).toHaveCount(0);
+  await expect(missingCard.getByTestId('project-icon-fallback')).toHaveText('M');
+  await expect(missingCard.getByTestId('project-icon').locator('img')).toHaveCount(0);
+  await expect(archivedCard.getByText('Archived', { exact: true })).toBeVisible();
+  await expect(archivedCard.getByTestId('project-icon-fallback')).toHaveText('A');
+  const desktop = await Promise.all([link.boundingBox(), missingCard.boundingBox()]);
+  expect(desktop[0]!.x).toBeLessThan(desktop[1]!.x);
 
-  const link = page.getByRole('link', { name: 'Brotsky Designs fixture brotskydesigns.example' });
-  await expect(link).toHaveAttribute('href', `/app?org=brotsky-fixture#/p/${project.id}`);
-  await link.getByText('brotskydesigns.example').click();
-  await expect(page).toHaveURL(`/app?org=brotsky-fixture#/p/${project.id}`);
-  await expect(page.getByRole('heading', { name: 'Brotsky Designs fixture', exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 700 });
+  const mobile = await Promise.all([link.boundingBox(), missingCard.boundingBox()]);
+  expect(mobile[0]!.x).toBe(mobile[1]!.x);
+  expect(mobile[0]!.y).toBeLessThan(mobile[1]!.y);
+  expect(mobile[0]!.x + mobile[0]!.width).toBeLessThanOrEqual(320);
+  await expect(link).toHaveAttribute('href', `/app?org=brotsky-fixture#/p/${branded.id}`);
+  const destination = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return response.request().isNavigationRequest() && url.pathname === '/app' && url.searchParams.get('org') === 'brotsky-fixture';
+  });
+  await link.getByText('icon-fixture.dev').click();
+  await expect(page).toHaveURL(`/app?org=brotsky-fixture#/p/${branded.id}`);
+  expect((await destination).ok()).toBe(true);
 });
