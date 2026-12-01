@@ -1,0 +1,83 @@
+import { projectPlanNames, type ProjectPlan, type ProjectUsage } from './projectPlan';
+
+// Display catalog for the Plans & usage page. Prices and entitlements must match
+// the server-side Stripe catalogs (lib/stripeSandbox.js owned plans and
+// lib/stripeLiveOrgConfig.js), which re-verify every price before Checkout.
+export type PaidPlan = Exclude<ProjectPlan, 'free'>;
+export type BillingMode = 'sandbox' | 'live';
+
+export type PlanOffer = { plan: ProjectPlan; name: string; price: string; cadence: string; summary: string; features: readonly string[] };
+
+export const planOffers: readonly PlanOffer[] = [
+  { plan: 'free', name: 'Free', price: '$0', cadence: 'forever', summary: 'Try MentionMoth on a single project.',
+    features: ['1 project', '100 check credits'] },
+  { plan: 'starter', name: 'Starter', price: '$39', cadence: 'per month', summary: 'For a small brand tracking a few products.',
+    features: ['Up to 3 projects', '400 check credits each month'] },
+  { plan: 'team', name: 'Team', price: '$99', cadence: 'per month', summary: 'For teams sharing one credit pool.',
+    features: ['Up to 10 projects', '1,000 shared check credits each month'] },
+  { plan: 'agency', name: 'Agency', price: '$249', cadence: 'per month', summary: 'For agencies running many client projects.',
+    features: ['Unlimited projects', 'Included check credits to be announced'] },
+];
+
+/** Live Checkout only sells plans with an approved monthly credit grant (Agency has none yet). */
+export const liveCheckoutPlans: readonly PaidPlan[] = ['starter', 'team'];
+
+export type LiveBillingStatus = { enabled: boolean; canManage?: boolean };
+
+/** Plans a live owner may start. An organization already on a paid plan manages it instead of buying another. */
+export function liveCheckoutChoices(status: LiveBillingStatus | null | undefined, currentPlan?: ProjectPlan): PaidPlan[] {
+  if (!status?.enabled || !status.canManage) return [];
+  if (currentPlan && currentPlan !== 'free') return [];
+  return [...liveCheckoutPlans];
+}
+
+export type PlanCardAction =
+  | { kind: 'checkout'; plan: PaidPlan; label: string }
+  | { kind: 'current'; label: string }
+  | { kind: 'unavailable'; label: string }
+  | null;
+
+/**
+ * One action per plan card. `currentPlan` is the organization's real plan; in sandbox mode
+ * `testPlan` is the plan of a non-terminal Stripe test subscription, which never changes limits.
+ */
+export function planCardActions({ mode, choices, currentPlan, testPlan, checkoutPending, canManage }: {
+  mode: BillingMode | null;
+  choices: readonly string[];
+  currentPlan?: ProjectPlan;
+  testPlan?: string | null;
+  checkoutPending?: boolean;
+  canManage?: boolean;
+}): Record<ProjectPlan, PlanCardAction> {
+  const actions = {} as Record<ProjectPlan, PlanCardAction>;
+  for (const { plan, name } of planOffers) {
+    if (plan === currentPlan) actions[plan] = { kind: 'current', label: 'Current plan' };
+    else if (mode === 'sandbox' && plan === testPlan) actions[plan] = { kind: 'current', label: 'Active test plan' };
+    else if (plan !== 'free' && mode && choices.includes(plan)) {
+      actions[plan] = { kind: 'checkout', plan, label: mode === 'live' ? `Subscribe to ${name}`
+        : checkoutPending ? `Resume ${name} test checkout` : `Test ${name} checkout` };
+    } else if (plan !== 'free' && mode && canManage && !checkoutPending && !testPlan && (currentPlan ?? 'free') === 'free') {
+      actions[plan] = { kind: 'unavailable', label: 'Not available for checkout yet' };
+    } else actions[plan] = null;
+  }
+  return actions;
+}
+
+/** Only follow redirects to Stripe-hosted Checkout or the billing portal. */
+export function verifiedStripeRedirect(url: string, kind: 'checkout' | 'portal'): string {
+  let target: URL | null = null;
+  try { target = new URL(url); } catch { /* rejected below */ }
+  const ok = target && !target.username && !target.password && (kind === 'checkout'
+    ? target.origin === 'https://checkout.stripe.com' && target.pathname.startsWith('/c/')
+    : target.origin === 'https://billing.stripe.com' && target.pathname.startsWith('/p/'));
+  if (!ok || !target) throw new Error(kind === 'checkout' ? 'Stripe checkout could not be verified.' : 'Stripe billing portal could not be verified.');
+  return target.href;
+}
+
+/** Project slot meter for the usage summary. Over-limit organizations show a full, warning-toned bar. */
+export function projectUsageMeter(usage: ProjectUsage) {
+  const planName = projectPlanNames[usage.plan];
+  if (usage.limit === null) return { planName, percent: null, over: false, label: `${usage.used} ${usage.used === 1 ? 'project' : 'projects'} · Unlimited projects` };
+  const percent = usage.limit <= 0 ? 100 : Math.min(100, Math.round((usage.used / usage.limit) * 100));
+  return { planName, percent, over: usage.used > usage.limit, label: `${usage.used} of ${usage.limit} project slots used` };
+}
