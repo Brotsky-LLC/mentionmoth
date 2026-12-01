@@ -21,7 +21,8 @@ test('Organizations shares the desktop sidebar, and sidebar links leave the dire
   await expect(page.getByRole('link', { name: 'Back to app', exact: true })).toHaveAttribute('href', '/app');
   await expect(page.getByText('Back to early-access app')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Organizations', exact: true })).toHaveAttribute('href', '/app/organizations');
-  await expect(page.getByRole('link', { name: 'All organizations' })).toHaveAttribute('href', '/app');
+  // With no memberships the sidebar's Organizations link is the only way home, so the duplicate is gone.
+  await expect(page.getByRole('link', { name: 'All organizations' })).toHaveCount(0);
   expect(globalProjectRequests).toEqual([]);
   await page.getByRole('link', { name: 'Models', exact: true }).click();
   await expect(page).toHaveURL(/\/app#\/models$/);
@@ -67,15 +68,21 @@ test('organization projects show responsive cards, website icons and fallbacks, 
   await page.addScriptTag({ content: outputFiles[0]!.text });
   const cards = page.getByRole('list', { name: 'Organization projects' });
   const link = cards.getByRole('link', { name: 'Brotsky Designs fixture icon-fixture.dev' });
-  const missingCard = cards.getByRole('link', { name: /Missing icon fixture/ });
-  const archivedCard = cards.getByRole('link', { name: /Archived fixture/ });
+  const missingCard = cards.getByRole('link', { name: /^Missing icon fixture/ });
+  const archivedList = page.getByRole('list', { name: 'Archived projects' });
+  const archivedCard = archivedList.getByRole('link', { name: /Archived fixture/ });
   const icon = link.getByTestId('project-icon');
   await expect(icon.locator('img')).toBeVisible();
   await expect(icon.getByTestId('project-icon-fallback')).toHaveCount(0);
   await expect(missingCard.getByTestId('project-icon-fallback')).toHaveText('M');
   await expect(missingCard.getByTestId('project-icon').locator('img')).toHaveCount(0);
-  await expect(archivedCard.getByText('Archived', { exact: true })).toBeVisible();
-  await expect(archivedCard.getByTestId('project-icon-fallback')).toHaveText('A');
+  await expect(archivedCard).toBeHidden();
+  await page.getByText('Archived (1)').click();
+  await expect(archivedCard).toHaveAttribute('href', `/app?org=brotsky-fixture#/p/${archived.id}`);
+  await expect(cards.getByRole('link', { name: /Archived fixture/ })).toHaveCount(0);
+  // Live stats from /api/home: a fresh project says what it needs next.
+  await expect(cards.getByRole('link', { name: 'Add buyer questions for Brotsky Designs fixture' }))
+    .toHaveAttribute('href', `/app?org=brotsky-fixture#/p/${branded.id}/questions`);
   const desktop = await Promise.all([link.boundingBox(), missingCard.boundingBox()]);
   expect(desktop[0]!.x).toBeLessThan(desktop[1]!.x);
 

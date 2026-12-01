@@ -24,6 +24,16 @@ describe('project order and archive', () => {
     expect(list).toEqual([a, b, c]);
   });
 
+  test('GET /api/home?ids= limits the dashboard to the listed projects and reports setup counts', async () => {
+    const a = await makeProject({ name: 'Home A' }), b = await makeProject({ name: 'Home B' });
+    const { status, body } = await call('GET', `/api/home?ids=${b},not%20an%20id,${b}`);
+    expect(status).toBe(200);
+    expect(body.projects.map((p) => p.id)).toEqual([b]);
+    expect(body.projects[0]).toMatchObject({ name: 'Home B', active_questions: expect.any(Number), models: expect.any(Number), last_run: null });
+    expect((await call('GET', '/api/home?ids=')).body.projects).toEqual([]);
+    expect((await call('GET', '/api/home')).body.projects.map((p) => p.id)).toEqual(expect.arrayContaining([a, b]));
+  });
+
   test('an empty order is refused', async () => {
     expect((await call('PUT', '/api/projects/order', { ids: [] })).status).toBe(400);
   });
