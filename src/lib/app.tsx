@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { SidebarOrganization } from './organizationNavigation';
 
 export type FreeQuota = { defaultLimit: number; overrideLimit: number | null; limit: number; used: number; remaining: number };
 export type Status = {
@@ -15,6 +16,8 @@ export const AppCtx = createContext<{
   organization?: { name: string; slug: string };
   status: Status | null;
   projects: ProjectLite[];
+  projectOrganization?: SidebarOrganization;
+  transferDestinations?: SidebarOrganization[];
   reloadStatus: () => void;
   reloadProjects: () => void;
 }>({ canViewProviderCosts: false, status: null, projects: [], reloadStatus: () => {}, reloadProjects: () => {} });

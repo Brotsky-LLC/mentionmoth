@@ -64,13 +64,13 @@ test('web create, duplicate and import require authorized organization ownership
   expect(await (await call('project-organizations')).json()).toEqual([{ id: own, name: 'Test organization', slug: own }]);
   expect((await call('projects', { name: 'Missing organization' })).status).toBe(400);
   expect((await call('projects', { name: 'Wrong organization', organizationId: other })).status).toBe(403);
-  expect((await call(`projects/${there}/duplicate`, {})).status).toBe(403);
-  expect((await call(`projects/${orphan}/duplicate`, {})).status).toBe(409);
+  expect((await call(`projects/${there}/duplicate`, {})).status).toBe(404);
+  expect((await call(`projects/${orphan}/duplicate`, {})).status).toBe(404);
   const created = await (await call('projects', { name: 'Project ownership route fixture', organizationId: own })).json();
   expect(await ownerOf(created.id)).toBe(own);
   const copy = await (await call(`projects/${created.id}/duplicate`, { organizationId: other })).json();
   expect(await ownerOf(copy.id)).toBe(own);
-  expect((await call('projects/import', { project: { name: 'Foreign' }, sourceProjectId: there })).status).toBe(403);
+  expect((await call('projects/import', { project: { name: 'Foreign' }, sourceProjectId: there })).status).toBe(404);
   const imported = await (await call('projects/import', { project: { name: 'Imported', owned_organization_id: other }, sourceProjectId: created.id })).json();
   expect(await ownerOf(imported.id)).toBe(own);
 });

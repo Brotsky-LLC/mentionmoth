@@ -3,6 +3,7 @@ import { Archive, ArchiveRestore, Copy, Download, Plus, Sparkles, Trash2, Upload
 import { cn } from '../lib/cn';
 import { api, useApi } from '../lib/api';
 import { href } from '../lib/router';
+import { ProjectTransferCard } from '../components/ProjectTransferCard';
 import { orgProjectHref } from '../lib/organizationNavigation';
 import { fmtDate, money } from '../lib/format';
 import { useApp } from '../lib/app';
@@ -22,7 +23,7 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
   const { data } = useApi<any>(`/projects/${id}/summary?persona=`);
   const [v, setV] = useState<any>(null);
   const { busy, run } = useAction();
-  const { reloadProjects, canViewProviderCosts } = useApp();
+  const { reloadProjects, canViewProviderCosts, projectOrganization, transferDestinations } = useApp();
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!data) return;
@@ -121,6 +122,9 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
           <p className="mt-2 text-xs text-muted-foreground">Runs that would exceed a cap need an explicit override; a run stops itself if it passes the per-run cap.</p>
         </Card>}
       </div>
+
+      {projectOrganization?.role === 'owner' && <ProjectTransferCard key={id} projectId={id} projectName={data.project.name}
+        source={projectOrganization} destinations={transferDestinations ?? []} />}
 
       <DangerZone id={id} name={v.name} archivedAt={data?.project?.archived_at || null} onChanged={() => { onSaved(); reloadProjects(); }} />
 
