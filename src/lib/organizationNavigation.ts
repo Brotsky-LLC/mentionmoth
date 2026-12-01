@@ -3,6 +3,12 @@ import type { ProjectUsage } from './projectPlan';
 export type OrganizationRole = 'owner' | 'admin' | 'member';
 export type SidebarOrganization = { name: string; slug: string; role?: OrganizationRole; usage?: ProjectUsage };
 export const organizationsHref = (slug?: string) => '/app/organizations' + (slug ? '?' + new URLSearchParams({ org: slug }) : '');
+export const organizationTeamHref = (slug: string) => '/app/organizations/team?' + new URLSearchParams({ org: slug });
+
+export function organizationInScope<T extends { slug: string }>(organizations: T[], requested: string | string[] | undefined) {
+  return typeof requested === 'string' ? organizations.find(org => org.slug === requested) : undefined;
+}
+
 export const orgAppHref = (slug: string, ...parts: string[]) => '/app?' + new URLSearchParams({ org: slug }) + (parts.length ? '#/' + parts.map(encodeURIComponent).join('/') : '');
 export const orgProjectHref = (slug: string, id: string, ...parts: string[]) => orgAppHref(slug, 'p', id, ...parts);
 

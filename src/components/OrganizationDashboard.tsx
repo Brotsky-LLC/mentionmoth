@@ -5,11 +5,10 @@ import { Archive, ArrowRight, Check, CalendarClock, ChevronRight, ListTodo, Plus
 import { useApi } from '../lib/api';
 import { ago, pct } from '../lib/format';
 import { cn } from '../lib/cn';
-import { orgAppHref, orgProjectHref, organizationInitials, filterOrganizationProjects, organizationsHref, type OrganizationRole, type SidebarProject } from '../lib/organizationNavigation';
+import { orgAppHref, orgProjectHref, organizationInitials, filterOrganizationProjects, organizationTeamHref, type OrganizationRole, type SidebarProject } from '../lib/organizationNavigation';
 import { organizationSetup, organizationTotals, projectStage, type HomeProject } from '../lib/organizationDashboard';
 import { Sparkline } from './charts';
 import { ProjectIcon } from './ProjectIcon';
-import { OnboardingTeam } from './OnboardingTeam';
 import { ProjectLimitNotice } from './ProjectLimitNotice';
 import { projectLimitReached, type ProjectUsage } from '../lib/projectPlan';
 
@@ -33,7 +32,7 @@ export function OrganizationMark({ name, size = 'md' }: { name: string; size?: '
 
 /**
  * One organization's home: who you are here, the road to the first report, headline numbers,
- * a card per project that says what it needs next, and the team. Stats load from /api/home
+ * a card per project that says what it needs next, and a link to the team. Stats load from /api/home
  * for this org's project ids only; until they arrive (or without tracker access) the cards
  * still show each project's name, website and icon.
  */
@@ -47,7 +46,7 @@ export function OrganizationDashboard({ organization, projects, verified, tracke
   const loaded = !trackerAccess || !ids.length || !!home.data;
   const active = merged.filter((p) => !p.archived_at);
   const archived = merged.filter((p) => p.archived_at);
-  const teamHref = organizationsHref(organization.slug) + '#team';
+  const teamHref = organizationTeamHref(organization.slug);
   const setup = organizationSetup(organization.slug, loaded ? merged : null, teamHref);
   const totals = organizationTotals(organization.slug, merged);
   const [query, setQuery] = useState('');
@@ -66,7 +65,7 @@ export function OrganizationDashboard({ organization, projects, verified, tracke
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        {verified && <a href="#team" className="inline-flex h-9 items-center gap-1.5 rounded-lg border bg-background px-3 text-sm font-medium no-underline hover:bg-accent">
+        {verified && <a href={teamHref} className="inline-flex h-9 items-center gap-1.5 rounded-lg border bg-background px-3 text-sm font-medium no-underline hover:bg-accent">
           <UserPlus aria-hidden="true" className="size-4" /> Invite teammates</a>}
         {trackerAccess && !atLimit && <a href={newProject} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground no-underline hover:bg-primary/90">
           <Plus aria-hidden="true" className="size-4" /> {active.length ? 'New project' : 'Create your first project'}</a>}
@@ -114,7 +113,6 @@ export function OrganizationDashboard({ organization, projects, verified, tracke
       </ul>
     </details>}
 
-    {verified && <div id="team" className="scroll-mt-16"><OnboardingTeam organizationSlug={organization.slug} /></div>}
   </div>;
 }
 
