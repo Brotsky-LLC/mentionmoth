@@ -1,5 +1,8 @@
 import { Buffer } from 'node:buffer';
-import { readSignedLiveEvent, recordLiveDelivery, signingSecret } from '../../../../../lib/stripeLiveWebhook';
+import { liveEventProcessed, markLiveEventProcessed, recordLiveDelivery, signingSecret, verifyLiveEvent } from '../../../../../lib/stripeLiveWebhook';
+import { liveConfiguration } from '../../../../../lib/stripeLiveOrgConfig';
+import { stripeProvider } from '../../../../../lib/stripeLiveOrgCheckout';
+import { handledLiveEvents, handleLiveEvent } from '../../../../../lib/stripeLiveSubscriptions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,13 +36,19 @@ export async function POST(req: Request) {
     reader.releaseLock();
   }
 
-  const receipt = await readSignedLiveEvent(Buffer.concat(chunks), signature, secret);
-  if (!receipt) return json({ error: 'Webhook rejected.' }, 400);
+  const event = await verifyLiveEvent(Buffer.concat(chunks), signature, secret);
+  if (!event) return json({ error: 'Webhook rejected.' }, 400);
   try {
-    await recordLiveDelivery(receipt);
+    await recordLiveDelivery({ id: event.id, type: event.type });
+    // Without live checkout configured this stays a receipt sink. Unhandled types are acknowledged.
+    const cfg = liveConfiguration();
+    if (cfg && handledLiveEvents.has(event.type) && !await liveEventProcessed(event.id)) {
+      await handleLiveEvent(stripeProvider(cfg), event);
+      await markLiveEventProcessed(event.id);
+    }
     return json({ received: true });
   } catch {
-    // Non-2xx when storage fails so Stripe can retry.
-    return json({ error: 'Webhook could not be recorded.' }, 503);
+    // Non-2xx so Stripe retries; every handler re-reads Stripe and is idempotent.
+    return json({ error: 'Webhook could not be processed.' }, 503);
   }
 }

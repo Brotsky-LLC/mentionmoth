@@ -59,12 +59,12 @@ describe('organization Stripe settings', () => {
       STRIPE_WEBHOOK_SECRET: 'whsec_UnscopedIgnored',
     };
     expect(configStatus('sandbox', env)).toEqual({ apiKey: true, webhookSecret: true, prices: true });
-    expect(configStatus('live', env)).toEqual({ apiKey: false, webhookSecret: false, prices: false });
+    expect(configStatus('live', env)).toEqual({ apiKey: false, webhookSecret: false, prices: true });
     expect(configStatus('live', {
       STRIPE_LIVE_SECRET_KEY: 'sk_live_Fixture', STRIPE_LIVE_WEBHOOK_SECRET: 'whsec_Fixture',
       STRIPE_LIVE_PRICE_STARTER_MONTHLY: 'price_ObsoleteStarter', STRIPE_LIVE_PRICE_TEAM_MONTHLY: 'price_ObsoleteTeam',
       STRIPE_LIVE_PRICE_CREDITS_100: 'price_ObsoletePack',
-    })).toEqual({ apiKey: true, webhookSecret: true, prices: false });
+    })).toEqual({ apiKey: true, webhookSecret: true, prices: true }); // versioned live prices; env overrides ignored
     expect(configStatus('sandbox', { ...env, STRIPE_SANDBOX_SECRET_KEY: 'sk_live_NotSandbox' }).apiKey).toBe(false);
     const response = await listOrganizations(admin, directory, page, env);
     expect(JSON.stringify(response)).not.toContain('SyntheticKey');

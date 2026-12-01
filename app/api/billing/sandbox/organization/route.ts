@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     const cfg = ownedConfig();
     if (!cfg) return json({ enabled: false });
     const access = await ownedAccess(await organizationSession({ fresh: true }), cfg, readScope(req));
-    return json(await status(access, cfg));
+    return json(await status(access, cfg, provider(cfg)));
   } catch (error) {
     if (error instanceof SandboxBillingError && (error.status === 404 || error.status === 403)) return json({ enabled: false });
     if (error instanceof SandboxBillingError) return json({ error: error.message }, error.status);

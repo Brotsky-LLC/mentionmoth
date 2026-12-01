@@ -292,49 +292,66 @@ credit packs. It is not ready to enable paid subscriptions on a production site.
    `STRIPE_SANDBOX_SECRET_KEY` (test key only),
    and `STRIPE_SANDBOX_WEBHOOK_SECRET`. Price IDs are versioned in
    `lib/stripePriceCatalog.js`, not Vercel environment variables. Before checkout,
-   the app checks Stripe for fixed per-unit USD monthly prices of $39 and $99. The live catalog is intentionally empty. Old price variables are ignored
+   the app checks Stripe for fixed per-unit USD monthly prices of $39 and $99. Live price IDs live only in `lib/stripeLiveOrgConfig.js`. Old price variables are ignored
    and may be removed after updating every deployment that used them. A
    restricted key needs Checkout Sessions read/write and Prices and Subscriptions read.
 3. Point **only the Stripe sandbox** webhook at
    `/api/billing/sandbox/webhook`, using its own signing secret. The live
    destination uses a separate path and signing secret, even on the same host. Subscribe to
    `checkout.session.completed`, `checkout.session.expired`,
-   `customer.subscription.created`, `customer.subscription.updated`, and
-   `customer.subscription.deleted`. This route validates Stripe's signature
+   `customer.subscription.created`, `customer.subscription.updated`,
+   `customer.subscription.deleted`, `customer.subscription.paused` and
+   `customer.subscription.resumed`. Other event types are acknowledged and ignored. This route validates Stripe's signature
    and does not use Clerk. To smoke test a protected preview without opening it
    publicly, start with Stripe CLI forwarding to a local test instance. Do not
    disable blanket Vercel protection or put its bypass token in a Stripe URL.
 4. Optional: set `STRIPE_SANDBOX_PORTAL_CONFIG_ID` to an active sandbox portal
-   configuration with subscription updates and customer profile updates disabled.
-   Payment method updates and cancellation can be enabled. Give the restricted
+   configuration with customer profile updates disabled. Payment method updates and
+   cancellation can be enabled. Subscription updates (plan switching) may be enabled
+   only if every product in that setting lists only this lane's catalog prices; the
+   webhook records the new plan. Give the restricted
    key Customer Portal configuration read and session write permissions.
 5. Open **Plans & usage → Stripe sandbox**. Starter simulates 400 credits and
-   1 project; Team simulates 1,000 credits and 5 projects. Use Stripe test card
-   data only. Returning from Checkout does not itself confirm a subscription:
-   refresh once the signed webhook reconciles it. If an interrupted session
-   cannot be safely recovered, inspect the Stripe sandbox Dashboard before
-   allowing another attempt; the app fails closed rather than risk creating a
-   duplicate. The test database can be reset only after open sessions and test
+   3 projects; Team simulates 1,000 credits and 10 projects. Use Stripe test card
+   data only. The status endpoint also reconciles a pending Checkout with Stripe,
+   so returning from Checkout shows the result even if the webhook is late.
+   Choosing a different plan expires the pending session and starts a new one. A
+   reservation Stripe rejected (or one that expired) is retired automatically;
+   ambiguous network failures still retry the same idempotency key rather than
+   risk a duplicate. The test database can be reset only after open sessions and test
    subscriptions are reconciled.
 
-### Stripe live webhook (receipt only)
+### Stripe live webhook
 
 Once the route is deployed, create a separate **Your account** snapshot-event
 destination in MentionMoth's live Stripe account, targeting
-`https://app.mentionmoth.com/api/billing/live/webhook`. Use the same five events
-as above and the new endpoint's own signing secret as
+`https://app.mentionmoth.com/api/billing/live/webhook`. Subscribe to the
+`checkout.session.*` (completed, expired, async_payment_succeeded,
+async_payment_failed), `customer.subscription.*` (created, updated, deleted,
+paused, resumed), `invoice.paid` and `invoice.payment_failed` events. Set the
+destination's API version to the one the bundled `stripe` package uses
+(`require('stripe').API_VERSION`). Use the new endpoint's own signing secret as
 `STRIPE_LIVE_WEBHOOK_SECRET` in Vercel **Production only**, then redeploy so the
 secret is available. Do not reuse the sandbox signing secret. Until configured,
 the live route returns 404. It rejects invalid signatures, test-mode events, and
-other accounts. A 200 records delivery only (event ID, type and receipt
-timestamp), not a payment, plan change, or credit grant. No webhook payloads or
-customer data are stored and no Stripe credentials are required by this handler.
+other accounts, and acknowledges event types it doesn't act on. Every verified
+event gets a receipt (ID, type, timestamp). With only the signing secret set, that
+is all it does. Once `MM_STRIPE_LIVE_SUBSCRIPTIONS`, `MM_STRIPE_LIVE_AEGIS_ORG_ID`
+and `STRIPE_LIVE_SECRET_KEY` are also set, it re-reads each Checkout session,
+subscription and invoice from Stripe and: closes expired or completed checkouts,
+records the subscription's plan and status, raises the organization's project plan
+while the subscription is active, trialing or past due, returns it to Free when a
+subscription Stripe granted ends (a plan an admin set by hand is never lowered),
+and records the monthly credit grant for each paid create/renewal invoice. Stripe
+calls happen outside database transactions; every step is idempotent, so retries
+are safe. The live restricted key needs Checkout Sessions write, and Prices,
+Products, Subscriptions, Invoices and Account read; add Customer Portal
+configuration read and session write when `STRIPE_LIVE_PORTAL_CONFIG_ID` is set.
 
-Live prices are distinct from sandbox and remain unset until verified in Stripe's
-live Product catalog: Starter USD $39 monthly, Team USD $99 monthly, and
-optionally the USD $10 one-time 100-credit pack (not enabled). Verify each active
-`price_…` record belongs to the exact MentionMoth account and the correct product,
-currency, amount and billing interval before versioning it in the server catalog.
+Live price IDs are versioned in `lib/stripeLiveOrgConfig.js` (Starter USD $39
+monthly, Team USD $99 monthly). Checkout also requires each live Product to carry
+`mm_projects` and `mm_monthly_check_credits` metadata matching that file. Credit
+packs have no live prices yet.
 
 Before live launch: isolate tenant data, specify refill/renewal and past-due
 policy, implement a durable credit ledger and enforce paid credits and project
@@ -467,7 +484,7 @@ over. No billing account, payment, credits, or historical usage record is reassi
 
 Project capacity belongs to the MentionMoth organization and includes both active and archived projects: Free **1**, Starter **3**, Team **10**, Agency **unlimited**. Create, duplicate, import, MCP creation, admin assignment, and incoming transfers share the same limit. Existing projects stay accessible after a downgrade; only additions are blocked. Deleting or transferring out a project frees a slot. Archiving or restoring does not change capacity.
 
-Until live billing is connected to MentionMoth-owned organizations, **Admin → MentionMoth organizations → Project plan** is the source of truth. Signup creates a Free organization. Migration 26 keeps all existing projects and records Free by default because this app has never granted a live Stripe subscription. Before rollout, review any agreements outside the app and prepare a list keyed by the verified MentionMoth organization slug; do not infer payment from project count or Stripe sandbox. Once the migration and Admin screen are available, set each verified organization’s plan before asking it to create or transfer projects. Changing the plan here is audited and changes capacity only; it does not create or cancel Stripe subscriptions. Sandbox checkout and live webhook receipts do not grant project capacity. Send organization owners to Plans & usage to compare plans and request a manual upgrade.
+Until live billing is connected to MentionMoth-owned organizations, **Admin → MentionMoth organizations → Project plan** is the source of truth. Signup creates a Free organization. Migration 26 keeps all existing projects and records Free by default because this app has never granted a live Stripe subscription. Before rollout, review any agreements outside the app and prepare a list keyed by the verified MentionMoth organization slug; do not infer payment from project count or Stripe sandbox. Once the migration and Admin screen are available, set each verified organization’s plan before asking it to create or transfer projects. Changing the plan here is audited and changes capacity only; it does not create or cancel Stripe subscriptions. Sandbox checkout never grants project capacity; an active live subscription raises it (see Stripe live webhook). Send organization owners to Plans & usage to compare plans and request a manual upgrade.
 
 ### App-owned Brotsky Stripe sandbox (test only)
 

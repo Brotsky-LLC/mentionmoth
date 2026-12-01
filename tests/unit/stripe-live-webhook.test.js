@@ -24,14 +24,16 @@ test('a signed live event yields only minimal receipt fields', async () => {
   expect(await readSignedLiveEvent(...await signed({ ...base, account: 'acct_1UhMhOIPcJvKqBAj' }))).toBeTruthy();
 });
 
-test('rejects tampering, stale signatures, sandbox, other accounts, and unrelated event types', async () => {
+test('rejects tampering, stale signatures, sandbox and other accounts; accepts event types it does not act on', async () => {
   const args = await signed();
   expect(await readSignedLiveEvent(Buffer.from('{}'), args[1], secret)).toBeNull();
   expect(await readSignedLiveEvent(...await signed(base, { timestamp: Math.floor(Date.now() / 1000) - 600 }))).toBeNull();
   for (const patch of [
     { livemode: false }, { account: 'acct_other' }, { context: 'acct_other' },
-    { type: 'payment_intent.succeeded' }, { id: 'pi_invalid' }, { object: 'not_event' },
+    { id: 'pi_invalid' }, { object: 'not_event' }, { type: 'Bad Type' },
   ]) expect(await readSignedLiveEvent(...await signed({ ...base, ...patch }))).toBeNull();
+  // Unhandled types still get a receipt and a 2xx, so Stripe never retries or disables the endpoint.
+  expect(await readSignedLiveEvent(...await signed({ ...base, type: 'payment_intent.succeeded' }))).toEqual({ id: base.id, type: 'payment_intent.succeeded' });
 });
 
 test('a repeated signed event records one receipt and does not change any entitlements', async () => {
@@ -39,6 +41,6 @@ test('a repeated signed event records one receipt and does not change any entitl
   await Promise.all([recordLiveDelivery(receipt), recordLiveDelivery(receipt)]);
   const rows = await db.prepare('SELECT * FROM stripe_live_webhook_receipts WHERE event_id=?').all(receipt.id);
   expect(rows).toHaveLength(1);
-  expect(Object.keys(rows[0]).sort()).toEqual(['event_id', 'event_type', 'received_at']);
+  expect(Object.keys(rows[0]).sort()).toEqual(['event_id', 'event_type', 'processed_at', 'received_at']);
   expect(rows[0].event_type).toBe(receipt.type);
 });
