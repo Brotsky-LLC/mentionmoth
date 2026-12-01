@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { ArrowLeft, Building2, ChevronRight } from 'lucide-react';
-import { organizationsHref, orgAppHref, orgProjectHref, type SidebarOrganization } from '../lib/organizationNavigation';
+import { organizationsHref, orgAppHref, orgProjectHref, type OrganizationRole, type SidebarOrganization } from '../lib/organizationNavigation';
 
 import { OnboardingCreateOrganization } from './OnboardingCreateOrganization';
 import { OnboardingTeam } from './OnboardingTeam';
 
-export type OrgMembership = SidebarOrganization & { role: 'owner' | 'admin' | 'member' };
+export type OrgMembership = SidebarOrganization & { role: OrganizationRole };
 export type DirectoryProject = { id: string; name: string; target_domain?: string };
 
 export function OrganizationDirectory({ organizations, active, projects, verified, trackerAccess, backLink = false }: {
