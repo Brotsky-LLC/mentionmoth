@@ -51,7 +51,7 @@ export function OrganizationDirectory({ organizations, active, projects, verifie
             {projects.map((project) => {
               const identity = <span className="min-w-0 break-words">
                 <span className="block font-medium">{project.name}</span>
-                {project.target_domain && <span className="block text-sm text-muted-foreground">{project.target_domain}</span>}
+                {project.target_domain && <>{' '}<span className="block text-sm text-muted-foreground">{project.target_domain}</span></>}
               </span>;
               return <li key={project.id}>
                 {trackerAccess ? <Link href={orgProjectHref(active.slug, project.id)}

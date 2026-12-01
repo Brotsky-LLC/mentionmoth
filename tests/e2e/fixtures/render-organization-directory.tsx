@@ -3,6 +3,6 @@ import { OrganizationDirectory } from '../../../src/components/OrganizationDirec
 
 const project = JSON.parse(process.argv[2]);
 const active = { name: 'Brotsky fixture', slug: 'brotsky-fixture', role: 'member' as const };
-process.stdout.write(renderToStaticMarkup(
+process.stdout.write('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">' + renderToStaticMarkup(
   <OrganizationDirectory organizations={[active]} active={active} projects={[project]} verified trackerAccess backLink />,
 ));

@@ -45,7 +45,7 @@ test('selecting the domain in an organization project row opens that project', a
   // The local browser suite runs without Clerk. Render the real directory
   // with an approved membership fixture; leave the project destination live.
   const html = execFileSync('bun', ['tests/e2e/fixtures/render-organization-directory.tsx', JSON.stringify(project)], { encoding: 'utf8' });
-  await page.route('**/app/organizations?org=brotsky-fixture', route => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.route('**/app/organizations?org=brotsky-fixture', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/organizations?org=brotsky-fixture');
 
