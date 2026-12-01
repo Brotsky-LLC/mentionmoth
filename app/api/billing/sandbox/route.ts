@@ -9,7 +9,7 @@ const json = (data: unknown, status = 200) => Response.json(data, { status, head
 export async function GET() {
   try {
     const cfg = config();
-    return json(cfg ? await status(await currentAccess({ includeOrganization: true }), cfg) : { enabled: false });
+    return json(cfg ? await status(await currentAccess({ includeOrganization: true }), cfg, provider(cfg)) : { enabled: false });
   } catch {
     return json({ error: 'Could not read sandbox billing status.' }, 503);
   }
