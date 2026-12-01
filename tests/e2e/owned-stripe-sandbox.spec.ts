@@ -19,7 +19,7 @@ test('Brotsky owners see a separate test checkout; members and other orgs never 
   const app = await (await request.get('/app')).text();
   const styles = app.match(/<link[^>]*rel="stylesheet"[^>]*>/g) ?? [];
   const fixture = '/app';
-  const testOnlyRedirect = 'https://checkout.stripe.com/c/pay/cs_test_BrotskyBrowserFixture';
+  const testOnlyRedirect = 'https://checkout.stripe.com/g/pay/cs_test_BrotskyBrowserFixture';
   let calls = 0;
   let role = 'owner';
   let availability = 'disabled';
