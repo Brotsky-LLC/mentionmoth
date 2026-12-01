@@ -24,7 +24,7 @@ export function OrganizationProjectSidebar({ organization, projects, activeProje
   const createLabel = `New project in ${organization.name}`;
 
   return <SidebarGroup role="region" aria-label={`${organization.name} projects`}>
-    <SidebarGroupLabel className="justify-between">
+    <SidebarGroupLabel className="justify-between group-data-[collapsible=icon]:hidden">
       <span className="truncate">Projects</span>
       <span className="pl-1 tabular-nums" aria-label={`${activeProjects.length} active projects`}>{activeProjects.length}</span>
     </SidebarGroupLabel>

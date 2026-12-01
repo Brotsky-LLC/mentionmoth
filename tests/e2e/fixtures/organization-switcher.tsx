@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { OrganizationProjectSidebar } from '../../../src/components/OrganizationProjectSidebar';
 import { NewProjectModal } from '../../../src/views/ProjectSettings';
 import { createRoot } from 'react-dom/client';
-import { Sidebar, SidebarHeader, SidebarMenu, SidebarProvider, SidebarTrigger } from '../../../src/coss/components/sidebar';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarProvider, SidebarTrigger } from '../../../src/coss/components/sidebar';
 import { SidebarOrganizations } from '../../../src/components/SidebarOrganizations';
 import type { SidebarOrganization } from '../../../src/lib/organizationNavigation';
 
@@ -28,8 +28,8 @@ function Fixture() {
   return <SidebarProvider>
     <Sidebar collapsible="icon">
       <SidebarHeader><SidebarMenu><SidebarOrganizations organizations={organizations} activeSlug={current} directory /></SidebarMenu></SidebarHeader>
-      {organization && <OrganizationProjectSidebar organization={organization} projects={projects}
-        activeProject={params.get('project')} overview={!params.has('project')} onNewProject={() => setNewOpen(true)} />}
+      <SidebarContent>{organization && <OrganizationProjectSidebar organization={organization} projects={projects}
+        activeProject={params.get('project')} overview={!params.has('project')} onNewProject={() => setNewOpen(true)} />}</SidebarContent>
     </Sidebar>
     <main><SidebarTrigger /></main>
     <NewProjectModal open={newOpen} initialOrgSlug={organization?.slug} onClose={() => setNewOpen(false)} onCreated={() => {}} />
