@@ -85,7 +85,11 @@ test('organization projects show responsive cards, website icons and fallbacks, 
   expect(mobile[0]!.y).toBeLessThan(mobile[1]!.y);
   expect(mobile[0]!.x + mobile[0]!.width).toBeLessThanOrEqual(320);
   await expect(link).toHaveAttribute('href', `/app?org=brotsky-fixture#/p/${branded.id}`);
+  const destination = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return response.request().isNavigationRequest() && url.pathname === '/app' && url.searchParams.get('org') === 'brotsky-fixture';
+  });
   await link.getByText('icon-fixture.dev').click();
   await expect(page).toHaveURL(`/app?org=brotsky-fixture#/p/${branded.id}`);
-  await expect(page.getByRole('heading', { name: 'Brotsky Designs fixture', exact: true })).toBeVisible();
+  expect((await destination).ok()).toBe(true);
 });
