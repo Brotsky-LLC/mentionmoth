@@ -35,3 +35,23 @@ test('the standard mobile sidebar opens and closes on Organizations', async ({ p
   await expect(page.getByRole('link', { name: 'Organizations', exact: true })).toBeHidden();
   await expect(page.getByRole('link', { name: 'Back to app', exact: true })).toBeVisible();
 });
+
+test('selecting the domain in an organization project row opens that project', async ({ page, request }) => {
+  const { execFileSync } = await import('node:child_process');
+  const response = await request.post('/api/projects', { data: { name: 'Brotsky Designs fixture', target_domain: 'brotskydesigns.example' } });
+  expect(response.ok()).toBe(true);
+  const project = await response.json();
+
+  // The local browser suite runs without Clerk. Render the real directory
+  // with an approved membership fixture; leave the project destination live.
+  const html = execFileSync('bun', ['tests/e2e/fixtures/render-organization-directory.tsx', JSON.stringify(project)], { encoding: 'utf8' });
+  await page.route('**/app/organizations?org=brotsky-fixture', route => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/app/organizations?org=brotsky-fixture');
+
+  const link = page.getByRole('link', { name: 'Brotsky Designs fixture brotskydesigns.example' });
+  await expect(link).toHaveAttribute('href', `/app?org=brotsky-fixture#/p/${project.id}`);
+  await link.getByText('brotskydesigns.example').click();
+  await expect(page).toHaveURL(`/app?org=brotsky-fixture#/p/${project.id}`);
+  await expect(page.getByRole('heading', { name: 'Brotsky Designs fixture', exact: true })).toBeVisible();
+});
