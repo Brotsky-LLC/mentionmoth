@@ -1,9 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, test } from 'bun:test';
 import { db, makeProject, makeQuestion } from './helpers';
 import { authenticate, createCredential, revokeCredential } from '../../lib/mcp/credentials';
 import { citationLinks, dateWindow, evidence, questionList, visibility } from '../../lib/mcp/reports';
 import { addDraftQuestion, createProject, normalizeDomain, updateProjectDescription } from '../../lib/mcp/actions';
 import { handleMcp } from '../../lib/mcp/server';
+
+
+async function makeOrganization() {
+  const id = randomUUID();
+  await db.prepare("INSERT INTO owned_organizations (id,name,slug) VALUES (?, 'MCP fixture', ?)").run(id, id);
+  return id;
+}
 
 describe('read-only MCP credentials', () => {
   test('checks live grant rows, hashes credentials, expires and revokes without a restart', async () => {
@@ -106,7 +114,7 @@ describe('read-only MCP reporting', () => {
 
 describe('MCP write scope', () => {
   test('the separate write switch hides all write tools even from write credentials', async () => {
-    const g = await createCredential({ label: 'Writer hidden', projectIds: [], days: 1, canCreateProjects: true, canEditProjects: true });
+    const g = await createCredential({ label: 'Writer hidden', projectIds: [], days: 1, canCreateProjects: true, canEditProjects: true, createOrganizationId: await makeOrganization() });
     const previous = process.env.MM_MCP_ENABLED;
     const writes = process.env.MM_MCP_WRITE_ENABLED;
     try {
@@ -137,7 +145,9 @@ describe('MCP write scope', () => {
 
   test('creation atomically grants only the new project and retries are safe', async () => {
     const existing = await makeProject();
-    const writer = await createCredential({ label: 'Creator', projectIds: [], days: 1, canCreateProjects: true });
+    const createOrganizationId = await makeOrganization();
+    await expect(createCredential({ label: 'Unscoped', projectIds: [], days: 1, canCreateProjects: true })).rejects.toThrow('destination organization');
+    const writer = await createCredential({ label: 'Creator', projectIds: [], days: 1, canCreateProjects: true, createOrganizationId });
     const input = { name: 'Scoped fixture', domain: 'scoped.example', description: '', requestKey: 'seed-key-1' };
     expect((await authenticate('Bearer ' + writer.token))?.projectIds).toEqual([]);
     const results = await Promise.all([createProject(writer.id, input), createProject(writer.id, input)]);
@@ -146,8 +156,8 @@ describe('MCP write scope', () => {
     expect(results.map(r => r.project.id)).toEqual([created.project.id, created.project.id]);
     expect((await authenticate('Bearer ' + writer.token))?.projectIds).toEqual([created.project.id]);
     expect(created.project.id).not.toBe(existing);
-    expect(await db.prepare('SELECT schedule, alerts FROM projects WHERE id=?').get(created.project.id))
-      .toEqual({ schedule: '{}', alerts: '{}' });
+    expect(await db.prepare('SELECT schedule, alerts, owned_organization_id FROM projects WHERE id=?').get(created.project.id))
+      .toEqual({ schedule: '{}', alerts: '{}', owned_organization_id: createOrganizationId });
     await expect(createProject(writer.id, { ...input, name: 'Different' })).rejects.toThrow('different');
     await expect(addDraftQuestion(writer.id, { projectId: created.project.id, text: 'A' })).rejects.toThrow('cannot');
     await db.prepare('DELETE FROM projects WHERE id=?').run(created.project.id);

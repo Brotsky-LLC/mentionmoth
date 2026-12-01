@@ -82,7 +82,7 @@ store immediately. It is shown once and only its hash is kept in the database.
 npm run mcp:credential -- projects
 npm run mcp:credential -- create claude-code 1,2 30
 # Optional: isolated writer, with no access to existing projects:
-npm run mcp:credential -- create-writer claude-pilot none create,edit 7
+npm run mcp:credential -- create-writer claude-pilot none create,edit 7 <mentionmoth-org-uuid>
 # Optional: edit only one existing project, without permission to create:
 npm run mcp:credential -- create-writer claude-editor 2 edit 7
 npm run mcp:credential -- list
@@ -453,3 +453,6 @@ Before switching over, explicitly map every existing project and legacy billing
 record to a verified organization. Enforce ownership in app and MCP routes,
 background work, exports, shares, and realtime subscriptions. Verify revocation
 and two-organization isolation before switching billing and enabling invitations.
+
+
+See [Project organization rollout](docs/project-ownership-rollout.md) for assigning historical projects and enforcing ownership in two stages.
