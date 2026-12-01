@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Archive, ArchiveRestore, Copy, Download, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { cn } from '../lib/cn';
-import { api, useApi } from '../lib/api';
+import { ApiError, api, useApi } from '../lib/api';
 import { href } from '../lib/router';
 import { ProjectTransferCard } from '../components/ProjectTransferCard';
-import { orgProjectHref } from '../lib/organizationNavigation';
+import { ProjectLimitNotice } from '../components/ProjectLimitNotice';
+import { projectLimitReached, type ProjectLimit, type ProjectUsage } from '../lib/projectPlan';
+import { orgProjectHref, type OrganizationRole } from '../lib/organizationNavigation';
 import { fmtDate, money } from '../lib/format';
 import { useApp } from '../lib/app';
 import { describe as describeSchedule, HOUR_STEPS, isActive, upcoming, type Schedule } from '../lib/schedule';
@@ -22,9 +24,19 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => void }) {
   const { data } = useApi<any>(`/projects/${id}/summary?persona=`);
   const [v, setV] = useState<any>(null);
+  const [templateLimit, setTemplateLimit] = useState<ProjectLimit>();
   const { busy, run } = useAction();
   const { reloadProjects, canViewProviderCosts, projectOrganization, transferDestinations } = useApp();
   const fileRef = useRef<HTMLInputElement>(null);
+  const templateUsage = templateLimit?.organizationSlug === projectOrganization?.slug && templateLimit ? templateLimit : projectOrganization?.usage;
+  const templatesBlocked = projectLimitReached(templateUsage);
+  async function templateAction(path: string, body: unknown) {
+    try { return await api(path, { body }); }
+    catch (error) {
+      if (error instanceof ApiError && error.projectLimit) setTemplateLimit(error.projectLimit);
+      throw error;
+    }
+  }
   useEffect(() => {
     if (!data) return;
     const p = data.project;
@@ -128,18 +140,20 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
 
       <DangerZone id={id} name={v.name} archivedAt={data?.project?.archived_at || null} onChanged={() => { onSaved(); reloadProjects(); }} />
 
+      {projectOrganization && templateUsage && templatesBlocked &&
+        <ProjectLimitNotice className="xl:col-span-2" organizationSlug={projectOrganization.slug} usage={templateUsage} role={projectOrganization.role} />}
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-2xl border bg-card/95 p-3 shadow-sm backdrop-blur xl:col-span-2">
         <Button variant="primary" onClick={save} loading={busy === 'save'}>Save settings</Button>
         <span className="mx-2 h-5 w-px bg-border" />
-        <Button icon={<Copy className="size-4" />} loading={busy === 'dup'} onClick={() => { const name = prompt('Name for the copy', `${v.name} (copy)`); if (name) run('dup', () => api<any>(`/projects/${id}/duplicate`, { body: { name } }), 'Project duplicated').then((p) => { if (p) { reloadProjects(); location.hash = href('p', p.id, 'settings'); } }); }}>Duplicate as template</Button>
+        <Button icon={<Copy className="size-4" />} disabled={templatesBlocked} loading={busy === 'dup'} onClick={() => { const name = prompt('Name for the copy', `${v.name} (copy)`); if (name) run('dup', () => templateAction(`/projects/${id}/duplicate`, { name }), 'Project duplicated').then((p) => { if (p) { reloadProjects(); location.hash = href('p', p.id, 'settings'); } }); }}>Duplicate as template</Button>
         <LinkButton href={`/api/projects/${id}/export.json`}><Download className="size-4" /> Export project</LinkButton>
-        <Button icon={<Upload className="size-4" />} onClick={() => fileRef.current?.click()}>Import project</Button>
+        <Button icon={<Upload className="size-4" />} disabled={templatesBlocked} onClick={() => fileRef.current?.click()}>Import project</Button>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={async (e) => {
           const f = e.target.files?.[0]; e.target.value = '';
           if (!f) return;
           const p = await run('imp', async () => {
             const exported = JSON.parse(await f.text());
-            return api<any>('/projects/import', { body: { ...exported, sourceProjectId: id } });
+            return templateAction('/projects/import', { ...exported, sourceProjectId: id });
           }, 'Project imported');
           if (p) { reloadProjects(); location.hash = href('p', p.id); }
         }} />
@@ -238,7 +252,7 @@ type ProjectSuggestion = {
   competitors: { name: string; terms?: string[] }[]; facts: string[];
   source: string | null; fetch_error: string | null;
 };
-type ProjectOrganization = { id: string; name: string; slug?: string };
+type ProjectOrganization = { id: string; name: string; slug?: string; role?: OrganizationRole; usage?: ProjectUsage };
 const EMPTY: NewProject = { name: '', description: '', target_domain: '', brand: '', comps: '', facts: '' };
 export const competitorsText = (cs: { name: string; terms?: string[] }[]) => cs.map((c) => (c.terms?.length ? `${c.name}: ${c.terms.join(', ')}` : c.name)).join('\n');
 
@@ -283,12 +297,15 @@ export function NewProjectModal({ open, onClose, onCreated, initialOrgSlug }: { 
   const [filled, setFilled] = useState<Pick<ProjectSuggestion, 'source' | 'fetch_error'> | null>(null);
   const [fillError, setFillError] = useState('');
   const [createError, setCreateError] = useState('');
+  const [blocked, setBlocked] = useState<ProjectLimit>();
+  const usage = blocked?.organizationSlug === organization?.slug && blocked ? blocked : organization?.usage;
+  const atLimit = projectLimitReached(usage);
   const [busy, setBusy] = useState<'' | 'create' | 'fill'>('');
   const domain = projectDomain(draft.target_domain);
   const name = draft.name.trim();
   const brandTerms = [...new Set(draft.brand.split(',').map(v => v.trim()).filter(Boolean))];
   const competitors = parseCompetitors(draft.comps).filter(c => c.name);
-  const close = () => { if (!pending.current) onClose(); };
+  const close = () => { if (!pending.current) { setBlocked(undefined); onClose(); } };
 
   function change(field: NewProjectField, value: string) {
     edited.current.add(field);
@@ -302,7 +319,7 @@ export function NewProjectModal({ open, onClose, onCreated, initialOrgSlug }: { 
   }
 
   async function fill() {
-    if (!draft.target_domain.trim() || pending.current) return;
+    if (!draft.target_domain.trim() || pending.current || atLimit) return;
     if (!domain) {
       setFillError("That doesn't look like a domain. Enter a website like yourcompany.com, or leave it blank and continue manually.");
       return;
@@ -334,7 +351,7 @@ export function NewProjectModal({ open, onClose, onCreated, initialOrgSlug }: { 
   }
 
   async function create() {
-    if (!name || !organization || domain === null || orgs.loading || orgs.error || pending.current) return;
+    if (!name || !organization || atLimit || domain === null || orgs.loading || orgs.error || pending.current) return;
     pending.current = true;
     setBusy('create');
     setCreateError('');
@@ -353,7 +370,10 @@ export function NewProjectModal({ open, onClose, onCreated, initialOrgSlug }: { 
       if (organization.slug) window.location.assign(orgProjectHref(organization.slug, project.id, 'questions'));
       else location.hash = href('p', project.id, 'questions');
     } catch (error) {
-      setCreateError(error instanceof Error ? error.message : 'Could not create the project. Try again.');
+      if (error instanceof ApiError && error.projectLimit) {
+        setBlocked(error.projectLimit);
+        void orgs.reload(true);
+      } else setCreateError(error instanceof Error ? error.message : 'Could not create the project. Try again.');
     } finally {
       pending.current = false;
       setBusy('');
@@ -361,12 +381,12 @@ export function NewProjectModal({ open, onClose, onCreated, initialOrgSlug }: { 
   }
 
   return (
-    <Modal open={open} onClose={close} title="New project" footer={<><Button type="button" onClick={close} disabled={!!busy}>Cancel</Button><Button type="button" variant="primary" onClick={create} loading={busy === 'create'} disabled={!name || !organization || domain === null || !!orgs.error || orgs.loading || !!busy}>Create</Button></>}>
+    <Modal open={open} onClose={close} title="New project" footer={<><Button type="button" onClick={close} disabled={!!busy}>Cancel</Button><Button type="button" variant="primary" onClick={create} loading={busy === 'create'} disabled={!name || !organization || atLimit || domain === null || !!orgs.error || orgs.loading || !!busy}>Create</Button></>}>
       <p className="mb-4 text-sm text-muted-foreground">Start with your website, or enter your project details manually. You’ll add questions and choose when to run after creating the project.</p>
       <Field label="Your domain" hint="optional">
         <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void fill(); }}>
           <Input className="min-w-0 flex-1" value={draft.target_domain} onChange={(e) => change('target_domain', e.target.value)} placeholder="yourcompany.com" aria-label="Your domain" aria-describedby="new-project-domain-help" aria-invalid={domain === null} autoFocus />
-          <Button type="submit" variant="ai" icon={<Sparkles className="size-4" />} loading={busy === 'fill'} disabled={!draft.target_domain.trim() || !!busy}>Auto-fill</Button>
+          <Button type="submit" variant="ai" icon={<Sparkles className="size-4" />} loading={busy === 'fill'} disabled={!draft.target_domain.trim() || atLimit || !!busy}>Auto-fill</Button>
         </form>
         <p id="new-project-domain-help" className="mt-2 text-xs text-muted-foreground">Enter a website address for the brand you want to track. Optional AI Auto-fill drafts suggestions from public website information.</p>
       </Field>
@@ -385,12 +405,13 @@ export function NewProjectModal({ open, onClose, onCreated, initialOrgSlug }: { 
               ? <p className="rounded-lg border bg-muted/25 px-3 py-2 text-sm">This project will be created in <strong>{organization.name}</strong>.</p>
               : <p role="alert" className="text-sm text-destructive">You no longer have access to create a project in this organization. <a href="/app">View all organizations</a></p>)
             : !organizations.length ? <p className="text-sm text-muted-foreground">Join a MentionMoth organization before creating a project. <a href="/app/organizations">Your organizations</a></p>
-              : <select aria-label="Project organization" value={organization?.id ?? ''} onChange={(event) => { setOrganizationId(event.target.value); setCreateError(''); }}
+              : <select aria-label="Project organization" value={organization?.id ?? ''} onChange={(event) => { setOrganizationId(event.target.value); setBlocked(undefined); setCreateError(''); }}
                 className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
                 <option value="" disabled>Choose an organization</option>
                 {organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}
               </select>}
       </Field>
+      {atLimit && usage && organization?.slug && <ProjectLimitNotice className="mb-4" usage={usage} organizationSlug={organization.slug} role={organization.role} />}
       <Field label="Name" hint="required"><Input value={draft.name} onChange={(e) => change('name', e.target.value)} placeholder="Your brand or product" aria-label="Name" /></Field>
       <Field label="Description" hint="optional"><Input value={draft.description} onChange={(e) => change('description', e.target.value)} aria-label="Description" /></Field>
       <Field label="Brand terms" hint="comma-separated; defaults to the name"><Input value={draft.brand} onChange={(e) => change('brand', e.target.value)} placeholder="Your brand, yourcompany.com" aria-label="Brand terms" /></Field>

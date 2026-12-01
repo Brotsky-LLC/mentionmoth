@@ -13,7 +13,7 @@ export type ProjectLite = { id: string; name: string; target_domain?: string; qu
 export const AppCtx = createContext<{
   canViewProviderCosts: boolean;
   /** The organization this screen is scoped to (?org=slug), when there is one. */
-  organization?: { name: string; slug: string };
+  organization?: SidebarOrganization;
   status: Status | null;
   projects: ProjectLite[];
   projectOrganization?: SidebarOrganization;

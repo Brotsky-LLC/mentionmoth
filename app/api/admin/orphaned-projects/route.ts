@@ -1,6 +1,7 @@
 import { auth } from '@clerk/nextjs/server';
 import { currentAccess } from '../../../../lib/currentAccess';
 import { assertAdmin, BillingAdminError } from '../../../../lib/orgBilling';
+import { ProjectCapacityError } from '../../../../lib/projectPlan';
 import { assignOrphanedProjects, listOrphanedProjects } from '../../../../lib/projectOwnership';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +11,7 @@ async function respond(fn: () => Promise<unknown>) {
   try {
     return json(await fn());
   } catch (error) {
+    if (error instanceof ProjectCapacityError) return json({ error: error.message, projectLimit: error.projectLimit }, error.status);
     if (error instanceof BillingAdminError) return json({ error: error.message }, error.status);
     return json({ error: 'Could not manage unassigned projects.' }, 500);
   }

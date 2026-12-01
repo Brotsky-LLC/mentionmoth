@@ -1,5 +1,7 @@
+import type { ProjectUsage } from './projectPlan';
+
 export type OrganizationRole = 'owner' | 'admin' | 'member';
-export type SidebarOrganization = { name: string; slug: string; role?: OrganizationRole };
+export type SidebarOrganization = { name: string; slug: string; role?: OrganizationRole; usage?: ProjectUsage };
 export const organizationsHref = (slug?: string) => '/app/organizations' + (slug ? '?' + new URLSearchParams({ org: slug }) : '');
 export const orgAppHref = (slug: string, ...parts: string[]) => '/app?' + new URLSearchParams({ org: slug }) + (parts.length ? '#/' + parts.map(encodeURIComponent).join('/') : '');
 export const orgProjectHref = (slug: string, id: string, ...parts: string[]) => orgAppHref(slug, 'p', id, ...parts);

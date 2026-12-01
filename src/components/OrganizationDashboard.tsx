@@ -10,8 +10,10 @@ import { organizationSetup, organizationTotals, projectStage, type HomeProject }
 import { Sparkline } from './charts';
 import { ProjectIcon } from './ProjectIcon';
 import { OnboardingTeam } from './OnboardingTeam';
+import { ProjectLimitNotice } from './ProjectLimitNotice';
+import { projectLimitReached, type ProjectUsage } from '../lib/projectPlan';
 
-type Org = { name: string; slug: string; role: OrganizationRole };
+type Org = { name: string; slug: string; role: OrganizationRole; usage?: ProjectUsage };
 
 // Solid tint: the step grids draw their dividers with a bg-border gap, so a translucent fill would turn grey.
 export const currentBg = 'bg-[color-mix(in_oklab,var(--color-primary)_7%,var(--color-card))]';
@@ -51,6 +53,7 @@ export function OrganizationDashboard({ organization, projects, verified, tracke
   const [query, setQuery] = useState('');
   const visible = filterOrganizationProjects(active, query) as HomeProject[];
   const newProject = orgAppHref(organization.slug, 'new');
+  const atLimit = projectLimitReached(organization.usage);
 
   return <div className="min-w-0 space-y-6">
     <header className="flex flex-wrap items-start justify-between gap-4">
@@ -65,12 +68,14 @@ export function OrganizationDashboard({ organization, projects, verified, tracke
       <div className="flex flex-wrap gap-2">
         {verified && <a href="#team" className="inline-flex h-9 items-center gap-1.5 rounded-lg border bg-background px-3 text-sm font-medium no-underline hover:bg-accent">
           <UserPlus aria-hidden="true" className="size-4" /> Invite teammates</a>}
-        {trackerAccess && <a href={newProject} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground no-underline hover:bg-primary/90">
+        {trackerAccess && !atLimit && <a href={newProject} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground no-underline hover:bg-primary/90">
           <Plus aria-hidden="true" className="size-4" /> {active.length ? 'New project' : 'Create your first project'}</a>}
       </div>
     </header>
 
-    {trackerAccess && loaded && !setup.complete && <SetupGuide setup={setup} />}
+    {trackerAccess && organization.usage && atLimit && <ProjectLimitNotice organizationSlug={organization.slug} usage={organization.usage} role={organization.role} />}
+
+    {trackerAccess && loaded && (!atLimit || !!active.length) && !setup.complete && <SetupGuide setup={setup} />}
 
     {trackerAccess && setup.complete && <section aria-label="Organization summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Stat label="Active projects" value={String(totals.active)} sub={`${totals.measured} with answers`} />
@@ -90,7 +95,7 @@ export function OrganizationDashboard({ organization, projects, verified, tracke
       </div>
       {active.length === 0 ? <div className="rounded-2xl border border-dashed bg-card p-5 text-sm text-muted-foreground">
         {archived.length ? 'Every project in this organization is archived.' : 'No projects are assigned to this organization yet. Start with a brand or website you want to track.'}
-        {trackerAccess && <a href={newProject} className="ms-1 font-medium text-primary underline underline-offset-4">Create a project</a>}
+        {trackerAccess && !atLimit && <a href={newProject} className="ms-1 font-medium text-primary underline underline-offset-4">Create a project</a>}
       </div> : <ul aria-label="Organization projects" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3.5">
         {visible.map((p) => <ProjectCard key={p.id} slug={organization.slug} project={p} trackerAccess={trackerAccess} stats={stats.has(p.id)} />)}
         {visible.length === 0 && <li role="status" className="text-sm text-muted-foreground">No projects match your search.</li>}
