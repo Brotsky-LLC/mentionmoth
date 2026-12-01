@@ -40,6 +40,10 @@ test('live checkout is owner-only, free-plan-only, and never sells Agency', () =
   expect(liveCheckoutChoices({ enabled: false, canManage: true })).toEqual([]);
   expect(liveCheckoutChoices({ enabled: true, canManage: false })).toEqual([]);
   expect(liveCheckoutChoices({ enabled: true, canManage: true }, 'starter')).toEqual([]);
+  // A current Stripe subscription is managed in the portal; an ended one can subscribe again.
+  const sub = (status: string) => ({ enabled: true, canManage: true, subscription: { plan: 'starter' as const, status, cancelAtPeriodEnd: false } });
+  expect(liveCheckoutChoices(sub('past_due'), 'free')).toEqual([]);
+  expect(liveCheckoutChoices(sub('canceled'), 'free')).toEqual(['starter', 'team']);
   expect(liveCheckoutChoices({ enabled: true, canManage: true }, 'free')).toEqual(['starter', 'team']);
   const actions = planCardActions({ mode: 'live', choices: ['starter', 'team'], currentPlan: 'free', canManage: true });
   expect(actions.starter).toEqual({ kind: 'checkout', plan: 'starter', label: 'Subscribe to Starter' });
