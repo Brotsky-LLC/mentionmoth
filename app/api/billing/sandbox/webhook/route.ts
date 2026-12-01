@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { SandboxBillingError, config, provider, verifiedEvent, handleEvent } from '../../../../../lib/stripeSandbox';
+import { SandboxBillingError, webhookConfig, provider, verifiedEvent, handleRoutedEvent } from '../../../../../lib/stripeSandbox';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -8,7 +8,7 @@ const json = (data: unknown, status = 200) => Response.json(data, { status, head
 const maxBytes = 512 * 1024;
 
 export async function POST(req: Request) {
-  const cfg = config();
+  const cfg = webhookConfig();
   if (!cfg) return json({ error: 'Not available.' }, 404);
   const signature = req.headers.get('stripe-signature');
   if (!signature || signature.length > 2048 || !req.body) return json({ error: 'Missing or invalid Stripe signature.' }, 400);
@@ -32,8 +32,8 @@ export async function POST(req: Request) {
     reader.releaseLock();
   }
   try {
-    const stripe = provider(cfg);
-    await handleEvent(stripe, cfg, await verifiedEvent(stripe, cfg, Buffer.concat(chunks), signature));
+    const stripe = provider(cfg.carrier);
+    await handleRoutedEvent(stripe, cfg, await verifiedEvent(stripe, cfg.carrier, Buffer.concat(chunks), signature));
     return json({ received: true });
   } catch (e: unknown) {
     const code = e instanceof SandboxBillingError ? e.status : 503;
