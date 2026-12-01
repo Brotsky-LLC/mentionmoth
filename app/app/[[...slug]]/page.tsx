@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
 import { OrganizationSwitcher, SignOutButton } from '@clerk/nextjs';
+import { auth } from '@clerk/nextjs/server';
+import { listUserOrganizations, listOrganizationProjects } from '../../../lib/organizationMembership';
+import { notFound } from 'next/navigation';
+import { OrganizationDirectory, type OrgMembership } from '../../../src/components/OrganizationDirectory';
 import { currentAccess } from '../../../lib/currentAccess';
 import { configuredOrg } from '../../../lib/freeQuota';
 import { AuthShell } from '../../_auth';
@@ -10,7 +14,7 @@ import { DeployUpdateNotifier } from '../../../src/components/DeployUpdateNotifi
 export const metadata: Metadata = { title: 'App', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-export default async function AppPage() {
+export default async function AppPage({ searchParams }: { searchParams: Promise<{ org?: string | string[] }> }) {
   const access = await currentAccess();
   if (!access.ok) {
     return (
@@ -28,8 +32,16 @@ export default async function AppPage() {
       </AuthShell>
     );
   }
+  const userId = access.local ? null : (await auth()).userId;
+  const organizations: OrgMembership[] | undefined = access.local ? undefined : await listUserOrganizations(userId);
+  const requested = (await searchParams).org;
+  const current = organizations?.find((org) => org.slug === requested);
+  if (organizations && requested !== undefined && !current) notFound();
+  const scope = current && userId ? { slug: current.slug, projects: await listOrganizationProjects(userId, current.slug) } : undefined;
+  const organizationHome = organizations && <OrganizationDirectory organizations={organizations} active={current} projects={scope?.projects ?? []}
+    verified={!!userId} trackerAccess backLink={!!current} />;
   return <>
-    <AppMount admin={access.admin} />
+    <AppMount admin={access.admin} organizations={organizations} scope={scope} organizationHome={organizationHome} />
     <DeployUpdateNotifier loadedVersion={getAppVersion()} />
   </>;
 }

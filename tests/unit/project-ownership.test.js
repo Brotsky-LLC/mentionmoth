@@ -61,7 +61,7 @@ test('web create, duplicate and import require authorized organization ownership
   const orphan = await project();
   const ctx = { admin: false, projectUserId: async () => actor, localProjectAccess: false };
   const call = (path, body) => dispatch(new Request('https://fixture.example/api/' + path, body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }), ctx);
-  expect(await (await call('project-organizations')).json()).toEqual([{ id: own, name: 'Test organization' }]);
+  expect(await (await call('project-organizations')).json()).toEqual([{ id: own, name: 'Test organization', slug: own }]);
   expect((await call('projects', { name: 'Missing organization' })).status).toBe(400);
   expect((await call('projects', { name: 'Wrong organization', organizationId: other })).status).toBe(403);
   expect((await call(`projects/${there}/duplicate`, {})).status).toBe(403);
