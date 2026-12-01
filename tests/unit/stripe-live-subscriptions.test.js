@@ -1,15 +1,15 @@
 const { randomUUID } = require('node:crypto');
 const { afterAll, beforeAll, expect, test } = require('bun:test');
 const { db } = require('./helpers');
-const { checkoutMarker, liveAccount, liveCheckoutOpen, liveConfiguration, livePlans } = require('../../lib/stripeLiveOrgConfig');
+const { checkoutMarker, liveAccount, liveConfiguration, livePlans } = require('../../lib/stripeLiveOrgConfig');
 const { startLiveOrganizationCheckout } = require('../../lib/stripeLiveOrgCheckout');
 const live = require('../../lib/stripeLiveSubscriptions');
 
 const orgId = randomUUID();
 const owner = { status: 200, userId: 'user_LiveSubscriptionOwner' };
-const cfg = liveConfiguration({ MM_STRIPE_LIVE_SUBSCRIPTIONS: 'true', MM_STRIPE_LIVE_AEGIS_ORG_ID: orgId,
-  STRIPE_LIVE_SECRET_KEY: 'rk_live_fixture_only', STRIPE_LIVE_WEBHOOK_SECRET: 'whsec_fixture_only',
-  STRIPE_LIVE_PORTAL_CONFIG_ID: 'bpc_LiveFixture', VERCEL_ENV: 'production' });
+// Only the two Stripe secrets are configured: org, portal and checkout switch are hardcoded.
+const cfg = liveConfiguration({ STRIPE_LIVE_SECRET_KEY: 'rk_live_fixture_only', STRIPE_LIVE_WEBHOOK_SECRET: 'whsec_fixture_only',
+  VERCEL_ENV: 'production' });
 const start = 1796083200;
 
 function priceFixture(plan) {
@@ -48,8 +48,12 @@ function fakeStripe() {
     subscriptions: { retrieve: async (id) => clone(subs.get(id)) },
     invoices: { retrieve: async (id) => clone(invoices.get(id)) },
     billingPortal: {
-      configurations: { retrieve: async (id) => ({ id, active: true, livemode: true, features: { customer_update: { enabled: false },
-        subscription_update: { enabled: true, products: [{ product: 'prod_X', prices: [livePlans.starter.price, livePlans.team.price] }] } } }) },
+      // The account's default portal configuration is used; no configuration ID is deployed.
+      configurations: { list: async (params) => {
+        expect(params).toEqual({ is_default: true, active: true, limit: 1 });
+        return { data: [{ id: 'bpc_DefaultLive', is_default: true, active: true, livemode: true, features: { customer_update: { enabled: false },
+          subscription_update: { enabled: true, products: [{ product: 'prod_X', prices: [livePlans.starter.price, livePlans.team.price] }] } } }] };
+      } },
       sessions: { create: async (p) => { portals.push(p); return { customer: p.customer, livemode: true, url: 'https://billing.stripe.com/p/session/live_fixture' }; } },
     },
     complete(sessionId, status = 'active') {
@@ -80,7 +84,6 @@ const args = (stripe, p = 'starter') => ({ session: owner, slug: 'aegis', plan: 
 
 beforeAll(async () => {
   await db.prepare('INSERT INTO owned_organizations(id,name,slug) VALUES (?,?,?)').run(orgId, 'AEGIS fixture', 'aegis');
-  await db.prepare("INSERT INTO org_billing_modes (org_id,mode,updated_by) VALUES (?,'live','fixture')").run(orgId);
   await db.prepare("INSERT INTO owned_organization_members (organization_id,auth_user_id,role) VALUES (?,?,'owner')").run(orgId, owner.userId);
 });
 afterAll(async () => {
@@ -179,14 +182,9 @@ test('a plan an admin set by hand is never lowered by Stripe', async () => {
 test('ignores subscriptions from other flows and only allows portal plan changes between MentionMoth prices', async () => {
   expect(await live.applyLiveSubscription({ id: 'sub_Other', livemode: true, metadata: { mm_flow: 'other' } })).toBe(false);
   expect(await live.applyLiveSubscription({ id: 'sub_Test', livemode: false, metadata: { mm_flow: checkoutMarker } })).toBe(false);
-  const p = (update) => ({ id: cfg.portal, active: true, livemode: true, features: { customer_update: { enabled: false }, subscription_update: update } });
-  expect(live.portalConfigurationAllowed(p({ enabled: false }), cfg)).toBe(true);
-  expect(live.portalConfigurationAllowed(p({ enabled: true, products: [{ prices: [livePlans.agency.price] }] }), cfg)).toBe(false);
-  expect(live.portalConfigurationAllowed({ ...p({ enabled: false }), livemode: false }, cfg)).toBe(false);
-});
-
-test('new live checkouts open only when the production switch is set', () => {
-  expect(liveCheckoutOpen({})).toBe(false);
-  expect(liveCheckoutOpen({ MM_STRIPE_LIVE_CHECKOUT_OPEN: '1' })).toBe(false);
-  expect(liveCheckoutOpen({ MM_STRIPE_LIVE_CHECKOUT_OPEN: 'true' })).toBe(true);
+  const p = (update) => ({ id: 'bpc_DefaultLive', active: true, livemode: true, features: { customer_update: { enabled: false }, subscription_update: update } });
+  expect(live.portalConfigurationAllowed(p({ enabled: false }))).toBe(true);
+  expect(live.portalConfigurationAllowed(p({ enabled: true, products: [{ prices: [livePlans.agency.price] }] }))).toBe(false);
+  expect(live.portalConfigurationAllowed({ ...p({ enabled: false }), livemode: false })).toBe(false);
+  expect(live.portalConfigurationAllowed(null)).toBe(false);
 });

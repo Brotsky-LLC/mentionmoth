@@ -336,8 +336,9 @@ secret is available. Do not reuse the sandbox signing secret. Until configured,
 the live route returns 404. It rejects invalid signatures, test-mode events, and
 other accounts, and acknowledges event types it doesn't act on. Every verified
 event gets a receipt (ID, type, timestamp). With only the signing secret set, that
-is all it does. Once `MM_STRIPE_LIVE_SUBSCRIPTIONS`, `MM_STRIPE_LIVE_AEGIS_ORG_ID`
-and `STRIPE_LIVE_SECRET_KEY` are also set, it re-reads each Checkout session,
+is all it does. Once `STRIPE_LIVE_SECRET_KEY` is also set (Production only;
+no other live settings exist, and the pilot organization is found by its
+hardcoded `aegis` slug), it re-reads each Checkout session,
 subscription and invoice from Stripe and: closes expired or completed checkouts,
 records the subscription's plan and status, raises the organization's project plan
 while the subscription is active, trialing or past due, returns it to Free when a
@@ -345,8 +346,9 @@ subscription Stripe granted ends (a plan an admin set by hand is never lowered),
 and records the monthly credit grant for each paid create/renewal invoice. Stripe
 calls happen outside database transactions; every step is idempotent, so retries
 are safe. The live restricted key needs Checkout Sessions write, and Prices,
-Products, Subscriptions, Invoices and Account read; add Customer Portal
-configuration read and session write when `STRIPE_LIVE_PORTAL_CONFIG_ID` is set.
+Products, Subscriptions, Invoices and Account read, plus Customer Portal
+configuration read and session write. The portal uses the live account's default
+portal configuration, whose plan changes may only offer the Starter and Team prices.
 
 Live price IDs are versioned in `lib/stripeLiveOrgConfig.js` (Starter USD $39
 monthly, Team USD $99 monthly). Checkout also requires each live Product to carry
