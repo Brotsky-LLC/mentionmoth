@@ -1,5 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { Button } from './ui';
+import { useApp } from '../lib/app';
 
 interface Observation {
   status: string;
@@ -21,7 +22,9 @@ export function questionEvidence(question: string, rows: Observation[]) {
 export function BlabadooHandoff({ projectId, question, history }: {
   projectId: string; question: { id: string; text: string }; history: Observation[];
 }) {
+  const { projectOrganization } = useApp();
   return <form method="post" action="https://www.blabadoo.com/integrations/mentionmoth/receive" target="_blank" rel="noopener">
+    {projectOrganization && <input type="hidden" name="organization" value={projectOrganization.slug} />}
     <input type="hidden" name="project" value={projectId} />
     <input type="hidden" name="question" value={question.id} />
     <input type="hidden" name="title" value={question.text.slice(0, 240)} />
