@@ -1,13 +1,19 @@
 import Link from 'next/link';
-import { ArrowLeft, Building2, ChevronRight } from 'lucide-react';
-import { organizationsHref, orgAppHref, orgProjectHref, type OrganizationRole, type SidebarOrganization, type SidebarProject } from '../lib/organizationNavigation';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { organizationsHref, type OrganizationRole, type SidebarOrganization, type SidebarProject } from '../lib/organizationNavigation';
 
 import { OnboardingCreateOrganization } from './OnboardingCreateOrganization';
-import { OnboardingTeam } from './OnboardingTeam';
-import { ProjectIcon } from './ProjectIcon';
+import { OrganizationDashboard, OrganizationMark, currentBg } from './OrganizationDashboard';
+import { Mote } from './mote/Mote';
 
-export type OrgMembership = SidebarOrganization & { role: OrganizationRole };
+export type OrgMembership = SidebarOrganization & { role: OrganizationRole; projectCount?: number };
 export type DirectoryProject = SidebarProject;
+
+const journey = [
+  ['Organization', 'A home for your team’s brands and reports.'],
+  ['Project', 'The brand or website AI should recommend.'],
+  ['First report', 'Ask a few buyer questions across models.'],
+] as const;
 
 export function OrganizationDirectory({ organizations, active, projects, verified, trackerAccess, backLink = false }: {
   organizations: OrgMembership[];
@@ -17,59 +23,52 @@ export function OrganizationDirectory({ organizations, active, projects, verifie
   trackerAccess: boolean;
   backLink?: boolean;
 }) {
-  return <section className={active ? "mx-auto max-w-6xl" : "mx-auto max-w-4xl"}>
-    {backLink && <Link href='/app' className="mb-4 inline-flex items-center gap-2 text-sm no-underline hover:underline">
-      <ArrowLeft className="size-4" aria-hidden="true" /> {active ? 'All organizations' : 'Back to app'}
+  if (active) return <section className="mx-auto max-w-6xl">
+    {backLink && <nav aria-label="Breadcrumb" className="mb-3 text-sm">
+      <Link href="/app" className="inline-flex items-center gap-1.5 text-muted-foreground no-underline hover:text-foreground hover:underline">
+        <ArrowLeft className="size-4" aria-hidden="true" /> All organizations
+      </Link>
+    </nav>}
+    <OrganizationDashboard organization={active} projects={projects} verified={verified} trackerAccess={trackerAccess} />
+  </section>;
+
+  const first = verified && trackerAccess && organizations.length === 0;
+  return <section className="mx-auto max-w-4xl">
+    {backLink && !verified && <Link href='/app' className="mb-4 inline-flex items-center gap-2 text-sm no-underline hover:underline">
+      <ArrowLeft className="size-4" aria-hidden="true" /> Back to app
     </Link>}
-    {!active ? <>
-      <h1 className="text-2xl font-semibold">Your organizations</h1>
-      {verified && <p className="mt-2 text-sm text-muted-foreground">An organization is where your team keeps related brands, projects, and reports together.</p>}
-      {!verified ? <p className="mt-4 text-sm text-muted-foreground">Sign in with an approved MentionMoth account to see your organizations.</p>
-        : organizations.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">You don’t belong to a MentionMoth organization yet.</p>
-          : <ul className="mt-5 grid gap-3 sm:grid-cols-2">
-            {organizations.map((org) => <li key={org.slug} className="min-w-0">
-              <Link className="flex h-full items-start gap-3 rounded-xl border bg-card p-4 no-underline hover:border-ring"
-                href={organizationsHref(org.slug)}>
-                <Building2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 break-words"><strong className="block">{org.name}</strong>
-                  <span className="text-sm capitalize text-muted-foreground">{org.role}</span></span>
-              </Link>
-            </li>)}
-          </ul>}
-      {verified && trackerAccess && <OnboardingCreateOrganization first={organizations.length === 0} />}
-    </> : <>
-      <h1 className="break-words text-2xl font-semibold">{active.name}</h1>
-      <p className="mt-1 text-sm capitalize text-muted-foreground">Your role: {active.role}</p>
-      <section aria-labelledby="organization-projects-title" className="mt-6 min-w-0">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="organization-projects-title" className="text-lg font-semibold">Projects</h2>
-          {trackerAccess && <Link href={orgAppHref(active.slug, 'new')} className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">
-            {projects.length ? 'New project' : 'Create your first project'}
-          </Link>}
+    <h1 className="font-heading text-2xl font-semibold tracking-tight">Your organizations</h1>
+    {verified && !first && <p className="mt-1 text-sm text-muted-foreground">Pick an organization to see its projects, reports and team.</p>}
+    {!verified ? <p className="mt-4 text-sm text-muted-foreground">Sign in with an approved MentionMoth account to see your organizations.</p>
+      : first ? <div className="mt-5 overflow-hidden rounded-2xl border bg-card" data-testid="first-organization">
+        <div className="flex flex-wrap items-center gap-4 border-b bg-primary/5 p-5">
+          <Mote pose="hello" size={72} motion={['wave', 'blink']} />
+          <div className="min-w-0 flex-1 basis-60">
+            <h2 className="text-lg font-semibold">Welcome to MentionMoth</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Three steps to your first report on how AI assistants talk about your brand. Start by naming your organization.</p>
+          </div>
         </div>
-        {projects.length === 0 ? <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">No projects are assigned to this organization. Start with a brand or website you want to track.</p>
-          : <ul aria-label="Organization projects" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3.5">
-            {projects.map((project) => {
-              const content = <>
-                {trackerAccess && <ProjectIcon project={project} />}
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  <span className="block text-base font-semibold">{project.name}</span>
-                  {project.target_domain && <>{' '}<span className="mt-0.5 block text-sm text-muted-foreground">{project.target_domain}</span></>}
-                  {project.archived_at && <>{' '}<span className="mt-2 inline-block rounded-full border px-2 py-0.5 text-xs text-muted-foreground">Archived</span></>}
-                </span>
-              </>;
-              const surface = "flex h-full min-h-24 items-start gap-3 rounded-2xl border bg-card p-4 text-card-foreground shadow-xs";
-              return <li key={project.id} className="min-w-0">
-                {trackerAccess ? <Link href={orgProjectHref(active.slug, project.id)}
-                  className={surface + " no-underline transition-colors hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"}>
-                  {content}
-                  <ChevronRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted-foreground" />
-                </Link> : <div className={surface}>{content}</div>}
-              </li>;
-            })}
-          </ul>}
-      </section>
-      {verified && <OnboardingTeam organizationSlug={active.slug} />}
-    </>}
+        <ol aria-label="Getting started" className="grid grid-cols-3 gap-px bg-border">
+          {journey.map(([title, detail], i) => <li key={title} className={(i === 0 ? currentBg : 'bg-card') + ' p-4'} aria-current={i === 0 ? 'step' : undefined}>
+            <span className={'mb-2 grid size-7 place-items-center rounded-full border text-xs font-semibold ' + (i === 0 ? 'border-primary bg-primary text-primary-foreground' : 'text-muted-foreground')}>{i + 1}</span>
+            <span className="block text-sm font-medium">{title}</span>
+            <span className="hidden text-xs text-muted-foreground sm:block">{detail}</span>
+          </li>)}
+        </ol>
+        <div className="border-t p-5"><OnboardingCreateOrganization first /></div>
+      </div>
+        : <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+          {organizations.map((org) => <li key={org.slug} className="min-w-0">
+            <Link className="flex h-full items-center gap-3 rounded-2xl border bg-card p-4 no-underline transition-colors hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              href={organizationsHref(org.slug)}>
+              <OrganizationMark name={org.name} />
+              <span className="min-w-0 flex-1 break-words"><strong className="block">{org.name}</strong>
+                <span className="text-sm text-muted-foreground"><span className="capitalize">{org.role}</span>
+                  {org.projectCount !== undefined && <> · {org.projectCount} project{org.projectCount === 1 ? '' : 's'}</>}</span></span>
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            </Link>
+          </li>)}
+        </ul>}
+    {verified && trackerAccess && !first && <OnboardingCreateOrganization />}
   </section>;
 }

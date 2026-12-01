@@ -3,14 +3,15 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { Button, Input } from './ui';
-import { organizationsHref } from '../lib/organizationNavigation';
+import { orgAppHref } from '../lib/organizationNavigation';
 import { nameMax, slugMax, suggestOrganizationSlug, validateOrganizationInput } from '../../lib/onboardingOrganizationInput';
 
 type Feedback = { field: 'name' | 'slug' | null; message: string };
 
 export function OnboardingCreateOrganization({ first = false }: { first?: boolean }) {
   const id = useId();
-  const [open, setOpen] = useState(false);
+  // A first organization skips the toggle: the form is the whole page's job.
+  const [open, setOpen] = useState(first);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [manualSlug, setManualSlug] = useState(false);
@@ -36,7 +37,8 @@ export function OnboardingCreateOrganization({ first = false }: { first?: boolea
       });
       const payload = await result.json().catch(() => ({}));
       if (result.ok && typeof payload.slug === 'string') {
-        window.location.assign(organizationsHref(payload.slug));
+        // Straight on to the first project: the org dashboard opens with the new-project dialog.
+        window.location.assign(orgAppHref(payload.slug, 'new'));
         return;
       }
       setFeedback({
@@ -51,11 +53,12 @@ export function OnboardingCreateOrganization({ first = false }: { first?: boolea
     }
   }
 
-  return <div className="mt-4">
-    <Button variant="primary" type="button" id={id + '-toggle'} aria-expanded={open} aria-controls={id + '-form'}
-      onClick={() => { if (!busy) setOpen(!open); }} disabled={busy} icon={<Plus className="size-4" />}>{buttonText}</Button>
-    {open && <form id={id + '-form'} onSubmit={submit} className="mt-3 max-w-md space-y-3 rounded-lg border bg-card p-4">
-      <p className="text-sm text-muted-foreground">You’ll be the owner. Creating an organization won’t move your projects, invite anyone, or change billing.</p>
+  return <div className={first ? undefined : 'mt-4'}>
+    {!first && <Button variant="primary" type="button" id={id + '-toggle'} aria-expanded={open} aria-controls={id + '-form'}
+      onClick={() => { if (!busy) setOpen(!open); }} disabled={busy} icon={<Plus className="size-4" />}>{buttonText}</Button>}
+    {open && <form id={id + '-form'} aria-label={first ? 'Create your first organization' : 'Create organization'} onSubmit={submit}
+      className={first ? 'max-w-md space-y-3' : 'mt-3 max-w-md space-y-3 rounded-lg border bg-card p-4'}>
+      <p className="text-sm text-muted-foreground">You’ll be the owner. Next you’ll add your first project. Creating an organization won’t move existing projects, invite anyone, or change billing.</p>
       {([
         { field: 'name', label: 'Organization name', value: name, max: nameMax, onChange(next: string) {
           setName(next);
@@ -79,8 +82,8 @@ export function OnboardingCreateOrganization({ first = false }: { first?: boolea
       </div>)}
       {feedback?.field === null && <p role="alert" className="text-sm text-destructive">{feedback.message}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" type="submit" loading={busy} disabled={busy}>Create</Button>
-        <Button type="button" disabled={busy} onClick={() => { setOpen(false); document.getElementById(id + '-toggle')?.focus(); }}>Cancel</Button>
+        <Button variant="primary" type="submit" loading={busy} disabled={busy}>{first ? 'Create organization' : 'Create'}</Button>
+        {!first && <Button type="button" disabled={busy} onClick={() => { setOpen(false); document.getElementById(id + '-toggle')?.focus(); }}>Cancel</Button>}
       </div>
     </form>}
   </div>;

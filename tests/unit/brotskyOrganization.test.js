@@ -35,8 +35,8 @@ test('Brotsky bootstrap verifies identity, previews, copies settings, scopes pro
     expect(applied).toEqual({ ...preview, status: 'applied' });
     org = (await db.prepare('SELECT id FROM owned_organizations WHERE slug=?').get('brotsky-llc')).id;
     expect(await listUserOrganizations(owner)).toEqual([
-      { name: 'Brotsky, LLC', slug: 'brotsky-llc', role: 'owner' },
-      { name: 'Other LLC', slug: 'other-llc', role: 'member' },
+      { name: 'Brotsky, LLC', slug: 'brotsky-llc', role: 'owner', projectCount: expect.any(Number) },
+      { name: 'Other LLC', slug: 'other-llc', role: 'member', projectCount: 1 },
     ]);
     expect(await listOrganizationProjects(owner, 'brotsky-llc')).toContainEqual({ id: legacy, name: 'Legacy Alpha', target_domain: 'example.test', archived_at: null });
     expect(await listOrganizationProjects(otherOwner, 'brotsky-llc')).toEqual([]);
