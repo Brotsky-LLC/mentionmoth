@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SidebarProvider } from '@coss/ui/components/sidebar';
 import { SidebarOrganizations } from '../../src/components/SidebarOrganizations';
-import { filterSidebarOrganizations, organizationInitials, organizationsHref, orgProjectHref } from '../../src/lib/organizationNavigation';
+import { activeOrganizationProjects, filterOrganizationProjects, filterSidebarOrganizations, organizationInitials, organizationsHref, orgProjectHref } from '../../src/lib/organizationNavigation';
 import { OrganizationDirectory } from '../../src/components/OrganizationDirectory';
 
 test('sidebar identifies the current membership and keeps a link for an empty directory', () => {
@@ -72,4 +72,16 @@ test('the project link includes its domain and preserves the directory access ga
   const readOnly = renderToStaticMarkup(<OrganizationDirectory {...props} trackerAccess={false} />);
   expect(readOnly).toContain('brotskydesigns.com');
   expect(readOnly).not.toContain(href);
+});
+
+test('sidebar filters active project names or websites without leaking archived projects', () => {
+  const orbit = { id: 'a', name: 'Orbit', target_domain: 'workspace.example' };
+  const scout = { id: 'b', name: 'Scout' };
+  const archived = { id: 'c', name: 'Archived Orbit', archived_at: '2026-12-01' };
+  const active = activeOrganizationProjects([orbit, scout, archived]);
+  expect(active).toEqual([orbit, scout]);
+  expect(filterOrganizationProjects(active, ' WORKSPACE.Example ')).toEqual([orbit]);
+  expect(filterOrganizationProjects(active, 'scOUT')).toEqual([scout]);
+  expect(filterOrganizationProjects(active, 'archived')).toEqual([]);
+  expect(filterOrganizationProjects(active, '')).toBe(active);
 });

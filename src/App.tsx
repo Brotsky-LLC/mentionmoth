@@ -1,3 +1,4 @@
+import { useRouter } from 'next/navigation';
 import { useLive } from './lib/realtime';
 import { MothMark } from './components/MothLogo';
 import { AccountButton } from './components/AccountButton';
@@ -25,28 +26,32 @@ import { Notifications } from './views/Notifications';
 import { NewProjectModal } from './views/ProjectSettings';
 import { Loading } from './components/ui';
 import { SidebarOrganizations } from './components/SidebarOrganizations';
-import { orgAppHref, orgProjectHref, type SidebarOrganization } from './lib/organizationNavigation';
+import { OrganizationProjectSidebar } from './components/OrganizationProjectSidebar';
+import { organizationsHref, orgAppHref, type SidebarOrganization, type SidebarProject } from './lib/organizationNavigation';
 
 export type AppProps = {
   admin?: boolean;
   organizations?: SidebarOrganization[];
-  directory?: { activeSlug?: string; trackerAccess: boolean; projects: { id: string; name: string }[] };
-  scope?: { slug: string; projects: { id: string; name: string }[] };
+  directory?: { activeSlug?: string; trackerAccess: boolean; projects: SidebarProject[] };
+  scope?: { slug: string; projects: SidebarProject[] };
   organizationHome?: ReactNode;
   children?: ReactNode;
 };
 
 export function App({ admin = false, organizations, directory, scope, organizationHome, children }: AppProps) {
   const route = useRoute();
+  const router = useRouter();
   const trackerAccess = directory?.trackerAccess ?? true;
   const orgNavigation = organizations !== undefined && (!directory || directory.trackerAccess);
   const scopedSlug = directory?.activeSlug ?? scope?.slug;
+  const activeOrganization = organizations?.find(org => org.slug === scopedSlug);
   const scopedProjects = directory?.projects ?? scope?.projects ?? [];
-  const appLink = directory ? '/app' : '';
+  const appLink = scopedSlug ? orgAppHref(scopedSlug) : directory ? '/app' : '';
   const homeLink = orgNavigation ? '/app' : appLink + '#/';
   const status = useApi<Status>(trackerAccess ? '/status' : null);
   const projects = useApi<ProjectLite[]>(trackerAccess && !directory && organizations === undefined ? '/projects' : null);
   const [newOpen, setNewOpen] = useState(false);
+  const reloadProjectNavigation = () => scopedSlug ? router.refresh() : projects.reload(true);
   // Unread alerts and the project list update live; the status poll stays as a slow fallback (it also refreshes key info).
   const liveAlerts = useLive('notifications', null, () => status.reload(true), trackerAccess);
   useLive('projects', null, () => projects.reload(true), trackerAccess && !directory && organizations === undefined);
@@ -59,7 +64,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
   }, [route.path.join('/')]);
   useEffect(() => { const f = () => projects.reload(true); window.addEventListener('mm:projects-changed', f); return () => window.removeEventListener('mm:projects-changed', f); }, []);
   // #/new opens the new-project dialog over the dashboard (used at the end of first-time setup).
-  useEffect(() => { if (!directory && route.path[0] === 'new') { setNewOpen(true); location.replace('#/'); } }, [route.path[0]]);
+  useEffect(() => { if (!directory && route.path[0] === 'new' && (organizations === undefined || activeOrganization)) { setNewOpen(true); location.replace('#/'); } }, [route.path[0], Boolean(activeOrganization), directory, organizations === undefined]);
 
   const [section, id] = directory ? [] : route.path;
   const activeProject = section === 'p' ? id : null;
@@ -83,7 +88,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
     : section ? ({ models: 'Models', settings: 'Settings', plans: 'Plans & usage', feedback: 'Feedback inbox', notifications: 'Alerts' } as Record<string, string>)[section] ?? section : (orgNavigation ? 'Your organizations' : 'All projects');
 
   return (
-    <AppCtx.Provider value={{ canViewProviderCosts, status: status.data, projects: projects.data || [], reloadStatus: () => status.reload(true), reloadProjects: () => projects.reload(true) }}>
+    <AppCtx.Provider value={{ canViewProviderCosts, status: status.data, projects: projects.data || [], reloadStatus: () => status.reload(true), reloadProjects: reloadProjectNavigation }}>
       <SidebarProvider>
         <Sidebar collapsible="icon" className="no-print">
           <SidebarHeader>
@@ -102,26 +107,26 @@ export function App({ admin = false, organizations, directory, scope, organizati
             <SidebarGroup>
               <SidebarMenu>
                 <SidebarMenuItem>
-                  <SidebarMenuButton isActive={!directory && !section} render={<a href={homeLink} />} tooltip={orgNavigation ? "All organizations" : "All projects"}><HomeIcon /><span>{orgNavigation ? "All organizations" : "All projects"}</span></SidebarMenuButton>
+                  <SidebarMenuButton isActive={!directory && !section && !activeOrganization} render={<a href={homeLink} />} tooltip={orgNavigation ? "All organizations" : "All projects"}><HomeIcon /><span>{orgNavigation ? "All organizations" : "All projects"}</span></SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroup>
-            <SidebarGroup>
+            {activeOrganization ? <OrganizationProjectSidebar key={activeOrganization.slug} organization={activeOrganization}
+              projects={scopedProjects} activeProject={activeProject} overview={!!directory || !section}
+              newProjectHref={trackerAccess && directory ? orgAppHref(activeOrganization.slug, 'new') : undefined}
+              onNewProject={trackerAccess && !directory ? () => setNewOpen(true) : undefined}
+            /> : organizations === undefined && <SidebarGroup>
               <SidebarGroupLabel>Projects</SidebarGroupLabel>
-              {trackerAccess && <SidebarGroupAction onClick={() => directory ? window.location.assign(scopedSlug ? orgAppHref(scopedSlug, 'new') : '/app#/new') : setNewOpen(true)} title="New project"><Plus /><span className="sr-only">New project</span></SidebarGroupAction>}
+              {trackerAccess && <SidebarGroupAction onClick={() => setNewOpen(true)} title="New project"><Plus /><span className="sr-only">New project</span></SidebarGroupAction>}
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {organizations !== undefined ? scopedProjects.map((project) => <SidebarMenuItem key={project.id}>
-                    <SidebarMenuButton render={<a href={scopedSlug ? orgProjectHref(scopedSlug, project.id) : '/app' + href('p', project.id)} />} tooltip={project.name}>
-                      <Boxes /><span>{project.name}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>) : <SortableProjects projects={(projects.data || []).filter((p) => !p.archived_at)} active={activeProject}
+                  <SortableProjects projects={(projects.data || []).filter((p) => !p.archived_at)} active={activeProject}
                     onReordered={(order) => { projects.setData((l) => order.map((id) => (l || []).find((p) => p.id === id)!).concat((l || []).filter((p) => p.archived_at))); }}
-                    onSaved={() => projects.reload(true)} />}
-                  {(organizations !== undefined ? scopedProjects.length === 0 : !(projects.data || []).some((p) => !p.archived_at)) && <div className="px-2 py-1 text-muted-foreground text-xs">{organizations !== undefined && !scopedSlug ? "Choose an organization to see its projects." : "No projects yet"}</div>}
+                    onSaved={() => projects.reload(true)} />
+                  {!(projects.data || []).some((p) => !p.archived_at) && <div className="px-2 py-1 text-muted-foreground text-xs">No projects yet</div>}
                 </SidebarMenu>
               </SidebarGroupContent>
-            </SidebarGroup>
+            </SidebarGroup>}
           </SidebarContent>
 
           <SidebarFooter className="pb-24">
@@ -161,13 +166,17 @@ export function App({ admin = false, organizations, directory, scope, organizati
           <header className="no-print sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
             <SidebarTrigger />
             <Separator orientation="vertical" className="h-4" />
+            {activeOrganization && section === 'p' && <>
+              <a href={organizationsHref(activeOrganization.slug)} className="max-w-[36%] shrink-0 truncate text-sm text-muted-foreground hover:underline">{activeOrganization.name}</a>
+              <span aria-hidden="true" className="text-muted-foreground">/</span>
+            </>}
             <span className="truncate text-muted-foreground text-sm">{heading}</span>
             <ThemeToggle className="ms-auto" />
           </header>
           <main className="print-page min-w-0 px-6 pt-6 pb-16 lg:px-8">{page}</main>
         </SidebarInset>
       </SidebarProvider>
-      <NewProjectModal open={newOpen} initialOrgSlug={scopedSlug} onClose={() => setNewOpen(false)} onCreated={() => projects.reload(true)} />
+      <NewProjectModal key={scopedSlug ?? "unscoped"} open={newOpen && (organizations === undefined || !!activeOrganization)} initialOrgSlug={scopedSlug} onClose={() => setNewOpen(false)} onCreated={reloadProjectNavigation} />
     </AppCtx.Provider>
   );
 }
