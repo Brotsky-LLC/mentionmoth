@@ -4,6 +4,7 @@ import { ExternalLink, Eye, EyeOff, FileText, HelpCircle, Play, Wand2 } from 'lu
 import { api, useApi } from '../lib/api';
 import { href } from '../lib/router';
 import { copy, fmtDate, pct, shortModel } from '../lib/format';
+import { BlabadooHandoff } from '../components/BlabadooHandoff';
 import { Heatmap } from '../components/charts';
 import { Markdown } from '../components/Markdown';
 import { Table, type Col } from '../components/Table';
@@ -52,6 +53,7 @@ export function QuestionPage({ id, qid, project }: { id: string; qid: string; pr
           {q.target_url && <a href={q.target_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs">target: {q.target_url} <ExternalLink className="size-3" /></a>}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
+          <BlabadooHandoff projectId={q.project_id} question={q} history={d.history} />
           <Button icon={q.ignored ? <Eye className="size-4" /> : <EyeOff className="size-4" />} loading={busy === 'ig'}
             onClick={() => run('ig', () => api(`/questions/${q.id}`, { method: 'PUT', body: { ignored: !q.ignored } }), q.ignored ? 'Included in reports' : 'Ignored in reports — still runs and is fact-checked').then(() => reload(true))}>
             {q.ignored ? 'Include in reports' : 'Ignore in reports'}
