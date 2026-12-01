@@ -3,6 +3,7 @@ import { Archive, ArchiveRestore, Copy, Download, Plus, Sparkles, Trash2, Upload
 import { cn } from '../lib/cn';
 import { api, useApi } from '../lib/api';
 import { href } from '../lib/router';
+import { orgProjectHref } from '../lib/organizationNavigation';
 import { fmtDate, money } from '../lib/format';
 import { useApp } from '../lib/app';
 import { describe as describeSchedule, HOUR_STEPS, isActive, upcoming, type Schedule } from '../lib/schedule';
@@ -230,12 +231,12 @@ type NewProject = { name: string; description: string; target_domain: string; br
 const EMPTY: NewProject = { name: '', description: '', target_domain: '', brand: '', comps: '', facts: '' };
 export const competitorsText = (cs: { name: string; terms?: string[] }[]) => cs.map((c) => (c.terms?.length ? `${c.name}: ${c.terms.join(', ')}` : c.name)).join('\n');
 
-export function NewProjectModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
+export function NewProjectModal({ open, onClose, onCreated, initialOrgSlug }: { open: boolean; onClose: () => void; onCreated: () => void; initialOrgSlug?: string }) {
   const [v, setV] = useState<NewProject>(EMPTY);
   const [organizationId, setOrganizationId] = useState('');
-  const orgs = useApi<{ id: string; name: string }[]>(open ? '/project-organizations' : null);
+  const orgs = useApi<{ id: string; name: string; slug?: string }[]>(open ? '/project-organizations' : null);
   const organizations = orgs.data ?? [];
-  const selectedOrg = organizationId || (organizations.length === 1 ? organizations[0].id : '');
+  const selectedOrg = organizationId || organizations.find(org => org.slug && org.slug === initialOrgSlug)?.id || (organizations.length === 1 ? organizations[0].id : '');
   // what the last auto-fill wrote, so a second auto-fill can replace it without clobbering your own edits
   const [auto, setAuto] = useState<Partial<NewProject>>({});
   const [filled, setFilled] = useState<{ source: string | null; fetch_error: string | null } | null>(null);
@@ -265,7 +266,9 @@ export function NewProjectModal({ open, onClose, onCreated }: { open: boolean; o
       const p: any = await api('/projects', { body: { organizationId: selectedOrg, name: v.name, description: v.description, target_domain: v.target_domain,
         brand_terms: v.brand ? v.brand.split(',') : [], competitor_terms: parseCompetitors(v.comps), ...(v.facts.trim() ? { facts: v.facts } : {}) } });
       onCreated(); onClose(); reset();
-      location.hash = href('p', p.id, 'questions');
+      const slug = organizations.find(org => org.id === selectedOrg)?.slug;
+      if (slug) window.location.assign(orgProjectHref(slug, p.id, 'questions'));
+      else location.hash = href('p', p.id, 'questions');
     } catch (e: any) { toast({ title: e.message, variant: 'destructive' }); }
     finally { setBusy(''); }
   };
