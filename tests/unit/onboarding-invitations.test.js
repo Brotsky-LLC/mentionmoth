@@ -1,0 +1,91 @@
+import { beforeAll, describe, expect, test } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import db from '../../lib/db';
+import schema from '../../lib/onboardingInvitationSchema';
+import { acceptOnboardingInvitation as accept, createOnboardingInvitation as create,
+  listOnboardingInvitations as list, normalizeInviteEmail, revokeOnboardingInvitation as revoke } from '../../lib/onboardingInvitations';
+
+beforeAll(async () => {
+  const existing = await db.prepare("SELECT to_regclass('owned_organization_invitations') AS name").get();
+  if (!existing.name) await db.exec(schema);
+});
+
+function actor(email = 'recipient@example.test') {
+  return { userId: `user_${randomUUID().replaceAll('-', '')}`, verifiedEmails: [email] };
+}
+async function fixture() {
+  const manager = actor(), admin = actor(), member = actor();
+  const id = randomUUID(), slug = `org-${id}`;
+  await db.prepare('INSERT INTO owned_organizations(id,name,slug) VALUES (?,?,?)').run(id, 'Test team', slug);
+  for (const [who, role] of [[manager, 'owner'], [admin, 'admin'], [member, 'member']]) {
+    await db.prepare('INSERT INTO owned_organization_members(organization_id,auth_user_id,role) VALUES (?,?,?)').run(id, who.userId, role);
+  }
+  return { id, slug, manager, admin, member };
+}
+
+describe('onboarding invitations', () => {
+  test('normalize one address and reject malformed domains and whitespace', () => {
+    expect(normalizeInviteEmail('  Person+Docs@EXAMPLE.TEST  ')).toBe('person+docs@example.test');
+    for (const value of ['a..b@x.test', 'a@-x.test', 'a@x-.test', 'a @x.test', 'a\nb@x.test', 'a@localhost', 'a@x.test, b@x.test', undefined])
+      expect(normalizeInviteEmail(value)).toBeNull();
+  });
+
+  test('manager sees only their org, never a stored secret; members cannot manage or revoke', async () => {
+    const a = await fixture(), b = await fixture();
+    const created = await create(db, a.admin, a.slug, 'New.Person@Example.Test');
+    expect(created.secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(created.invitation).toMatchObject({ email: 'new.person@example.test', status: 'pending' });
+    expect(Date.parse(created.invitation.expiresAt) - Date.now()).toBeGreaterThan(6.99 * 86_400_000);
+    const row = await db.prepare('SELECT secret_hash FROM owned_organization_invitations WHERE id=?').get(created.invitation.id);
+    expect(row.secret_hash).toMatch(/^[a-f0-9]{64}$/);
+    expect(row.secret_hash).not.toBe(created.secret);
+    expect(await list(db, b.manager, b.slug)).toMatchObject({ invitations: [] });
+    const scoped = await list(db, a.manager, a.slug);
+    expect(scoped.invitations).toEqual([created.invitation]);
+    expect(JSON.stringify(scoped)).not.toContain(row.secret_hash);
+    expect(JSON.stringify(scoped)).not.toContain(created.secret);
+    await expect(list(db, b.manager, a.slug)).rejects.toMatchObject({ status: 404 });
+    await expect(list(db, a.manager, a.slug, -1)).rejects.toMatchObject({ status: 400 });
+    await expect(create(db, a.member, a.slug, 'other@example.test')).rejects.toMatchObject({ status: 403 });
+    await expect(revoke(db, a.member, a.slug, created.invitation.id)).rejects.toMatchObject({ status: 403 });
+    await expect(revoke(db, b.manager, b.slug, created.invitation.id)).rejects.toMatchObject({ status: 409 });
+    await expect(list(db, a.member, a.slug)).resolves.toEqual({ invitations: [], canManage: false, nextOffset: null });
+  });
+
+  test('concurrent duplicate creation and redemption are safe; only verified recipient gets a member role', async () => {
+    const { id, slug, manager } = await fixture();
+    const results = await Promise.allSettled([
+      create(db, manager, slug, 'Recipient@example.test'),
+      create(db, manager, slug, 'recipient@example.test'),
+    ]);
+    expect(results.filter(x => x.status === 'fulfilled')).toHaveLength(1);
+    const won = results.find(x => x.status === 'fulfilled').value;
+    expect(results.find(x => x.status === 'rejected').reason.status).toBe(409);
+    const recipient = actor();
+    await expect(accept(db, { userId: recipient.userId, verifiedEmails: ['different@example.test'] }, won.secret)).rejects.toMatchObject({ status: 403 });
+    const claims = await Promise.all([accept(db, recipient, won.secret), accept(db, recipient, won.secret)]);
+    expect(claims.map(x => x.alreadyAccepted).sort()).toEqual([false, true]);
+    expect(claims.every(x => x.organizationSlug === slug)).toBe(true);
+    expect(await db.prepare('SELECT role FROM owned_organization_members WHERE organization_id=? AND auth_user_id=?').all(id, recipient.userId)).toEqual([{ role: 'member' }]);
+    await expect(accept(db, actor(), won.secret)).rejects.toMatchObject({ status: 409 });
+    expect((await list(db, manager, slug)).invitations[0].status).toBe('accepted');
+  });
+
+  test('expired and revoked links fail closed; fresh links do not overwrite historical statuses', async () => {
+    const { slug, manager } = await fixture();
+    const first = await create(db, manager, slug, 'recipient@example.test');
+    await db.prepare("UPDATE owned_organization_invitations SET expires_at=now()-interval '1 second' WHERE id=?").run(first.invitation.id);
+    await expect(accept(db, actor(), first.secret)).rejects.toMatchObject({ status: 410, message: expect.stringContaining('expired') });
+    const second = await create(db, manager, slug, 'recipient@example.test');
+    await revoke(db, manager, slug, second.invitation.id);
+    await expect(accept(db, actor(), second.secret)).rejects.toMatchObject({ status: 410, message: expect.stringContaining('revoked') });
+    expect((await list(db, manager, slug)).invitations.map(x => x.status).sort()).toEqual(['expired', 'revoked']);
+  });
+
+  test('rate limiting is bounded across concurrent writes', async () => {
+    const { slug, manager } = await fixture();
+    const results = await Promise.allSettled(Array.from({ length: 14 }, (_, i) => create(db, manager, slug, `team${i}@example.test`)));
+    expect(results.filter(x => x.status === 'fulfilled')).toHaveLength(12);
+    expect(results.filter(x => x.status === 'rejected').map(x => x.reason.status)).toEqual([429, 429]);
+  });
+});
