@@ -53,7 +53,7 @@ test('organization projects show responsive cards, website icons and fallbacks, 
   // Clerk is absent in the local suite. Mount the real directory in the browser with
   // an approved membership fixture; leave the icon endpoint and destination live.
   const { outputFiles } = await build({ entryPoints: ['tests/e2e/fixtures/organization-project-cards.tsx'],
-    bundle: true, minify: true, write: false, define: { 'process.env.NODE_ENV': '"production"' } });
+    bundle: true, minify: true, write: false, define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}' } });
   const app = await (await request.get('/app')).text();
   const styles = app.match(/<link[^>]*rel="stylesheet"[^>]*>/g) ?? [];
   expect(styles.length).toBeGreaterThan(0);
