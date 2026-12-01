@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { LayoutGrid, Plus, Search, UsersRound } from 'lucide-react';
 import { ProjectIcon } from './ProjectIcon';
 import { SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@coss/ui/components/sidebar';
-import { activeOrganizationProjects, filterOrganizationProjects, organizationsHref, orgProjectHref, type SidebarOrganization, type SidebarProject } from '../lib/organizationNavigation';
+import { activeOrganizationProjects, filterOrganizationProjects, organizationsHref, organizationTeamHref, orgProjectHref, type SidebarOrganization, type SidebarProject } from '../lib/organizationNavigation';
 
-export function OrganizationProjectSidebar({ organization, projects, activeProject, overview, newProjectHref, onNewProject }: {
+export function OrganizationProjectSidebar({ organization, projects, activeProject, overview, team, newProjectHref, onNewProject }: {
   organization: SidebarOrganization;
   projects: SidebarProject[];
   activeProject: string | null;
   overview: boolean;
+  team?: boolean;
   newProjectHref?: string;
   onNewProject?: () => void;
 }) {
@@ -33,7 +34,8 @@ export function OrganizationProjectSidebar({ organization, projects, activeProje
             onClick={closeOnNavigation} tooltip="Organization overview"><LayoutGrid /><span>Organization overview</span></SidebarMenuButton>
         </SidebarMenuItem>
         <SidebarMenuItem>
-          <SidebarMenuButton render={<a href={overviewHref + '#team'} />} onClick={closeOnNavigation} tooltip="Team and invitations">
+          <SidebarMenuButton isActive={team} aria-current={team ? 'page' : undefined}
+            render={<a href={organizationTeamHref(organization.slug)} />} onClick={closeOnNavigation} tooltip="Team and invitations">
             <UsersRound /><span>Team</span></SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>

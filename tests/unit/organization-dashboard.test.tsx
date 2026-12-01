@@ -21,7 +21,7 @@ test('each project stage names the one link that moves it forward, inside its or
 });
 
 test('organization setup walks project → questions and models → first run, then completes', () => {
-  const team = '/app/organizations?org=hooli#team';
+  const team = '/app/organizations/team?org=hooli';
   const loading = organizationSetup('hooli', null, team);
   expect(loading.next?.key).toBe('project');
   expect(loading.complete).toBe(false);
@@ -79,8 +79,9 @@ test('the organization dashboard leads with setup, project actions and the team'
   expect(html).toContain('Your role: <span class="capitalize">owner</span>');
   expect(html).toContain('1 active project');
   expect(html).toContain('href="/app?org=pied-piper#/new"');
-  expect(html).toContain('href="#team"');
-  expect(html).toContain('id="team"');
+  expect(html).toContain('href="/app/organizations/team?org=pied-piper"');
+  expect(html).not.toContain('Manage invitation links');
+  expect(html).not.toContain('id="team"');
   expect(html).toContain('Archived (1)');
   expect(html).toContain('All organizations');
   const readOnly = renderToStaticMarkup(<OrganizationDirectory organizations={[org]} active={org} verified trackerAccess={false}

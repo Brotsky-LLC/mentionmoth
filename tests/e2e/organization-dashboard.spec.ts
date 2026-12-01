@@ -36,13 +36,13 @@ test('a new organization lands on a setup guide whose next step follows the firs
   await expect(guide.getByText('2 of 4 steps done')).toBeVisible();
   await expect(guide.getByRole('link', { name: /Next: Add questions and models/ })).toHaveAttribute('href', '/app?org=pied-piper#/p/prj_Middle/questions');
   await expect(guide.locator('[data-step="project"]')).toHaveAttribute('data-state', 'done');
-  await expect(guide.locator('[data-step="team"] a')).toHaveAttribute('href', '/app/organizations?org=pied-piper#team');
+  await expect(guide.locator('[data-step="team"] a')).toHaveAttribute('href', '/app/organizations/team?org=pied-piper');
   const card = page.getByRole('list', { name: 'Organization projects' }).getByRole('listitem').first();
   await expect(card.getByTestId('project-stage')).toHaveText('Needs questions');
   await expect(card.getByText('0 questions · 2 models · no answers yet')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Organization summary' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Invite teammates' })).toHaveAttribute('href', '#team');
-  await expect(page.getByRole('heading', { name: 'Invite your team' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Invite teammates' })).toHaveAttribute('href', '/app/organizations/team?org=pied-piper');
+  await expect(page.getByRole('heading', { name: 'Invite your team' })).toHaveCount(0);
 
   // Configured but not yet run: the guide points at the project's run button.
   home = [{ ...home[0], questions: 3, active_questions: 3 }];

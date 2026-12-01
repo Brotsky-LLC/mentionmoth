@@ -32,7 +32,7 @@ import { organizationsHref, orgAppHref, type SidebarOrganization, type SidebarPr
 export type AppProps = {
   admin?: boolean;
   organizations?: SidebarOrganization[];
-  directory?: { activeSlug?: string; trackerAccess: boolean; projects: SidebarProject[] };
+  directory?: { activeSlug?: string; trackerAccess: boolean; projects: SidebarProject[]; view?: 'overview' | 'team' };
   scope?: { slug: string; projects: SidebarProject[] };
   organizationHome?: ReactNode;
   children?: ReactNode;
@@ -89,7 +89,8 @@ export function App({ admin = false, organizations, directory, scope, organizati
   else page = <Home onNew={() => setNewOpen(true)} />;
 
   const canViewProviderCosts = admin && status.data?.can_view_provider_costs === true;
-  const heading = directory ? (activeOrganization ? 'Overview' : 'Organizations') : section === 'p' ? (scopedProjects.find((p) => p.id === activeProject)?.name ?? projects.data?.find((p) => p.id === activeProject)?.name ?? 'Project')
+  const team = directory?.view === 'team';
+  const heading = directory ? (activeOrganization ? (team ? 'Team' : 'Overview') : 'Organizations') : section === 'p' ? (scopedProjects.find((p) => p.id === activeProject)?.name ?? projects.data?.find((p) => p.id === activeProject)?.name ?? 'Project')
     : section ? ({ models: 'Models', settings: 'Settings', plans: 'Plans & usage', feedback: 'Feedback inbox', notifications: 'Alerts' } as Record<string, string>)[section] ?? section
     : activeOrganization ? 'Overview' : (orgNavigation ? 'Your organizations' : 'All projects');
 
@@ -121,7 +122,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
               </SidebarMenu>
             </SidebarGroup>}
             {activeOrganization ? <OrganizationProjectSidebar key={activeOrganization.slug} organization={activeOrganization}
-              projects={scopedProjects} activeProject={activeProject} overview={!!directory || !section}
+              projects={scopedProjects} activeProject={activeProject} overview={!team && (!!directory || !section)} team={team}
               newProjectHref={trackerAccess && directory ? orgAppHref(activeOrganization.slug, 'new') : undefined}
               onNewProject={trackerAccess && !directory ? () => setNewOpen(true) : undefined}
             /> : organizations === undefined && <SidebarGroup>
