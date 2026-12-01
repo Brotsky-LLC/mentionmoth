@@ -65,7 +65,11 @@ test('Brotsky owners see a separate test checkout; members and other orgs never 
   await expect(section.getByText(/Sandbox subscriptions do not change your usage limits/)).toBeVisible();
   await expect(section.getByRole('button', { name: 'Test Starter checkout' })).toBeVisible();
   await expect(section.getByRole('button', { name: 'Test Team checkout' })).toBeVisible();
-  await section.getByRole('button', { name: 'Test Agency checkout' }).click();
+  for (const name of ['Starter', 'Team', 'Agency']) {
+    await expect(section.getByRole('listitem', { name, exact: true }).getByRole('button')).toHaveText(`Test ${name} checkout`);
+  }
+  await expect(section.getByRole('listitem', { name: 'Free', exact: true }).getByText('Current plan')).toBeVisible();
+  await section.getByRole('listitem', { name: 'Agency', exact: true }).getByRole('button', { name: 'Test Agency checkout' }).click();
   await expect(page).toHaveURL(testOnlyRedirect);
   expect(calls).toBe(1);
 

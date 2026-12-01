@@ -11,15 +11,19 @@ test('Plans & usage renders the existing allowance and clearly marks paid pricin
   await page.goto('/app#/plans');
   await expect(page.getByText('97 of 100 runs remaining · 3 used')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your current run allowance' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Free', exact: true })).toBeVisible();
-  await expect(page.getByText('1 project and 100 check credits.')).toBeVisible();
-  await expect(page.getByText('$39 / month')).toBeVisible();
-  await expect(page.getByText('400 check credits each month across up to 3 projects.')).toBeVisible();
-  await expect(page.getByText('$99 / month')).toBeVisible();
-  await expect(page.getByText('1,000 shared check credits each month across up to 10 projects.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Agency', exact: true })).toBeVisible();
-  await expect(page.getByText('$249 / month')).toBeVisible();
-  await expect(page.getByText('Unlimited projects. Included check credits to be announced.')).toBeVisible();
+  const plans = page.getByRole('list', { name: 'Subscription plans' });
+  for (const [name, price, feature] of [
+    ['Free', '$0', '100 check credits'],
+    ['Starter', '$39', '400 check credits each month'],
+    ['Team', '$99', '1,000 shared check credits each month'],
+    ['Agency', '$249', 'Included check credits to be announced'],
+  ] as const) {
+    const card = plans.getByRole('listitem', { name, exact: true });
+    await expect(card.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(card.getByText(price, { exact: true })).toBeVisible();
+    await expect(card.getByText(feature, { exact: true })).toBeVisible();
+  }
+  await expect(plans.getByRole('listitem', { name: 'Team', exact: true }).getByText('Up to 10 projects')).toBeVisible();
   const packs = page.getByRole('region', { name: 'Prepaid credit packs' });
   await expect(packs.getByText('Optional one-time add-ons for subscribers.')).toBeVisible();
   for (const [credits, price, discount] of [
@@ -58,10 +62,13 @@ test('org admin can launch a sandbox-only plan and refresh its simulated allowan
   const section = page.getByRole('region', { name: 'Stripe sandbox' });
   await expect(section.getByText(/do not change your usage limits/)).toBeVisible();
   await expect(section.getByRole('button', { name: /Agency/ })).toHaveCount(0);
-  await section.getByRole('button', { name: 'Test Team checkout' }).click();
+  const teamCard = section.getByRole('listitem', { name: 'Team', exact: true });
+  await expect(section.getByRole('listitem', { name: 'Starter', exact: true }).getByRole('button', { name: 'Test Starter checkout' })).toBeVisible();
+  await teamCard.getByRole('button', { name: 'Test Team checkout' }).click();
   await expect(section.getByRole('alert')).toHaveText(/resume the same checkout/);
   expect(requests).toEqual([{ action: 'checkout', orgId: 'org_PlaywrightSandbox', plan: 'team' }]);
-  await section.getByRole('button', { name: 'Resume Team test checkout' }).click();
+  await expect(section.getByRole('listitem', { name: 'Starter', exact: true }).getByRole('button')).toHaveCount(0);
+  await teamCard.getByRole('button', { name: 'Resume Team test checkout' }).click();
   await expect(page.getByText('Fake Stripe test checkout')).toBeVisible();
   await page.goto('/app#/plans');
   await expect(section.getByRole('status')).toHaveText(/Test checkout pending/);
@@ -69,6 +76,7 @@ test('org admin can launch a sandbox-only plan and refresh its simulated allowan
   await section.getByRole('button', { name: 'Refresh test status' }).click();
   await expect(section.getByRole('status')).toHaveText(/5 projects · 1,000 check credits/);
   await expect(section.getByRole('button', { name: /checkout/ })).toHaveCount(0);
+  await expect(teamCard.getByText('Active test plan')).toBeVisible();
   await section.getByRole('button', { name: 'Manage test billing in Stripe' }).click();
   await expect(page.getByText('Fake Stripe test portal')).toBeVisible();
   expect(requests).toEqual([{ action: 'checkout', orgId: 'org_PlaywrightSandbox', plan: 'team' }, { action: 'checkout', orgId: 'org_PlaywrightSandbox', plan: 'team' }, { action: 'portal', orgId: 'org_PlaywrightSandbox' }]);

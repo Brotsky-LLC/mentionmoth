@@ -1,62 +1,74 @@
 import { OrganizationSwitcher, useAuth } from '@clerk/nextjs';
 import { useRef, useState } from 'react';
+import { ExternalLink, FlaskConical, RefreshCw } from 'lucide-react';
 import { api, useApi } from '../lib/api';
-import { Button } from '../components/ui';
+import { Button, Pill } from '../components/ui';
+import type { ProjectPlan } from '../lib/projectPlan';
+import { planCardActions, verifiedStripeRedirect, type PaidPlan } from '../lib/planCatalog';
+import { PlanGrid } from './PlanGrid';
+import { sandboxBillingView, sandboxPlanNames as names, type SandboxBillingStatus } from '../lib/sandboxBillingView';
 
-import { sandboxBillingView, sandboxPlanNames as names, type SandboxBillingStatus, type SandboxPlan } from '../lib/sandboxBillingView';
+const terminal = new Set(['canceled', 'incomplete_expired']);
 
-export function StripeSandboxBilling() {
-  return process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ? <OrgSandboxBilling /> : <SandboxBillingControls />;
+/** Legacy Clerk-organization plans route (no app-owned organization selected). */
+export function StripeSandboxPlans() {
+  return process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ? <OrgSandboxPlans /> : <SandboxPlans />;
 }
 
-function OrgSandboxBilling() {
+function OrgSandboxPlans() {
   const { isLoaded, orgId } = useAuth();
-  if (!isLoaded) return null;
+  if (!isLoaded) return <PlanGrid />;
   return <>
-    <div className="mt-5 flex flex-wrap items-center gap-3 text-sm">
+    <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
       <span className="font-medium">Billing organization</span>
       <OrganizationSwitcher hidePersonal afterSelectOrganizationUrl="/app#/plans" />
     </div>
-    {orgId ? <SandboxBillingControls key={orgId} activeOrgId={orgId} /> : <p className="mt-2 text-sm text-muted-foreground">Select an organization to see its billing options.</p>}
+    {orgId ? <SandboxPlans key={orgId} activeOrgId={orgId} /> : <>
+      <p className="mb-4 text-sm text-muted-foreground">Select an organization to see its billing options.</p>
+      <PlanGrid />
+    </>}
   </>;
 }
 
 /** App-owned plans route; never uses or renders the Clerk organization switcher. */
-export function OwnedStripeSandboxBilling({ orgSlug }: { orgSlug: string }) {
-  return <SandboxBillingControls key={orgSlug} orgSlug={orgSlug} />;
+export function OwnedSandboxPlans({ orgSlug, currentPlan }: { orgSlug: string; currentPlan?: ProjectPlan }) {
+  return <SandboxPlans key={orgSlug} orgSlug={orgSlug} currentPlan={currentPlan} />;
 }
 
-function SandboxBillingControls({ activeOrgId, orgSlug }: { activeOrgId?: string; orgSlug?: string } = {}) {
+function SandboxPlans({ activeOrgId, orgSlug, currentPlan }: { activeOrgId?: string; orgSlug?: string; currentPlan?: ProjectPlan } = {}) {
   const path = orgSlug ? '/billing/sandbox/organization?' + new URLSearchParams({ org: orgSlug }) : '/billing/sandbox';
   const { data, error, loading, reload } = useApi<SandboxBillingStatus>(path);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
   const inFlight = useRef(false);
   const view = sandboxBillingView(data, { error, loading, orgSlug, activeOrgId });
+
   if (view.state !== 'ready' || !data) {
-    // Keep the legacy preview unobtrusive; the owned Plans page must explain a missing upgrade.
-    if (!orgSlug && view.state !== 'error' && view.state !== 'mismatch') return null;
-    return <section aria-label="Stripe sandbox" className="my-4 rounded-lg border border-border p-4">
-      <h3 className="font-semibold">{orgSlug ? 'Test a plan upgrade' : 'Stripe sandbox'}</h3>
-      <p className="mt-1 text-sm text-muted-foreground" role={view.state === 'error' ? 'alert' : 'status'}>
-        {view.state === 'disabled' ? 'Test upgrades are not available for this organization right now.'
-          : view.state === 'error' ? 'Sandbox billing status is unavailable.'
-          : view.state === 'mismatch' ? 'Sandbox billing could not be verified for this organization.'
-          : 'Checking test upgrade availability…'}
-      </p>
-      {view.state !== 'loading' && <Button type="button" size="sm" className="mt-3"
-        onClick={() => void reload()}>Retry test availability</Button>}
+    // Legacy route keeps a plain price list; the owned route explains a missing test upgrade.
+    if (!orgSlug && view.state !== 'error' && view.state !== 'mismatch') return <PlanGrid currentPlan={currentPlan} actions={planCardActions({ mode: null, choices: [], currentPlan })} />;
+    return <section aria-label="Stripe sandbox">
+      <SandboxBanner owned={!!orgSlug}>
+        <p className="mt-1 text-sm text-muted-foreground" role={view.state === 'error' ? 'alert' : 'status'}>
+          {view.state === 'disabled' ? 'Test upgrades are not available for this organization right now.'
+            : view.state === 'error' ? 'Sandbox billing status is unavailable.'
+            : view.state === 'mismatch' ? 'Sandbox billing could not be verified for this organization.'
+            : 'Checking test upgrade availability…'}
+        </p>
+        {view.state !== 'loading' && <Button type="button" size="sm" className="mt-3" icon={<RefreshCw aria-hidden className="size-3.5" />}
+          onClick={() => void reload()}>Retry test availability</Button>}
+      </SandboxBanner>
+      <PlanGrid currentPlan={currentPlan} actions={planCardActions({ mode: null, choices: [], currentPlan })} />
     </section>;
   }
 
-  async function go(action: 'checkout' | 'portal', plan?: SandboxPlan) {
+  async function go(action: 'checkout' | 'portal', plan?: PaidPlan) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(plan || action);
     setActionError('');
     try {
       const result = await api<{ url: string }>(path, { body: { action, ...(!orgSlug && { orgId: data?.orgId }), ...(plan && { plan }) } });
-      window.location.assign(result.url);
+      window.location.assign(verifiedStripeRedirect(result.url, action));
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Could not open Stripe sandbox.');
       void reload(true);
@@ -66,27 +78,38 @@ function SandboxBillingControls({ activeOrgId, orgSlug }: { activeOrgId?: string
   }
 
   const sub = data.subscription;
-  return <section aria-label="Stripe sandbox" className={orgSlug ? 'my-4 rounded-lg border border-primary/30 bg-primary/5 p-4' : 'mt-5 rounded-lg border border-border p-4'}>
-    <h3 className="font-semibold">{orgSlug ? 'Test a plan upgrade' : 'Stripe sandbox'}</h3>
-    {orgSlug && <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-primary">Stripe sandbox · Test only</p>}
-    <p className="mt-1 text-sm text-muted-foreground">Test payments only. Sandbox subscriptions do not change your usage limits or grant spendable credits.</p>
-    <p className="mt-2 text-sm" role="status">
-      {sub ? <>{names[sub.plan]} test subscription: {sub.status.replaceAll('_', ' ')}.
-        {sub.cancelAtPeriodEnd && ' Cancels at the end of the billing period.'}
-        {sub.status === 'active' && <> Simulated allowance: {sub.testProjects === null ? 'Unlimited projects' : `${sub.testProjects} ${sub.testProjects === 1 ? 'project' : 'projects'}`}
-          {sub.testCredits === null ? '' : ` · ${sub.testCredits.toLocaleString()} check credits` }.</>}</>
-        : data.checkoutPending ? 'Test checkout pending. Refresh after completing it in Stripe.' : 'No sandbox subscription.'}
-    </p>
-    {orgSlug && !data.canManage && <p className="mt-2 text-sm text-muted-foreground">Only an organization owner can manage test billing.</p>}
-    <div className="mt-3 flex flex-wrap gap-2">
-      {view.choices.map((plan) => <Button key={plan} size="sm" type="button"
-        disabled={!!busy} loading={busy === plan} onClick={() => void go('checkout', plan)}>
-        {data.checkoutPending ? `Resume ${names[plan]} test checkout` : `Test ${names[plan]} checkout`}
-      </Button>)}
-      {data.canPortal && <Button size="sm" type="button" disabled={!!busy}
-        loading={busy === 'portal'} onClick={() => void go('portal')}>Manage test billing in Stripe</Button>}
-      <Button size="sm" type="button" disabled={!!busy} onClick={() => void reload(true)}>Refresh test status</Button>
-    </div>
-    {actionError && <p className="mt-3 text-sm text-destructive" role="alert">{actionError}</p>}
+  const testPlan = sub && !terminal.has(sub.status) ? sub.plan : null;
+  const actions = planCardActions({ mode: 'sandbox', choices: view.choices, currentPlan, testPlan, checkoutPending: data.checkoutPending, canManage: data.canManage });
+  return <section aria-label="Stripe sandbox">
+    <SandboxBanner owned={!!orgSlug}>
+      <p className="mt-1 text-sm text-muted-foreground">Test payments only. Sandbox subscriptions do not change your usage limits or grant spendable credits.</p>
+      <p className="mt-2 text-sm" role="status">
+        {sub ? <>{names[sub.plan]} test subscription: {sub.status.replaceAll('_', ' ')}.
+          {sub.cancelAtPeriodEnd && ' Cancels at the end of the billing period.'}
+          {sub.status === 'active' && <> Simulated allowance: {sub.testProjects === null ? 'Unlimited projects' : `${sub.testProjects} ${sub.testProjects === 1 ? 'project' : 'projects'}`}
+            {sub.testCredits === null ? '' : ` · ${sub.testCredits.toLocaleString()} check credits` }.</>}</>
+          : data.checkoutPending ? 'Test checkout pending. Refresh after completing it in Stripe.' : 'No sandbox subscription.'}
+      </p>
+      {orgSlug && !data.canManage && <p className="mt-2 text-sm text-muted-foreground">Only an organization owner can manage test billing.</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {data.canPortal && <Button size="sm" type="button" disabled={!!busy} icon={<ExternalLink aria-hidden className="size-3.5" />}
+          loading={busy === 'portal'} onClick={() => void go('portal')}>Manage test billing in Stripe</Button>}
+        <Button size="sm" type="button" variant="ghost" disabled={!!busy} icon={<RefreshCw aria-hidden className="size-3.5" />}
+          onClick={() => void reload(true)}>Refresh test status</Button>
+      </div>
+      {actionError && <p className="mt-3 text-sm text-destructive" role="alert">{actionError}</p>}
+    </SandboxBanner>
+    <PlanGrid currentPlan={currentPlan} actions={actions} busy={busy} test onCheckout={(plan) => void go('checkout', plan)} />
   </section>;
+}
+
+function SandboxBanner({ owned, children }: { owned: boolean; children: React.ReactNode }) {
+  return <div className="mb-4 rounded-xl border border-warning/30 bg-warning/5 p-4">
+    <div className="flex flex-wrap items-center gap-2">
+      <FlaskConical aria-hidden className="size-4 text-warning-foreground" />
+      <h3 className="font-semibold text-sm">{owned ? 'Test a plan upgrade' : 'Stripe sandbox'}</h3>
+      <Pill tone="warn">Stripe sandbox · Test only</Pill>
+    </div>
+    {children}
+  </div>;
 }
