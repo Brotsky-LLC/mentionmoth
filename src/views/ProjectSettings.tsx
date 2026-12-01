@@ -228,82 +228,180 @@ function ProjectKeys({ id }: { id: string }) {
 }
 
 type NewProject = { name: string; description: string; target_domain: string; brand: string; comps: string; facts: string };
+type NewProjectField = keyof NewProject;
+type ProjectSuggestion = {
+  name: string; description: string; target_domain: string; brand_terms: string[];
+  competitors: { name: string; terms?: string[] }[]; facts: string[];
+  source: string | null; fetch_error: string | null;
+};
+type ProjectOrganization = { id: string; name: string; slug?: string };
 const EMPTY: NewProject = { name: '', description: '', target_domain: '', brand: '', comps: '', facts: '' };
 export const competitorsText = (cs: { name: string; terms?: string[] }[]) => cs.map((c) => (c.terms?.length ? `${c.name}: ${c.terms.join(', ')}` : c.name)).join('\n');
 
+export function defaultProjectOrganization(organizations: ProjectOrganization[], chosenId: string, initialSlug?: string) {
+  return organizations.find((org) => org.id === chosenId)
+    ?? organizations.find((org) => Boolean(initialSlug) && org.slug === initialSlug)
+    ?? (organizations.length === 1 ? organizations[0] : undefined);
+}
+
+export function mergeProjectDraft(draft: NewProject, suggestions: NewProject, edited: ReadonlySet<NewProjectField>) {
+  const next = { ...draft };
+  for (const key of Object.keys(suggestions) as NewProjectField[]) {
+    // The domain is normalized by Auto-fill, but only when it still matches the request.
+    if (key === 'target_domain' || !edited.has(key)) next[key] = suggestions[key];
+  }
+  return next;
+}
+
+export function projectDomain(value: string): string | null {
+  const input = value.trim();
+  if (!input) return '';
+  try {
+    const url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
+    const host = url.hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '');
+    if (url.username || url.password || /\s/.test(input) ||
+      !/^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return null;
+    return host;
+  } catch {
+    return null;
+  }
+}
+
 export function NewProjectModal({ open, onClose, onCreated, initialOrgSlug }: { open: boolean; onClose: () => void; onCreated: () => void; initialOrgSlug?: string }) {
-  const [v, setV] = useState<NewProject>(EMPTY);
+  const [draft, setDraft] = useState<NewProject>(EMPTY);
   const [organizationId, setOrganizationId] = useState('');
-  const orgs = useApi<{ id: string; name: string; slug?: string }[]>(open ? '/project-organizations' : null);
+  const orgs = useApi<ProjectOrganization[]>(open ? '/project-organizations' : null);
   const organizations = orgs.data ?? [];
-  const selectedOrg = organizationId || organizations.find(org => org.slug && org.slug === initialOrgSlug)?.id || (organizations.length === 1 ? organizations[0].id : '');
-  // what the last auto-fill wrote, so a second auto-fill can replace it without clobbering your own edits
-  const [auto, setAuto] = useState<Partial<NewProject>>({});
-  const [filled, setFilled] = useState<{ source: string | null; fetch_error: string | null } | null>(null);
-  const toast = useToast();
+  const organization = defaultProjectOrganization(organizations, organizationId, initialOrgSlug);
+  const edited = useRef(new Set<NewProjectField>());
+  const domainRevision = useRef(0);
+  const pending = useRef(false);
+  const [filled, setFilled] = useState<Pick<ProjectSuggestion, 'source' | 'fetch_error'> | null>(null);
+  const [fillError, setFillError] = useState('');
+  const [createError, setCreateError] = useState('');
   const [busy, setBusy] = useState<'' | 'create' | 'fill'>('');
-  const reset = () => { setV(EMPTY); setAuto({}); setFilled(null); setOrganizationId(''); };
-  const fill = async () => {
-    if (!v.target_domain.trim()) return;
+  const domain = projectDomain(draft.target_domain);
+  const name = draft.name.trim();
+  const brandTerms = [...new Set(draft.brand.split(',').map(v => v.trim()).filter(Boolean))];
+  const competitors = parseCompetitors(draft.comps).filter(c => c.name);
+  const close = () => { if (!pending.current) onClose(); };
+
+  function change(field: NewProjectField, value: string) {
+    edited.current.add(field);
+    if (field === 'target_domain') {
+      domainRevision.current++;
+      setFilled(null);
+      setFillError('');
+    }
+    setDraft(previous => ({ ...previous, [field]: value }));
+    setCreateError('');
+  }
+
+  async function fill() {
+    if (!draft.target_domain.trim() || pending.current) return;
+    if (!domain) {
+      setFillError("That doesn't look like a domain. Enter a website like yourcompany.com, or leave it blank and continue manually.");
+      return;
+    }
+    pending.current = true;
     setBusy('fill');
+    setFilled(null);
+    setFillError('');
+    const requestedRevision = domainRevision.current;
     try {
-      const r: any = await api('/ai/project-autofill', { body: { domain: v.target_domain } });
-      const next: Partial<NewProject> = { name: r.name, description: r.description, target_domain: r.target_domain,
-        brand: r.brand_terms.join(', '), comps: competitorsText(r.competitors), facts: r.facts.map((f: string) => `- ${f}`).join('\n') };
-      setV((cur) => {
-        const out = { ...cur };
-        for (const k of Object.keys(next) as (keyof NewProject)[]) if (k === 'target_domain' || !cur[k].trim() || cur[k] === auto[k]) out[k] = next[k] ?? '';
-        return out;
-      });
-      setAuto(next);
+      const r = await api<ProjectSuggestion>('/ai/project-autofill', { body: { domain } });
+      if (requestedRevision !== domainRevision.current) {
+        setFillError('The website changed. Run Auto-fill again for the new website, or continue manually.');
+        return;
+      }
+      const suggestions = { name: r.name, description: r.description, target_domain: r.target_domain,
+        brand: r.brand_terms.join(', '), comps: competitorsText(r.competitors), facts: r.facts.map(f => `- ${f}`).join('\n') };
+      const currentEdits = new Set(edited.current);
+      setDraft(current => mergeProjectDraft(current, suggestions, currentEdits));
       setFilled({ source: r.source, fetch_error: r.fetch_error });
-    } catch (e: any) { toast({ title: e.message, variant: 'destructive' }); }
-    finally { setBusy(''); }
-  };
-  const create = async () => {
+    } catch {
+      setFillError(requestedRevision === domainRevision.current
+        ? 'Auto-fill couldn’t draft from this website. Your draft is still here. Enter the details manually or try again.'
+        : 'The website changed. Run Auto-fill again for the new website, or continue manually.');
+    } finally {
+      pending.current = false;
+      setBusy('');
+    }
+  }
+
+  async function create() {
+    if (!name || !organization || domain === null || orgs.loading || orgs.error || pending.current) return;
+    pending.current = true;
     setBusy('create');
+    setCreateError('');
     try {
-      const p: any = await api('/projects', { body: { organizationId: selectedOrg, name: v.name, description: v.description, target_domain: v.target_domain,
-        brand_terms: v.brand ? v.brand.split(',') : [], competitor_terms: parseCompetitors(v.comps), ...(v.facts.trim() ? { facts: v.facts } : {}) } });
-      onCreated(); onClose(); reset();
-      const slug = organizations.find(org => org.id === selectedOrg)?.slug;
-      if (slug) window.location.assign(orgProjectHref(slug, p.id, 'questions'));
-      else location.hash = href('p', p.id, 'questions');
-    } catch (e: any) { toast({ title: e.message, variant: 'destructive' }); }
-    finally { setBusy(''); }
-  };
+      const project = await api<{ id: string }>('/projects', { body: {
+        organizationId: organization.id, name, description: draft.description, target_domain: domain,
+        brand_terms: brandTerms, competitor_terms: competitors, ...(draft.facts.trim() ? { facts: draft.facts } : {}),
+      } });
+      onCreated();
+      onClose();
+      setDraft(EMPTY);
+      edited.current.clear();
+      setFilled(null);
+      setFillError('');
+      setOrganizationId('');
+      if (organization.slug) window.location.assign(orgProjectHref(organization.slug, project.id, 'questions'));
+      else location.hash = href('p', project.id, 'questions');
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : 'Could not create the project. Try again.');
+    } finally {
+      pending.current = false;
+      setBusy('');
+    }
+  }
+
   return (
-    <Modal open={open} onClose={onClose} title="New project" footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={create} loading={busy === 'create'} disabled={!v.name.trim() || !selectedOrg || !!orgs.error || orgs.loading || busy === 'fill'}>Create</Button></>}>
+    <Modal open={open} onClose={close} title="New project" footer={<><Button type="button" onClick={close} disabled={!!busy}>Cancel</Button><Button type="button" variant="primary" onClick={create} loading={busy === 'create'} disabled={!name || !organization || domain === null || !!orgs.error || orgs.loading || !!busy}>Create</Button></>}>
+      <p className="mb-4 text-sm text-muted-foreground">Start with your website, or enter your project details manually. You’ll add questions and choose when to run after creating the project.</p>
+      <Field label="Your domain" hint="optional">
+        <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void fill(); }}>
+          <Input className="min-w-0 flex-1" value={draft.target_domain} onChange={(e) => change('target_domain', e.target.value)} placeholder="yourcompany.com" aria-label="Your domain" aria-describedby="new-project-domain-help" aria-invalid={domain === null} autoFocus />
+          <Button type="submit" variant="ai" icon={<Sparkles className="size-4" />} loading={busy === 'fill'} disabled={!draft.target_domain.trim() || !!busy}>Auto-fill</Button>
+        </form>
+        <p id="new-project-domain-help" className="mt-2 text-xs text-muted-foreground">Enter a website address for the brand you want to track. Optional AI Auto-fill drafts suggestions from public website information.</p>
+      </Field>
+      {domain === null && <p className="-mt-2 mb-4 text-xs text-destructive">Enter a valid website address or leave it blank.</p>}
+      {fillError && <p className="mb-4 rounded-md border p-2 text-sm" role="alert">{fillError}</p>}
+      {filled && (
+        <p data-testid="autofill-note" className={cn('mb-4 text-xs', filled.source ? 'text-muted-foreground' : 'text-warning')} role="status">
+          {filled.source ? <>Drafted from <a href={filled.source} target="_blank" rel="noreferrer">{filled.source.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a>. Review before creating.</>
+            : <>Couldn't read the site{filled.fetch_error ? ` (${filled.fetch_error})` : ''}; the model used its own knowledge. Double-check the suggestions.</>}
+        </p>
+      )}
       <Field label="Project organization">
         {orgs.loading ? <p role="status" className="text-sm">Loading organizations…</p>
           : orgs.error ? <p role="alert" className="text-sm text-destructive">{orgs.error}</p>
             : !organizations.length ? <p className="text-sm text-muted-foreground">Join a MentionMoth organization before creating a project. <a href="/app/organizations">Your organizations</a></p>
-              : <select aria-label="Project organization" value={selectedOrg} onChange={(event) => setOrganizationId(event.target.value)}
+              : <select aria-label="Project organization" value={organization?.id ?? ''} onChange={(event) => { setOrganizationId(event.target.value); setCreateError(''); }}
                 className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
                 <option value="" disabled>Choose an organization</option>
                 {organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}
               </select>}
       </Field>
-      <Field label="Your domain" hint="type it and let AI fill in the rest">
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); fill(); }}>
-          <Input className="flex-1" value={v.target_domain} onChange={(e) => setV({ ...v, target_domain: e.target.value })} placeholder="prlane.com" aria-label="Your domain" autoFocus />
-          <Button type="submit" variant="ai" icon={<Sparkles className="size-4" />} loading={busy === 'fill'} disabled={!v.target_domain.trim()}>Auto-fill</Button>
-        </form>
-      </Field>
-      {filled && (
-        <p data-testid="autofill-note" className={cn('-mt-2 mb-4 text-xs', filled.source ? 'text-muted-foreground' : 'text-warning')}>
-          {filled.source ? <>Drafted from <a href={filled.source} target="_blank" rel="noreferrer">{filled.source.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a>. Review before creating.</>
-            : <>Couldn't read the site ({filled.fetch_error}); these come from the model's own knowledge. Double-check them.</>}
-        </p>
-      )}
-      <Field label="Name"><Input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="e.g. PRLane.com" aria-label="Name" /></Field>
-      <Field label="Description" hint="optional"><Input value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} aria-label="Description" /></Field>
-      <Field label="Brand terms" hint="comma-separated; defaults to the name"><Input value={v.brand} onChange={(e) => setV({ ...v, brand: e.target.value })} placeholder="PRLane, prlane.com" aria-label="Brand terms" /></Field>
-      <Field label="Competitors" hint="one per line, aliases after a colon"><Textarea rows={5} value={v.comps} onChange={(e) => setV({ ...v, comps: e.target.value })} placeholder={'Graphite: graphite.dev\nMergify'} aria-label="Competitors" /></Field>
-      {(v.facts || auto.facts !== undefined) && (
-        <Field label="Product facts" hint="used to flag inaccurate answers; editable later in Settings"><Textarea rows={4} value={v.facts} onChange={(e) => setV({ ...v, facts: e.target.value })} aria-label="Product facts" /></Field>
-      )}
-      <p className="text-xs text-muted-foreground">Tip: you can also import a project exported from another tracker under project Settings.</p>
+      <Field label="Name" hint="required"><Input value={draft.name} onChange={(e) => change('name', e.target.value)} placeholder="Your brand or product" aria-label="Name" /></Field>
+      <Field label="Description" hint="optional"><Input value={draft.description} onChange={(e) => change('description', e.target.value)} aria-label="Description" /></Field>
+      <Field label="Brand terms" hint="comma-separated; defaults to the name"><Input value={draft.brand} onChange={(e) => change('brand', e.target.value)} placeholder="Your brand, yourcompany.com" aria-label="Brand terms" /></Field>
+      <Field label="Competitors" hint="one per line; add aliases after a colon"><Textarea rows={3} value={draft.comps} onChange={(e) => change('comps', e.target.value)} placeholder={'Competitor name: competitor.com'} aria-label="Competitors" /></Field>
+      <Field label="Product facts" hint="optional; used to flag inaccurate answers"><Textarea rows={3} value={draft.facts} onChange={(e) => change('facts', e.target.value)} aria-label="Product facts" /></Field>
+      <details className="rounded-lg border bg-muted/25 p-3 text-sm">
+        <summary className="cursor-pointer font-medium">Preview this project</summary>
+        <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 break-words">
+          <dt className="text-muted-foreground">Organization</dt><dd>{organization?.name || 'Not selected'}</dd>
+          <dt className="text-muted-foreground">Project name</dt><dd>{name || 'Not entered'}</dd>
+          <dt className="text-muted-foreground">Website</dt><dd>{domain || (domain === null ? 'Invalid address' : 'Not entered')}</dd>
+          <dt className="text-muted-foreground">Brand terms</dt><dd>{brandTerms.length ? brandTerms.join(', ') : name ? `${name} (from project name)` : 'Defaults to the project name'}</dd>
+          <dt className="text-muted-foreground">Competitors</dt><dd>{competitors.map(c => c.name).join(', ') || 'None yet'}</dd>
+          {draft.description.trim() && <><dt className="text-muted-foreground">Description</dt><dd>{draft.description.trim()}</dd></>}
+          {draft.facts.trim() && <><dt className="text-muted-foreground">Product facts</dt><dd>{draft.facts.split('\n').filter(line => line.trim()).length} entered</dd></>}
+        </dl>
+      </details>
+      {createError && <p className="mt-3 text-sm text-destructive" role="alert">{createError} Your draft is still here.</p>}
     </Modal>
   );
 }
