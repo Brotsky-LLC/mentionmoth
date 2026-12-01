@@ -8,7 +8,8 @@ const el = document.getElementById('fixture')!;
 const slug = el.dataset.slug!;
 function Fixture() {
   const context = useApp();
-  const [usage, setUsage] = useState<ProjectUsage>({ plan: 'free', used: 2, limit: 1 });
+  const initialPlan = el.dataset.plan === 'starter' ? 'starter' : 'free';
+  const [usage, setUsage] = useState<ProjectUsage>({ plan: initialPlan, used: 2, limit: initialPlan === 'starter' ? 3 : 1 });
   const reloadProjects = async () => setUsage(await (await fetch('/fixture/organization-usage')).json());
   return <AppCtx.Provider value={{ ...context, reloadProjects }}>
     <PlansAndUsage organization={{

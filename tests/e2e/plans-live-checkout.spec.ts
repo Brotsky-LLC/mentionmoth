@@ -18,7 +18,7 @@ test('live owners subscribe or upgrade from inside a plan card; members get no c
   });
   const app = await (await request.get('/app')).text();
   const styles = app.match(/<link[^>]*rel="stylesheet"[^>]*>/g) ?? [];
-  const checkout = 'https://checkout.stripe.com/c/pay/cs_live_PlansFixture';
+  const checkout = 'https://checkout.stripe.com/g/pay/cs_live_PlansFixture';
   let role = 'owner';
   let plan = 'free';
   let redirect = 'https://evil.example/c/pay/cs_live_PlansFixture';
