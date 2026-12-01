@@ -1,9 +1,9 @@
 import { build } from 'esbuild';
 import { expect, test } from '@playwright/test';
 
-// Live Stripe Checkout (production pilot org): purchase buttons sit inside each plan card,
-// only Stripe-hosted checkout URLs are followed, and paid organizations get no second checkout.
-test('live owners subscribe from inside a plan card; members and paid orgs get no checkout', async ({ page, request }) => {
+// Live Stripe billing (production pilot org): purchase and upgrade buttons sit inside each plan card,
+// only Stripe-hosted URLs are followed, and subscribers switch plans in Stripe instead of a second checkout.
+test('live owners subscribe or upgrade from inside a plan card; members get no checkout', async ({ page, request }) => {
   const { outputFiles } = await build({ entryPoints: ['tests/e2e/fixtures/owned-stripe-sandbox.tsx'],
     bundle: true, write: false, define: { 'process.env.NODE_ENV': '"production"', 'process.env': '{}' },
     plugins: [{
@@ -23,6 +23,8 @@ test('live owners subscribe from inside a plan card; members and paid orgs get n
   let plan = 'free';
   let redirect = 'https://evil.example/c/pay/cs_live_PlansFixture';
   const posts: unknown[] = [];
+  const portal = 'https://billing.stripe.com/p/session/live_PlansFixture';
+  let status: Record<string, unknown> | null = null;
   await page.route(url => url.pathname === '/app' && url.searchParams.get('org') === 'aegis', route => route.fulfill({
     contentType: 'text/html; charset=utf-8',
     body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">' + styles.join('') +
@@ -30,11 +32,12 @@ test('live owners subscribe from inside a plan card; members and paid orgs get n
   }));
   await page.route('**/api/billing/sandbox/organization?*', () => { throw new Error('Live org must not call sandbox billing'); });
   await page.route('**/api/billing/live/organization?org=aegis', route => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: { enabled: true, canManage: role === 'owner' } });
+    if (route.request().method() === 'GET') return route.fulfill({ json: status ?? { enabled: true, configured: true, canManage: role === 'owner' } });
     posts.push(route.request().postDataJSON());
-    return route.fulfill({ json: { url: redirect } });
+    return route.fulfill({ json: { url: route.request().postDataJSON().action === 'portal' ? portal : redirect } });
   });
   await page.route(checkout, route => route.fulfill({ body: 'Live checkout fixture' }));
+  await page.route(portal, route => route.fulfill({ body: 'Live portal fixture' }));
   const open = async () => {
     await page.goto('about:blank');
     await page.goto('/app?org=aegis#/plans');
@@ -69,11 +72,37 @@ test('live owners subscribe from inside a plan card; members and paid orgs get n
   await expect(live.getByText('An organization owner can start checkout.')).toBeVisible();
   await expect(live.getByRole('button')).toHaveCount(0);
 
+  // A plan set by hand (no Stripe subscription yet) can be upgraded with a new checkout.
   role = 'owner';
   plan = 'starter';
   await open();
   await expect(card('Starter').getByText('Current plan')).toBeVisible();
-  await expect(live.getByText(/already has a paid plan/)).toBeVisible();
+  await expect(card('Starter').getByRole('button')).toHaveCount(0);
+  await expect(card('Free').getByRole('button')).toHaveCount(0);
+  await card('Team').getByRole('button', { name: 'Upgrade to Team' }).click();
+  await expect(page).toHaveURL(checkout);
+  expect(posts.at(-1)).toEqual({ plan: 'team' });
+
+  // A Starter subscriber upgrades on Stripe's confirmation page, even while new checkouts are off.
+  status = { enabled: false, configured: true, canManage: true, canPortal: true, checkoutPending: false,
+    subscription: { plan: 'starter', status: 'active', cancelAtPeriodEnd: false } };
+  await open();
+  await expect(live.getByRole('heading', { name: 'Your subscription' })).toBeVisible();
+  await expect(live.getByText(/Starter plan · active/)).toBeVisible();
+  await expect(live.getByRole('button', { name: 'Manage billing in Stripe' })).toBeVisible();
+  await expect(card('Agency').getByRole('button')).toHaveCount(0);
+  await card('Team').getByRole('button', { name: 'Upgrade to Team' }).click();
+  await expect(page).toHaveURL(portal);
+  expect(posts.at(-1)).toEqual({ action: 'portal', plan: 'team' });
+
+  // With online checkout switched off and no subscription, an owner is told why instead of seeing nothing.
+  status = { enabled: false, configured: false };
+  plan = 'free';
+  await open();
+  await expect(live.getByText(/Online upgrades aren’t switched on for this organization yet/)).toBeVisible();
   await expect(live.getByRole('button')).toHaveCount(0);
-  expect(posts).toHaveLength(2);
+  role = 'member';
+  await open();
+  await expect(live.getByText(/Online upgrades aren’t switched on/)).toHaveCount(0);
+  expect(posts).toHaveLength(4);
 });

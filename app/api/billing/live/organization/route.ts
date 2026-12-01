@@ -1,6 +1,5 @@
 import { organizationSession } from '../../../../../lib/organizationSession';
-import { admitsPaidProviderRequests } from '../../../../../lib/paidCreditAdmission';
-import { liveConfiguration, pilotSlug } from '../../../../../lib/stripeLiveOrgConfig';
+import { liveCheckoutOpen, liveConfiguration, pilotSlug } from '../../../../../lib/stripeLiveOrgConfig';
 import { assertLiveCheckoutOrigin, startLiveOrganizationCheckout, stripeProvider } from '../../../../../lib/stripeLiveOrgCheckout';
 import { liveBillingStatus, openLivePortal } from '../../../../../lib/stripeLiveSubscriptions';
 
@@ -15,10 +14,11 @@ export async function GET(req: Request) {
     const session = await organizationSession({ fresh: true });
     if (session.status !== 200) return reply({ enabled: false }, session.status);
     const cfg = liveConfiguration();
-    if (!cfg) return reply({ enabled: false });
+    // Lets the page tell an owner that online upgrades are off rather than showing nothing.
+    if (!cfg) return reply({ enabled: false, configured: false });
     const status = await liveBillingStatus({ session, slug, cfg, stripe: stripeProvider(cfg) });
     if (!status) return reply({ enabled: false });
-    return reply({ enabled: admitsPaidProviderRequests(), ...status });
+    return reply({ enabled: liveCheckoutOpen(), configured: true, ...status });
   } catch {
     return reply({ enabled: false }, 503);
   }
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   const cfg = liveConfiguration();
   const slug = new URL(req.url).searchParams.get('org');
   if (!cfg || slug !== pilotSlug) {
-    return admitsPaidProviderRequests() ? reply({ error: 'Organization billing was not found.' }, 404)
+    return liveCheckoutOpen() ? reply({ error: 'Organization billing was not found.' }, 404)
       : reply({ error: 'Live subscriptions are not available yet.' }, 503);
   }
   try {
@@ -36,11 +36,12 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => null);
     const keys = body && typeof body === 'object' ? Object.keys(body) : [];
     // Managing an existing subscription (cancel, card, plan change) stays available even
-    // while new checkouts are held behind the paid-credit admission interlock.
-    if (keys.length === 1 && body.action === 'portal') {
-      return reply(await openLivePortal({ session: await organizationSession({ fresh: true }), slug, cfg, stripe: stripeProvider(cfg) }));
+    // while new checkouts are switched off.
+    if (body?.action === 'portal' && keys.every((k) => k === 'action' || k === 'plan')) {
+      return reply(await openLivePortal({ session: await organizationSession({ fresh: true }), slug, cfg, stripe: stripeProvider(cfg),
+        plan: typeof body.plan === 'string' ? body.plan : null }));
     }
-    if (!admitsPaidProviderRequests()) return reply({ error: 'Live subscriptions are not available yet.' }, 503);
+    if (!liveCheckoutOpen()) return reply({ error: 'Live subscriptions are not available yet.' }, 503);
     if (keys.length !== 1 || typeof body.plan !== 'string') return reply({ error: 'Choose a paid plan.' }, 400);
     const session = await organizationSession({ fresh: true });
     return reply(await startLiveOrganizationCheckout({ session, slug, plan: body.plan, cfg, stripe: stripeProvider(cfg), paidAdmissionReady: true }));

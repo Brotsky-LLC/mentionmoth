@@ -1,7 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { afterAll, beforeAll, expect, test } = require('bun:test');
 const { db } = require('./helpers');
-const { checkoutMarker, liveAccount, liveConfiguration, livePlans } = require('../../lib/stripeLiveOrgConfig');
+const { checkoutMarker, liveAccount, liveCheckoutOpen, liveConfiguration, livePlans } = require('../../lib/stripeLiveOrgConfig');
 const { startLiveOrganizationCheckout } = require('../../lib/stripeLiveOrgCheckout');
 const live = require('../../lib/stripeLiveSubscriptions');
 
@@ -22,11 +22,11 @@ function priceFixture(plan) {
 
 // A small in-memory Stripe: one session per idempotency key, objects returned by value.
 function fakeStripe() {
-  const byKey = new Map(), sessions = new Map(), subs = new Map(), invoices = new Map(), creates = [];
+  const byKey = new Map(), sessions = new Map(), subs = new Map(), invoices = new Map(), creates = [], portals = [];
   let n = 0, rejectNext = false;
   const clone = (x) => structuredClone(x);
   return {
-    creates, sessions, subs,
+    creates, sessions, subs, portals,
     rejectNextCreate() { rejectNext = true; },
     accounts: { retrieve: async () => ({ id: liveAccount }) },
     prices: { retrieve: async (id) => priceFixture(Object.keys(livePlans).find((p) => livePlans[p].price === id)) },
@@ -50,7 +50,7 @@ function fakeStripe() {
     billingPortal: {
       configurations: { retrieve: async (id) => ({ id, active: true, livemode: true, features: { customer_update: { enabled: false },
         subscription_update: { enabled: true, products: [{ product: 'prod_X', prices: [livePlans.starter.price, livePlans.team.price] }] } } }) },
-      sessions: { create: async (p) => ({ customer: p.customer, livemode: true, url: 'https://billing.stripe.com/p/session/live_fixture' }) },
+      sessions: { create: async (p) => { portals.push(p); return { customer: p.customer, livemode: true, url: 'https://billing.stripe.com/p/session/live_fixture' }; } },
     },
     complete(sessionId, status = 'active') {
       const s = sessions.get(sessionId);
@@ -136,6 +136,13 @@ test('a completed checkout activates the plan, grants renewal credits, follows p
   expect(await db.prepare('SELECT plan, check_credits FROM stripe_owned_live_invoice_grants WHERE organization_id=? ORDER BY period_start').all(orgId))
     .toEqual([{ plan: 'starter', check_credits: 400 }, { plan: 'team', check_credits: 1000 }]);
   expect(await live.openLivePortal({ session: owner, slug: 'aegis', cfg, stripe })).toEqual({ url: 'https://billing.stripe.com/p/session/live_fixture' });
+  // A plan card opens Stripe's confirmation page for that exact price.
+  await live.openLivePortal({ session: owner, slug: 'aegis', cfg, stripe, plan: 'starter' });
+  expect(stripe.portals.at(-1).flow_data).toEqual({ type: 'subscription_update_confirm',
+    subscription_update_confirm: { subscription: subId, items: [{ id: 'si_' + subId, price: livePlans.starter.price, quantity: 1 }] },
+    after_completion: { type: 'redirect', redirect: { return_url: 'https://app.mentionmoth.com/app?org=aegis#/plans' } } });
+  await expect(live.openLivePortal({ session: owner, slug: 'aegis', cfg, stripe, plan: 'team' })).rejects.toMatchObject({ status: 409 });
+  await expect(live.openLivePortal({ session: owner, slug: 'aegis', cfg, stripe, plan: 'agency' })).rejects.toMatchObject({ status: 400 });
 
   // Past due keeps access while Stripe retries; cancellation returns the org to Free.
   stripe.subs.get(subId).status = 'past_due';
@@ -176,4 +183,10 @@ test('ignores subscriptions from other flows and only allows portal plan changes
   expect(live.portalConfigurationAllowed(p({ enabled: false }), cfg)).toBe(true);
   expect(live.portalConfigurationAllowed(p({ enabled: true, products: [{ prices: [livePlans.agency.price] }] }), cfg)).toBe(false);
   expect(live.portalConfigurationAllowed({ ...p({ enabled: false }), livemode: false }, cfg)).toBe(false);
+});
+
+test('new live checkouts open only when the production switch is set', () => {
+  expect(liveCheckoutOpen({})).toBe(false);
+  expect(liveCheckoutOpen({ MM_STRIPE_LIVE_CHECKOUT_OPEN: '1' })).toBe(false);
+  expect(liveCheckoutOpen({ MM_STRIPE_LIVE_CHECKOUT_OPEN: 'true' })).toBe(true);
 });

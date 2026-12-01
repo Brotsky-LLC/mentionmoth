@@ -2,7 +2,7 @@
 
 This code verifies the dedicated MentionMoth **live** account and app-owned AEGIS membership. Only the exact AEGIS UUID with slug `aegis`, a saved `live` billing mode, and an owner can start a checkout. This does not enable Brotsky, which uses a separate sandbox.
 
-**Do not set live checkout flags or mark subscriptions as available yet.** The paid-provider admission interlock is intentionally hard false. The existing live webhook remains a receipt-only endpoint and cannot grant credits or override project capacity. No Stripe session, payment, existing customer or subscription is created by deploying this change.
+New live checkouts open only when `MM_STRIPE_LIVE_CHECKOUT_OPEN=true` is set in Production, in addition to the live subscription settings. Paying raises the organization's project plan; monthly check credits are recorded per paid invoice but provider requests do not yet spend them (`lib/paidCreditAdmission.js` stays false until reservations and settlement ship).
 
 ## Before enabling live checkout
 

@@ -44,7 +44,11 @@ function fake(cfg) {
     complete() {
       Object.assign(s, { status: 'complete', customer: 'cus_OwnedFixture', subscription: 'sub_OwnedFixture' });
       sub = { id: s.subscription, customer: s.customer, livemode: false, status: 'active', cancel_at_period_end: false,
-        metadata: s.metadata, items: { has_more: false, data: [{ quantity: 1, price: price(s.price) }] } };
+        metadata: s.metadata, items: { has_more: false, data: [{ id: 'si_OwnedFixture', quantity: 1, price: price(s.price) }] } };
+    },
+    setStatus(status) { sub.status = status; },
+    subscriptionEvent(type = 'customer.subscription.updated') {
+      return { id: 'evt_OwnedFixture' + (++events), livemode: false, type, data: { object: structuredClone(sub) } };
     },
     event() { return { id: 'evt_OwnedFixture' + (++events), livemode: false, type: 'checkout.session.completed', data: { object: structuredClone(s) } }; },
   };
@@ -104,7 +108,7 @@ test('only the verified bound Brotsky membership can read, and only a fresh owne
   expect(await db.prepare('SELECT 1 FROM org_billing_modes WHERE org_id=?').get('owned_' + id)).toBeUndefined();
 }));
 
-test('Agency test checkout and test portal return to the same owned org; test events never grant live capacity', async () => setup(async id => {
+test('Agency test checkout and test portal return to the same owned org and change its plan like a live subscription', async () => setup(async id => {
   const settings = env(id), cfg = billing.ownedConfig(settings);
   const access = await billing.ownedAccess(session(owner), cfg, 'brotsky');
   const stripe = fake(cfg);
@@ -124,7 +128,21 @@ test('Agency test checkout and test portal return to the same owned org; test ev
   await expect(billing.handleRoutedEvent(stripe, billing.webhookConfig(settings), { ...evt, account: 'acct_other' })).rejects.toMatchObject({ status: 400 });
   await billing.handleRoutedEvent(stripe, billing.webhookConfig(settings), evt);
   expect(await billing.status(access, cfg)).toMatchObject({ canPortal: true, subscription: { plan: 'agency', status: 'active', testCredits: null, testProjects: null } });
-  expect(await db.prepare('SELECT project_plan FROM owned_organizations WHERE id=?').get(id)).toEqual({ project_plan: 'starter' });
+  // The test subscription sets Brotsky's real plan (raised from its manual Starter plan) and records who changed it.
+  expect(await db.prepare('SELECT project_plan FROM owned_organizations WHERE id=?').get(id)).toEqual({ project_plan: 'agency' });
+  expect(await db.prepare('SELECT actor_auth_user_id, prior_plan, new_plan FROM owned_organization_project_plan_changes WHERE organization_id=?').all(id))
+    .toEqual([{ actor_auth_user_id: 'stripe:sandbox-subscription', prior_plan: 'starter', new_plan: 'agency' }]);
   expect(await billing.portal(access, cfg, stripe)).toEqual({ url: 'https://billing.stripe.com/p/session/test_owned' });
   expect(stripe.logs.at(-1)).toEqual({ portal: { customer: 'cus_OwnedFixture', configuration: cfg.portal, return_url: wanted } });
+  // Switching plans opens Stripe's confirmation page for the exact catalog price.
+  await billing.portal(access, cfg, stripe, 'team');
+  expect(stripe.logs.at(-1).portal.flow_data).toEqual({ type: 'subscription_update_confirm',
+    subscription_update_confirm: { subscription: 'sub_OwnedFixture', items: [{ id: 'si_OwnedFixture', price: cfg.prices.team, quantity: 1 }] },
+    after_completion: { type: 'redirect', redirect: { return_url: wanted } } });
+  await expect(billing.portal(access, cfg, stripe, 'agency')).rejects.toMatchObject({ status: 409 });
+  await expect(billing.portal(access, cfg, stripe, 'enterprise')).rejects.toMatchObject({ status: 400 });
+  // Canceling the test subscription returns the org to Free, since Stripe set its current plan.
+  stripe.setStatus('canceled');
+  await billing.handleRoutedEvent(stripe, billing.webhookConfig(settings), stripe.subscriptionEvent('customer.subscription.deleted'));
+  expect(await db.prepare('SELECT project_plan FROM owned_organizations WHERE id=?').get(id)).toEqual({ project_plan: 'free' });
 }));

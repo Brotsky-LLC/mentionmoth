@@ -22,17 +22,32 @@ export const planOffers: readonly PlanOffer[] = [
 /** Live Checkout only sells plans with an approved monthly credit grant (Agency has none yet). */
 export const liveCheckoutPlans: readonly PaidPlan[] = ['starter', 'team'];
 
-export type LiveBillingStatus = { enabled: boolean; canManage?: boolean };
+export type LiveBillingStatus = {
+  enabled: boolean; configured?: boolean; canManage?: boolean; canPortal?: boolean; checkoutPending?: boolean; pendingPlan?: PaidPlan | null;
+  subscription?: { plan: PaidPlan; status: string; cancelAtPeriodEnd: boolean } | null;
+};
+const endedStatuses = new Set(['canceled', 'incomplete_expired']);
+export const planRank: Record<ProjectPlan, number> = { free: 0, starter: 1, team: 2, agency: 3 };
+const hasCurrentSubscription = (status?: LiveBillingStatus | null) => !!status?.subscription && !endedStatuses.has(status.subscription.status);
 
-/** Plans a live owner may start. An organization already on a paid plan manages it instead of buying another. */
+/**
+ * Plans a live owner may buy with a new Checkout: only plans above the current one, and
+ * never while a Stripe subscription is current (that one is changed in the portal instead).
+ */
 export function liveCheckoutChoices(status: LiveBillingStatus | null | undefined, currentPlan?: ProjectPlan): PaidPlan[] {
-  if (!status?.enabled || !status.canManage) return [];
-  if (currentPlan && currentPlan !== 'free') return [];
-  return [...liveCheckoutPlans];
+  if (!status?.enabled || !status.canManage || hasCurrentSubscription(status)) return [];
+  return liveCheckoutPlans.filter((plan) => planRank[plan] > planRank[currentPlan ?? 'free']);
+}
+
+/** Plans a current subscriber can switch to through Stripe's confirmation page. */
+export function liveSwitchChoices(status: LiveBillingStatus | null | undefined): PaidPlan[] {
+  if (!status?.canPortal || !hasCurrentSubscription(status)) return [];
+  return liveCheckoutPlans.filter((plan) => plan !== status.subscription!.plan);
 }
 
 export type PlanCardAction =
   | { kind: 'checkout'; plan: PaidPlan; label: string }
+  | { kind: 'switch'; plan: PaidPlan; label: string }
   | { kind: 'current'; label: string }
   | { kind: 'unavailable'; label: string }
   | null;
@@ -41,9 +56,11 @@ export type PlanCardAction =
  * One action per plan card. `currentPlan` is the organization's real plan; in sandbox mode
  * `testPlan` is the plan of a non-terminal Stripe test subscription, which never changes limits.
  */
-export function planCardActions({ mode, choices, currentPlan, testPlan, checkoutPending, canManage }: {
+export function planCardActions({ mode, choices, switchable = [], currentPlan, testPlan, checkoutPending, canManage }: {
   mode: BillingMode | null;
   choices: readonly string[];
+  /** Plans reachable by changing the current subscription in Stripe. */
+  switchable?: readonly string[];
   currentPlan?: ProjectPlan;
   testPlan?: string | null;
   checkoutPending?: boolean;
@@ -53,8 +70,12 @@ export function planCardActions({ mode, choices, currentPlan, testPlan, checkout
   for (const { plan, name } of planOffers) {
     if (plan === currentPlan) actions[plan] = { kind: 'current', label: 'Current plan' };
     else if (mode === 'sandbox' && plan === testPlan) actions[plan] = { kind: 'current', label: 'Active test plan' };
-    else if (plan !== 'free' && mode && choices.includes(plan)) {
-      actions[plan] = { kind: 'checkout', plan, label: mode === 'live' ? `Subscribe to ${name}`
+    else if (plan !== 'free' && mode && switchable.includes(plan)) {
+      const from = (testPlan as ProjectPlan | null | undefined) ?? currentPlan ?? 'free';
+      actions[plan] = { kind: 'switch', plan, label: `${planRank[plan] > planRank[from] ? 'Upgrade' : 'Switch'} to ${name}` };
+    } else if (plan !== 'free' && mode && choices.includes(plan)) {
+      const upgrade = (currentPlan ?? 'free') !== 'free';
+      actions[plan] = { kind: 'checkout', plan, label: mode === 'live' ? `${upgrade ? 'Upgrade' : 'Subscribe'} to ${name}`
         : checkoutPending ? `Resume ${name} test checkout` : `Test ${name} checkout` };
     } else if (plan !== 'free' && mode && canManage && !checkoutPending && !testPlan && (currentPlan ?? 'free') === 'free') {
       actions[plan] = { kind: 'unavailable', label: 'Not available for checkout yet' };

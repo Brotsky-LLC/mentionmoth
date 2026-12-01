@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { liveCheckoutChoices, planCardActions, planOffers, projectUsageMeter, verifiedStripeRedirect } from '../../src/lib/planCatalog';
+import { liveCheckoutChoices, liveSwitchChoices, planCardActions, planOffers, projectUsageMeter, verifiedStripeRedirect } from '../../src/lib/planCatalog';
 import { PlanGrid } from '../../src/views/PlanGrid';
 import { livePlans } from '../../lib/stripeLiveOrgConfig';
 import { validPrice } from '../../lib/stripeSandbox';
@@ -35,11 +35,28 @@ test('sandbox owners get one test checkout per offered card, never on the curren
   expect(subscribed.starter).toBeNull();
 });
 
-test('live checkout is owner-only, free-plan-only, and never sells Agency', () => {
+test('live checkout is owner-only, only offers upgrades, and never sells Agency', () => {
   expect(liveCheckoutChoices(null)).toEqual([]);
   expect(liveCheckoutChoices({ enabled: false, canManage: true })).toEqual([]);
   expect(liveCheckoutChoices({ enabled: true, canManage: false })).toEqual([]);
-  expect(liveCheckoutChoices({ enabled: true, canManage: true }, 'starter')).toEqual([]);
+  // A plan set by hand can still be upgraded online; nothing is offered at or below it.
+  expect(liveCheckoutChoices({ enabled: true, canManage: true }, 'starter')).toEqual(['team']);
+  expect(liveCheckoutChoices({ enabled: true, canManage: true }, 'team')).toEqual([]);
+  expect(planCardActions({ mode: 'live', choices: ['team'], currentPlan: 'starter', canManage: true }).team)
+    .toEqual({ kind: 'checkout', plan: 'team', label: 'Upgrade to Team' });
+  // A current Stripe subscription is managed in the portal; an ended one can subscribe again.
+  const sub = (status: string) => ({ enabled: true, canManage: true, subscription: { plan: 'starter' as const, status, cancelAtPeriodEnd: false } });
+  expect(liveCheckoutChoices(sub('past_due'), 'free')).toEqual([]);
+  expect(liveCheckoutChoices(sub('canceled'), 'free')).toEqual(['starter', 'team']);
+  // Subscribers switch plans on Stripe's confirmation page, even while new checkouts are off.
+  expect(liveSwitchChoices({ ...sub('active'), enabled: false, canPortal: true })).toEqual(['team']);
+  expect(liveSwitchChoices({ ...sub('active'), canPortal: false })).toEqual([]);
+  expect(liveSwitchChoices({ ...sub('canceled'), canPortal: true })).toEqual([]);
+  const switching = planCardActions({ mode: 'live', choices: [], switchable: ['starter', 'team'], currentPlan: 'team', canManage: true });
+  expect(switching.starter).toEqual({ kind: 'switch', plan: 'starter', label: 'Switch to Starter' });
+  expect(switching.team).toEqual({ kind: 'current', label: 'Current plan' });
+  expect(planCardActions({ mode: 'live', choices: [], switchable: ['team'], currentPlan: 'starter' }).team)
+    .toEqual({ kind: 'switch', plan: 'team', label: 'Upgrade to Team' });
   expect(liveCheckoutChoices({ enabled: true, canManage: true }, 'free')).toEqual(['starter', 'team']);
   const actions = planCardActions({ mode: 'live', choices: ['starter', 'team'], currentPlan: 'free', canManage: true });
   expect(actions.starter).toEqual({ kind: 'checkout', plan: 'starter', label: 'Subscribe to Starter' });

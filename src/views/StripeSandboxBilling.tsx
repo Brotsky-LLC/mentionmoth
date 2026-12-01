@@ -62,6 +62,7 @@ function SandboxPlans({ activeOrgId, orgSlug, currentPlan }: { activeOrgId?: str
   }
 
   async function go(action: 'checkout' | 'portal', plan?: PaidPlan) {
+    // A plan on a portal request opens Stripe's confirmation page for switching to it.
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(plan || action);
@@ -79,14 +80,18 @@ function SandboxPlans({ activeOrgId, orgSlug, currentPlan }: { activeOrgId?: str
 
   const sub = data.subscription;
   const testPlan = sub && !terminal.has(sub.status) ? sub.plan : null;
-  const actions = planCardActions({ mode: 'sandbox', choices: view.choices, currentPlan, testPlan, checkoutPending: data.checkoutPending, canManage: data.canManage });
+  const actions = planCardActions({ mode: 'sandbox', choices: view.choices, switchable: view.switchable, currentPlan, testPlan,
+    checkoutPending: data.checkoutPending, canManage: data.canManage });
+  const owned = !!orgSlug;
   return <section aria-label="Stripe sandbox">
     <SandboxBanner owned={!!orgSlug}>
-      <p className="mt-1 text-sm text-muted-foreground">Test payments only. Sandbox subscriptions do not change your usage limits or grant spendable credits.</p>
+      <p className="mt-1 text-sm text-muted-foreground">{owned
+        ? 'Pay with Stripe test cards. An active test subscription sets this organization’s plan and project limits, just like a real one. Check credits are simulated.'
+        : 'Test payments only. Sandbox subscriptions do not change your usage limits or grant spendable credits.'}</p>
       <p className="mt-2 text-sm" role="status">
         {sub ? <>{names[sub.plan]} test subscription: {sub.status.replaceAll('_', ' ')}.
           {sub.cancelAtPeriodEnd && ' Cancels at the end of the billing period.'}
-          {sub.status === 'active' && <> Simulated allowance: {sub.testProjects === null ? 'Unlimited projects' : `${sub.testProjects} ${sub.testProjects === 1 ? 'project' : 'projects'}`}
+          {sub.status === 'active' && <> {owned ? 'Plan limit' : 'Simulated allowance'}: {sub.testProjects === null ? 'Unlimited projects' : `${sub.testProjects} ${sub.testProjects === 1 ? 'project' : 'projects'}`}
             {sub.testCredits === null ? '' : ` · ${sub.testCredits.toLocaleString()} check credits` }.</>}</>
           : data.checkoutPending ? 'Test checkout pending. Refresh after completing it in Stripe.' : 'No sandbox subscription.'}
       </p>
@@ -99,7 +104,8 @@ function SandboxPlans({ activeOrgId, orgSlug, currentPlan }: { activeOrgId?: str
       </div>
       {actionError && <p className="mt-3 text-sm text-destructive" role="alert">{actionError}</p>}
     </SandboxBanner>
-    <PlanGrid currentPlan={currentPlan} actions={actions} busy={busy} test onCheckout={(plan) => void go('checkout', plan)} />
+    <PlanGrid currentPlan={currentPlan} actions={actions} busy={busy} test onCheckout={(plan) => void go('checkout', plan)}
+      onSwitch={(plan) => void go('portal', plan)} />
   </section>;
 }
 
