@@ -25,7 +25,7 @@ import { ProjectSettings } from './ProjectSettings';
 import { ShareReport } from './ShareReport';
 
 export function ProjectPage({ id, route, admin = false }: { id: string; route: Route; admin?: boolean }) {
-  const { canViewProviderCosts } = useApp();
+  const { canViewProviderCosts, organization } = useApp();
   const sub = route.path[2] || 'overview';
   const { data: project, error, reload } = useApi<any>(`/projects/${id}/summary?persona=`, []);
   const runs = useApi<any[]>(`/projects/${id}/runs`);
@@ -54,7 +54,8 @@ export function ProjectPage({ id, route, admin = false }: { id: string; route: R
   return (
     <>
       <PageHead
-        crumbs={[{ label: 'All projects', href: '#/' }, { label: p.name }]}
+        // Inside an organization the top bar already reads "Organization / Project".
+        crumbs={organization ? undefined : [{ label: 'All projects', href: '#/' }, { label: p.name }]}
         title={p.name}
         icon={<ProjectIcon project={p} />}
         sub={p.description}

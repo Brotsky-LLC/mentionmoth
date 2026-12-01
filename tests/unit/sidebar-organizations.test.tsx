@@ -69,7 +69,7 @@ test('project cards include their domain and icon and preserve the directory acc
   expect(anchor).toContain('brotskydesigns.com');
   expect(anchor).toContain('/api/projects/prj_WithDomain/icon?site=brotskydesigns.com');
   expect(html).toContain('aria-label="Organization projects"');
-  expect(html).toContain('>Archived</span>');
+  expect(html).toContain('Archived (1)');
   expect(html.match(/<a[^>]*href="[^"]*prj_NoDomain"[^>]*>.*?<\/a>/)?.[0]).toContain('Untitled domain');
 
   const readOnly = renderToStaticMarkup(<OrganizationDirectory {...props} trackerAccess={false} />);

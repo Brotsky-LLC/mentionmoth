@@ -89,11 +89,12 @@ export function App({ admin = false, organizations, directory, scope, organizati
   else page = <Home onNew={() => setNewOpen(true)} />;
 
   const canViewProviderCosts = admin && status.data?.can_view_provider_costs === true;
-  const heading = directory ? 'Organizations' : section === 'p' ? (scopedProjects.find((p) => p.id === activeProject)?.name ?? projects.data?.find((p) => p.id === activeProject)?.name ?? 'Project')
-    : section ? ({ models: 'Models', settings: 'Settings', plans: 'Plans & usage', feedback: 'Feedback inbox', notifications: 'Alerts' } as Record<string, string>)[section] ?? section : (orgNavigation ? 'Your organizations' : 'All projects');
+  const heading = directory ? (activeOrganization ? 'Overview' : 'Organizations') : section === 'p' ? (scopedProjects.find((p) => p.id === activeProject)?.name ?? projects.data?.find((p) => p.id === activeProject)?.name ?? 'Project')
+    : section ? ({ models: 'Models', settings: 'Settings', plans: 'Plans & usage', feedback: 'Feedback inbox', notifications: 'Alerts' } as Record<string, string>)[section] ?? section
+    : activeOrganization ? 'Overview' : (orgNavigation ? 'Your organizations' : 'All projects');
 
   return (
-    <AppCtx.Provider value={{ canViewProviderCosts, status: status.data, projects: projects.data || [], reloadStatus: () => status.reload(true), reloadProjects: reloadProjectNavigation,
+    <AppCtx.Provider value={{ canViewProviderCosts, organization: activeOrganization, status: status.data, projects: projects.data || [], reloadStatus: () => status.reload(true), reloadProjects: reloadProjectNavigation,
       projectOrganization: activeOrganization && scopedProjects.some(p => p.id === activeProject) ? activeOrganization : undefined,
       transferDestinations: organizations?.filter(org => org.role === 'owner' && org.slug !== scopedSlug) }}>
       <SidebarProvider>
@@ -111,13 +112,14 @@ export function App({ admin = false, organizations, directory, scope, organizati
           </SidebarHeader>
 
           <SidebarContent>
-            <SidebarGroup>
+            {/* The switcher above links to every organization (or to the directory when you have none). */}
+            {!activeOrganization && !(organizations && organizations.length === 0) && <SidebarGroup>
               <SidebarMenu>
                 <SidebarMenuItem>
-                  <SidebarMenuButton isActive={!directory && !section && !activeOrganization} render={<a href={homeLink} />} tooltip={orgNavigation ? "All organizations" : "All projects"}><HomeIcon /><span>{orgNavigation ? "All organizations" : "All projects"}</span></SidebarMenuButton>
+                  <SidebarMenuButton isActive={!directory && !section} render={<a href={homeLink} />} tooltip={orgNavigation ? "All organizations" : "All projects"}><HomeIcon /><span>{orgNavigation ? "All organizations" : "All projects"}</span></SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>
-            </SidebarGroup>
+            </SidebarGroup>}
             {activeOrganization ? <OrganizationProjectSidebar key={activeOrganization.slug} organization={activeOrganization}
               projects={scopedProjects} activeProject={activeProject} overview={!!directory || !section}
               newProjectHref={trackerAccess && directory ? orgAppHref(activeOrganization.slug, 'new') : undefined}
@@ -137,7 +139,8 @@ export function App({ admin = false, organizations, directory, scope, organizati
           </SidebarContent>
 
           <SidebarFooter className="pb-24">
-            <SidebarMenu>
+            <SidebarGroupLabel className="px-2">Workspace</SidebarGroupLabel>
+            <SidebarMenu aria-label="Workspace">
               <SidebarMenuItem>
                 <SidebarMenuButton isActive={section === 'notifications'} render={<a href={appLink + "#/notifications"} />} tooltip="Alerts"><Bell /><span>Alerts</span></SidebarMenuButton>
                 {status.data?.unread ? <SidebarMenuBadge className="bg-destructive text-white">{status.data.unread}</SidebarMenuBadge> : null}
@@ -173,7 +176,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
           <header className="no-print sticky top-0 z-10 flex h-12 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
             <SidebarTrigger />
             <Separator orientation="vertical" className="h-4" />
-            {activeOrganization && section === 'p' && <>
+            {activeOrganization && <>
               <a href={organizationsHref(activeOrganization.slug)} className="max-w-[36%] shrink-0 truncate text-sm text-muted-foreground hover:underline">{activeOrganization.name}</a>
               <span aria-hidden="true" className="text-muted-foreground">/</span>
             </>}

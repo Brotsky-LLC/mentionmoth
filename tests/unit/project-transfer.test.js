@@ -57,6 +57,8 @@ test('only dual owners can confirm a same-origin transfer; direct, child and col
     const answer = `/responses/${f.answerId}`;
     expect((await call(f.sourceOnly, answer)).status).toBe(200);
     expect((await call(destinationMember, answer)).status).toBe(404);
+    expect((await (await call(destinationMember, `/home?ids=${f.id}`)).json()).projects).toEqual([]);
+    expect((await (await call(f.sourceOnly, `/home?ids=${f.id}`)).json()).projects.map(p => p.id)).toEqual([f.id]);
     expect((await submit(null)).status).toBe(401);
     expect((await submit(destinationMember)).status).toBe(404);
     expect((await submit(sourceMember)).status).toBe(403);
@@ -77,6 +79,8 @@ test('only dual owners can confirm a same-origin transfer; direct, child and col
     expect((await call(f.sourceOnly, '/questions/bulk', { method: 'POST', body: { action: 'delete', ids: [f.questionId] } })).status).toBe(404);
     expect(await (await call(f.sourceOnly, '/projects')).json()).toEqual([]);
     expect(await (await call(f.sourceOnly, '/home')).json()).toEqual({ projects: [], unread: 0 });
+    expect((await (await call(f.sourceOnly, `/home?ids=${f.id}`)).json()).projects).toEqual([]);
+    expect((await (await call(destinationMember, `/home?ids=${f.id}`)).json()).projects.map(p => p.id)).toEqual([f.id]);
     expect(await (await call(f.sourceOnly, '/notifications')).json()).not.toContainEqual(expect.objectContaining({ project_id: f.id }));
     expect((await call(destinationMember, answer)).status).toBe(200);
     expect((await call(destinationMember, `/actions/${f.actionId}`)).status).toBe(200);
