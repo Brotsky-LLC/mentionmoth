@@ -2,22 +2,39 @@ import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SidebarProvider } from '@coss/ui/components/sidebar';
 import { SidebarOrganizations } from '../../src/components/SidebarOrganizations';
-import { organizationsHref, orgProjectHref } from '../../src/lib/organizationNavigation';
+import { filterSidebarOrganizations, organizationInitials, organizationsHref, orgProjectHref } from '../../src/lib/organizationNavigation';
 import { OrganizationDirectory } from '../../src/components/OrganizationDirectory';
 
-test('sidebar shows only supplied organizations and selects the current one', () => {
+test('sidebar identifies the current membership and keeps a link for an empty directory', () => {
   const html = renderToStaticMarkup(<SidebarProvider>
     <SidebarOrganizations directory organizations={[
-      { name: 'First team', slug: 'first-team' },
-      { name: 'Second team', slug: 'second-team' },
+      { name: 'First team', slug: 'first-team', role: 'member' },
+      { name: 'Second team', slug: 'second-team', role: 'owner' },
     ]} activeSlug="second-team" />
   </SidebarProvider>);
-  expect(html).toContain('aria-label="Switch organization"');
-  expect(html).toContain('<option value="first-team">First team</option>');
-  expect(html).toContain('<option value="second-team" selected="">Second team</option>');
-  expect(html).not.toContain('brotsky-llc');
+  expect(html).toContain('aria-label="Switch organization: Second team"');
+  expect(html).toContain('>Second team</span>');
+  expect(html).toContain('>owner</span>');
+  expect(html).not.toContain('First team');
+  const fallback = renderToStaticMarkup(<SidebarProvider><SidebarOrganizations organizations={[]} directory /></SidebarProvider>);
+  expect(fallback).toContain('href="/app/organizations"');
   expect(organizationsHref('second-team')).toBe('/app/organizations?org=second-team');
   expect(organizationsHref()).toBe('/app/organizations');
+});
+
+test('organization search filters memberships by name or slug without changing their order', () => {
+  const organizations = [{ name: 'First team', slug: 'first-team' }, { name: 'Other Team', slug: 'brotsky' }];
+  expect(filterSidebarOrganizations(organizations, ' TEAM ')).toEqual(organizations);
+  expect(filterSidebarOrganizations(organizations, 'BROTSKY')).toEqual([organizations[1]!]);
+  expect(filterSidebarOrganizations(organizations, '  ')).toBe(organizations);
+  expect(filterSidebarOrganizations(organizations, 'unrelated')).toEqual([]);
+});
+
+test('organization fallback initials use readable name characters', () => {
+  expect(organizationInitials(' Brotsky, LLC ')).toBe('BL');
+  expect(organizationInitials('MentionMoth')).toBe('ME');
+  expect(organizationInitials('Å Équipe')).toBe('ÅÉ');
+  expect(organizationInitials('😃')).toBe('?');
 });
 
 test('app home shows all memberships, and an organization shows links only for its projects', () => {
