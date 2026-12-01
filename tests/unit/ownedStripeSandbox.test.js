@@ -35,7 +35,17 @@ function fake(cfg) {
     } },
     subscriptions: { retrieve: async () => structuredClone(sub) },
     billingPortal: {
-      configurations: { retrieve: async () => ({ id: cfg.portal, active: true, livemode: false, features: { customer_update: { enabled: false }, subscription_update: { enabled: false } } }) },
+      configurations: { retrieve: async (id, options) => ({
+        id, active: true, livemode: false,
+        features: {
+          customer_update: { enabled: false },
+          subscription_update: { enabled: true,
+            ...(options?.expand?.includes('features.subscription_update.products') && {
+              products: Object.values(cfg.prices).map(price => ({ prices: [price] })),
+            }),
+          },
+        },
+      }) },
       sessions: { create: async (params) => {
         logs.push({ portal: params });
         return { customer: params.customer, livemode: false, url: 'https://billing.stripe.com/p/session/test_owned' };
