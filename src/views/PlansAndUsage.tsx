@@ -1,5 +1,6 @@
 import { projectPlanNames } from '../lib/projectPlan';
 import type { SidebarOrganization } from '../lib/organizationNavigation';
+import { usesOwnedSandboxBilling } from '../lib/sandboxBillingView';
 import { creditPacks } from '../lib/creditPacks';
 import { OwnedStripeSandboxBilling, StripeSandboxBilling } from './StripeSandboxBilling';
 import { LiveOrganizationBilling } from './LiveOrganizationBilling';
@@ -16,16 +17,18 @@ const offers = [
 
 export function PlansAndUsage({ quota, organization }: { quota?: FreeQuota | null; organization?: SidebarOrganization }) {
   const usage = organization?.usage;
+  const ownedSandbox = organization && usesOwnedSandboxBilling(organization.slug);
   return (
     <Card className="xl:col-span-2">
       <CardHead title="Plans & usage" sub="Monthly subscriptions and prepaid credit add-ons" />
       {usage && <div className="mb-4 rounded-lg border bg-muted/30 p-4">
         <h3 className="text-sm font-semibold">{organization.name} · {projectPlanNames[usage.plan]} plan</h3>
         <p className="mt-1 text-sm" role="status">{usage.used} {usage.limit === null ? 'projects · Unlimited projects' : `of ${usage.limit} project slots used`}. Archived projects count toward the limit.</p>
-        <p className="mt-2 text-sm text-muted-foreground">{organization.role === 'owner'
-          ? 'Live upgrades aren’t available in the app yet. Contact your MentionMoth representative to request a different plan.'
-          : 'Ask an organization owner to request a different plan.'}</p>
+        {!ownedSandbox && <p className="mt-2 text-sm text-muted-foreground">{organization.role === 'owner'
+          ? 'Contact your MentionMoth representative if you need a different plan and do not see a checkout option.'
+          : 'Ask an organization owner to request a different plan.'}</p>}
       </div>}
+      {ownedSandbox && <OwnedStripeSandboxBilling key={organization.slug} orgSlug={organization.slug} />}
       {quota && <div className="mb-4 rounded-lg border border-border bg-muted/30 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Your current run allowance</h3>
@@ -58,11 +61,10 @@ export function PlansAndUsage({ quota, organization }: { quota?: FreeQuota | nul
         </ul>
       </section>
       <p className="mt-3 text-sm text-muted-foreground">
-        One check is one question on one model. Credit rates depend on the model and web search, and will be shown before a run. Subscriptions and packs are not available yet. No automatic overages.
+        One check is one question on one model. Credit rates depend on the model and web search, and will be shown before a run. Credit packs are not available yet. No automatic overages.
       </p>
-      {organization ? (organization.slug === 'aegis'
-        ? <LiveOrganizationBilling key={organization.slug} orgSlug={organization.slug} />
-        : <OwnedStripeSandboxBilling key={organization.slug} orgSlug={organization.slug} />) : <StripeSandboxBilling />}
+      {organization?.slug === 'aegis' && <LiveOrganizationBilling key={organization.slug} orgSlug={organization.slug} />}
+      {!organization && <StripeSandboxBilling />}
     </Card>
   );
 }

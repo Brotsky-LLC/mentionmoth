@@ -3,20 +3,7 @@ import { useRef, useState } from 'react';
 import { api, useApi } from '../lib/api';
 import { Button } from '../components/ui';
 
-type Plan = 'starter' | 'team' | 'agency';
-type Billing = {
-  enabled: boolean;
-  orgId?: string;
-  orgSlug?: string;
-  availablePlans?: Plan[];
-  canManage?: boolean;
-  canPortal?: boolean;
-  checkoutPending?: boolean;
-  pendingPlan?: Plan | null;
-  subscription?: { plan: Plan; status: string; cancelAtPeriodEnd: boolean; testCredits: number | null; testProjects: number | null } | null;
-};
-const names = { starter: 'Starter', team: 'Team', agency: 'Agency' };
-const terminal = new Set(['canceled', 'incomplete_expired']);
+import { sandboxBillingView, sandboxPlanNames as names, type SandboxBillingStatus, type SandboxPlan } from '../lib/sandboxBillingView';
 
 export function StripeSandboxBilling() {
   return process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ? <OrgSandboxBilling /> : <SandboxBillingControls />;
@@ -41,14 +28,28 @@ export function OwnedStripeSandboxBilling({ orgSlug }: { orgSlug: string }) {
 
 function SandboxBillingControls({ activeOrgId, orgSlug }: { activeOrgId?: string; orgSlug?: string } = {}) {
   const path = orgSlug ? '/billing/sandbox/organization?' + new URLSearchParams({ org: orgSlug }) : '/billing/sandbox';
-  const { data, error, reload } = useApi<Billing>(path);
+  const { data, error, loading, reload } = useApi<SandboxBillingStatus>(path);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
   const inFlight = useRef(false);
-  if (data?.enabled && ((activeOrgId && data.orgId !== activeOrgId) || (orgSlug && data.orgSlug !== orgSlug))) return <p className="mt-3 text-sm text-muted-foreground">Switching billing organization…</p>;
-  if (!data?.enabled) return error ? <p className="mt-3 text-sm text-muted-foreground">Sandbox billing status is unavailable.</p> : null;
+  const view = sandboxBillingView(data, { error, loading, orgSlug, activeOrgId });
+  if (view.state !== 'ready' || !data) {
+    // Keep the legacy preview unobtrusive; the owned Plans page must explain a missing upgrade.
+    if (!orgSlug && view.state !== 'error' && view.state !== 'mismatch') return null;
+    return <section aria-label="Stripe sandbox" className="my-4 rounded-lg border border-border p-4">
+      <h3 className="font-semibold">{orgSlug ? 'Test a plan upgrade' : 'Stripe sandbox'}</h3>
+      <p className="mt-1 text-sm text-muted-foreground" role={view.state === 'error' ? 'alert' : 'status'}>
+        {view.state === 'disabled' ? 'Test upgrades are not available for this organization right now.'
+          : view.state === 'error' ? 'Sandbox billing status is unavailable.'
+          : view.state === 'mismatch' ? 'Sandbox billing could not be verified for this organization.'
+          : 'Checking test upgrade availability…'}
+      </p>
+      {view.state !== 'loading' && <Button type="button" size="sm" className="mt-3"
+        onClick={() => void reload()}>Retry test availability</Button>}
+    </section>;
+  }
 
-  async function go(action: 'checkout' | 'portal', plan?: Plan) {
+  async function go(action: 'checkout' | 'portal', plan?: SandboxPlan) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(plan || action);
@@ -65,10 +66,9 @@ function SandboxBillingControls({ activeOrgId, orgSlug }: { activeOrgId?: string
   }
 
   const sub = data.subscription;
-  const available = !sub || terminal.has(sub.status);
-  const choices: Plan[] = data.pendingPlan ? [data.pendingPlan] : data.availablePlans ?? ['starter', 'team'];
-  return <section aria-label="Stripe sandbox" className="mt-5 rounded-lg border border-border p-4">
-    <h3 className="font-semibold">Stripe sandbox{orgSlug && ' · TEST ONLY'}</h3>
+  return <section aria-label="Stripe sandbox" className={orgSlug ? 'my-4 rounded-lg border border-primary/30 bg-primary/5 p-4' : 'mt-5 rounded-lg border border-border p-4'}>
+    <h3 className="font-semibold">{orgSlug ? 'Test a plan upgrade' : 'Stripe sandbox'}</h3>
+    {orgSlug && <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-primary">Stripe sandbox · Test only</p>}
     <p className="mt-1 text-sm text-muted-foreground">Test payments only. Sandbox subscriptions do not change your usage limits or grant spendable credits.</p>
     <p className="mt-2 text-sm" role="status">
       {sub ? <>{names[sub.plan]} test subscription: {sub.status.replaceAll('_', ' ')}.
@@ -79,7 +79,7 @@ function SandboxBillingControls({ activeOrgId, orgSlug }: { activeOrgId?: string
     </p>
     {orgSlug && !data.canManage && <p className="mt-2 text-sm text-muted-foreground">Only an organization owner can manage test billing.</p>}
     <div className="mt-3 flex flex-wrap gap-2">
-      {data.canManage && available && choices.map((plan) => <Button key={plan} size="sm" type="button"
+      {view.choices.map((plan) => <Button key={plan} size="sm" type="button"
         disabled={!!busy} loading={busy === plan} onClick={() => void go('checkout', plan)}>
         {data.checkoutPending ? `Resume ${names[plan]} test checkout` : `Test ${names[plan]} checkout`}
       </Button>)}
