@@ -36,5 +36,8 @@ export function sandboxBillingView(
   const choices = !canStart ? [] : data.checkoutPending
     ? offered.filter(plan => plan === data.pendingPlan)
     : offered;
-  return { state: 'ready', choices } as const;
+  // A current test subscription changes plan on Stripe's confirmation page, not a second checkout.
+  const current = data.subscription && !terminal.has(data.subscription.status) ? data.subscription.plan : null;
+  const switchable = data.canManage && data.canPortal && current ? offered.filter(plan => plan !== current) : [];
+  return { state: 'ready', choices, switchable } as const;
 }

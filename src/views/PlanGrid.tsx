@@ -5,11 +5,12 @@ import { cn } from '../lib/cn';
 import { Button, Pill } from '../components/ui';
 
 /** Subscription plans as cards; each card owns its own purchase/upgrade action. */
-export function PlanGrid({ actions, currentPlan, busy, onCheckout, test }: {
+export function PlanGrid({ actions, currentPlan, busy, onCheckout, onSwitch, test }: {
   actions?: Partial<Record<ProjectPlan, PlanCardAction>>;
   currentPlan?: ProjectPlan;
   busy?: string | null;
   onCheckout?: (plan: PaidPlan) => void;
+  onSwitch?: (plan: PaidPlan) => void;
   test?: boolean;
 }) {
   return (
@@ -40,7 +41,7 @@ export function PlanGrid({ actions, currentPlan, busy, onCheckout, test }: {
               ))}
             </ul>
             <div className="mt-auto pt-5">
-              <PlanAction action={action} busy={busy} onCheckout={onCheckout} test={test} />
+              <PlanAction action={action} busy={busy} onCheckout={action?.kind === 'switch' ? onSwitch : onCheckout} test={test} />
             </div>
           </li>
         );
@@ -51,7 +52,7 @@ export function PlanGrid({ actions, currentPlan, busy, onCheckout, test }: {
 
 function PlanAction({ action, busy, onCheckout, test }: { action: PlanCardAction; busy?: string | null; onCheckout?: (plan: PaidPlan) => void; test?: boolean }) {
   if (!action) return null;
-  if (action.kind === 'checkout') {
+  if (action.kind === 'checkout' || action.kind === 'switch') {
     return (
       <Button type="button" variant="primary" className="w-full" disabled={!!busy || !onCheckout} loading={busy === action.plan}
         onClick={() => onCheckout?.(action.plan)}>

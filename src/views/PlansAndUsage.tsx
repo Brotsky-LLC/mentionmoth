@@ -17,7 +17,7 @@ export function PlansAndUsage({ quota, organization }: { quota?: FreeQuota | nul
   const ownedSandbox = organization && usesOwnedSandboxBilling(organization.slug);
   const plans = !organization ? <StripeSandboxPlans />
     : ownedSandbox ? <OwnedSandboxPlans key={organization.slug} orgSlug={organization.slug} currentPlan={currentPlan} />
-    : organization.slug === 'aegis' ? <LivePlans key={organization.slug} orgSlug={organization.slug} currentPlan={currentPlan} />
+    : organization.slug === 'aegis' ? <LivePlans key={organization.slug} orgSlug={organization.slug} currentPlan={currentPlan} isOwner={organization.role === 'owner'} />
     : <PlanGrid currentPlan={currentPlan} actions={planCardActions({ mode: null, choices: [], currentPlan })} />;
   return (
     <Card className="p-6 xl:col-span-2">
@@ -25,7 +25,7 @@ export function PlansAndUsage({ quota, organization }: { quota?: FreeQuota | nul
         <h2 className="font-heading font-semibold text-xl tracking-tight">Plans &amp; usage</h2>
         <p className="mt-1 text-sm text-muted-foreground">Monthly subscriptions and prepaid credit add-ons</p>
       </header>
-      {usage && organization && <UsageSummary organization={organization} usage={usage} ownedSandbox={!!ownedSandbox} />}
+      {usage && organization && <UsageSummary organization={organization} usage={usage} hideContactNote={!!ownedSandbox || organization.slug === 'aegis'} />}
       {quota && <div className="mb-5 rounded-xl border bg-muted/30 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Your current run allowance</h3>
@@ -62,8 +62,9 @@ export function PlansAndUsage({ quota, organization }: { quota?: FreeQuota | nul
   );
 }
 
-function UsageSummary({ organization, usage, ownedSandbox }: {
-  organization: SidebarOrganization; usage: NonNullable<SidebarOrganization['usage']>; ownedSandbox: boolean;
+// Organizations with their own billing panel (Brotsky sandbox, AEGIS live) explain upgrades there.
+function UsageSummary({ organization, usage, hideContactNote }: {
+  organization: SidebarOrganization; usage: NonNullable<SidebarOrganization['usage']>; hideContactNote: boolean;
 }) {
   const meter = projectUsageMeter(usage);
   return (
@@ -82,7 +83,7 @@ function UsageSummary({ organization, usage, ownedSandbox }: {
           <div className={cn('h-full rounded-full transition-[width]', meter.over ? 'bg-warning' : 'bg-primary')} style={{ width: `${meter.percent}%` }} />
         </div>
       )}
-      {!ownedSandbox && <p className="mt-3 text-sm text-muted-foreground">{organization.role === 'owner'
+      {!hideContactNote && <p className="mt-3 text-sm text-muted-foreground">{organization.role === 'owner'
         ? 'Contact your MentionMoth representative if you need a different plan and do not see a checkout option.'
         : 'Ask an organization owner to request a different plan.'}</p>}
     </div>

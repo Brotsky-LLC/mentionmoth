@@ -484,9 +484,9 @@ over. No billing account, payment, credits, or historical usage record is reassi
 
 Project capacity belongs to the MentionMoth organization and includes both active and archived projects: Free **1**, Starter **3**, Team **10**, Agency **unlimited**. Create, duplicate, import, MCP creation, admin assignment, and incoming transfers share the same limit. Existing projects stay accessible after a downgrade; only additions are blocked. Deleting or transferring out a project frees a slot. Archiving or restoring does not change capacity.
 
-Until live billing is connected to MentionMoth-owned organizations, **Admin → MentionMoth organizations → Project plan** is the source of truth. Signup creates a Free organization. Migration 26 keeps all existing projects and records Free by default because this app has never granted a live Stripe subscription. Before rollout, review any agreements outside the app and prepare a list keyed by the verified MentionMoth organization slug; do not infer payment from project count or Stripe sandbox. Once the migration and Admin screen are available, set each verified organization’s plan before asking it to create or transfer projects. Changing the plan here is audited and changes capacity only; it does not create or cancel Stripe subscriptions. Sandbox checkout never grants project capacity; an active live subscription raises it (see Stripe live webhook). Send organization owners to Plans & usage to compare plans and request a manual upgrade.
+Until live billing is connected to MentionMoth-owned organizations, **Admin → MentionMoth organizations → Project plan** is the source of truth. Signup creates a Free organization. Migration 26 keeps all existing projects and records Free by default because this app has never granted a live Stripe subscription. Before rollout, review any agreements outside the app and prepare a list keyed by the verified MentionMoth organization slug; do not infer payment from project count or Stripe sandbox. Once the migration and Admin screen are available, set each verified organization’s plan before asking it to create or transfer projects. Changing the plan here is audited and changes capacity only; it does not create or cancel Stripe subscriptions. An active live subscription raises project capacity (see Stripe live webhook), and so does a Brotsky test subscription in the app-owned sandbox; the legacy Clerk sandbox never does. A plan set here is never lowered by Stripe. Owners upgrade from Plans & usage.
 
-### App-owned Brotsky Stripe sandbox (test only)
+### App-owned Brotsky Stripe sandbox (test cards, real plan changes)
 
 The app-owned lane is separate from the legacy Clerk sandbox. It is off unless
 `MM_STRIPE_SANDBOX_BROTSKY_ENABLED=true` and
@@ -502,12 +502,15 @@ from .env.example. Keep the live webhook signing secret distinct. The same
 `/api/billing/sandbox/webhook` destination verifies the sandbox signature and
 routes only the recognized checkout/subscription events; do not point live
 Stripe at it. `STRIPE_SANDBOX_PORTAL_CONFIG_ID` is optional and must identify
-a test portal configuration with subscription and customer changes disabled.
+a test portal configuration with customer changes disabled; to switch plans from
+the plan cards, enable subscription updates limited to the catalog test prices.
 The Clerk sandbox flag is independent and can remain off.
 
 An authenticated Brotsky owner can start or resume Starter, Team, or Agency
 test checkout from their own Plans & usage screen when the owned sandbox panel
 is mounted. Test prices must match the versioned monthly USD catalog before
-opening Stripe. Sandbox activity never changes an organization's real plan,
-project limits, or spendable check credits; Agency has no assumed check-credit
-allowance.
+opening Stripe. This lane runs the same plan logic as live billing: an active
+test subscription sets Brotsky's real plan and project limits, a plan switched on
+Stripe's confirmation page follows, and a canceled one returns Brotsky to Free
+(a plan an admin set by hand is never lowered). Check credits stay simulated;
+Agency has no assumed check-credit allowance.

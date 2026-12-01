@@ -60,7 +60,9 @@ export async function POST(req: Request) {
       if (keys.length === 2 && keys.includes('plan') && body.action === 'checkout') {
         return json(await checkout(access, cfg, provider(cfg), body.plan));
       }
-      if (keys.length === 1 && body.action === 'portal') return json(await portal(access, cfg, provider(cfg)));
+      if (body.action === 'portal' && keys.every((k) => k === 'action' || k === 'plan')) {
+        return json(await portal(access, cfg, provider(cfg), typeof body.plan === 'string' ? body.plan : null));
+      }
     }
     return json({ error: 'Choose a sandbox billing action.' }, 400);
   } catch (error) {
