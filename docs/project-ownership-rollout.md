@@ -13,4 +13,8 @@
    ```
    This short, bounded operation rechecks for orphans under the table lock and makes the ownership column `NOT NULL`. It does not assign anyone’s projects. If rows remain or the lock times out, it does not alter the schema. Re-run without flags to verify `enforced: true`. This phase is deliberately not an automatic deployment migration.
 
-This change records ownership and authorizes the creation destination. It does not implement full per-organization isolation for the legacy early-access tracker or change the billing organization.
+Migration 25 adds owner-to-owner transfer of previously assigned projects in Project settings. Hosted browser project detail,
+child resources, collections, and new realtime capabilities are membership-scoped. This does not alter explicit platform-admin
+exports or global early-access installation settings. Schedule options remain but the schedule is paused, new deliveries do
+not use the legacy shared webhooks, and earlier public links, MCP grants, and per-project secrets do not carry over.
+Provider-usage and original ownership history remain unchanged. No billing or credits are reassigned.

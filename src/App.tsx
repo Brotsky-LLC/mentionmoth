@@ -75,6 +75,11 @@ export function App({ admin = false, organizations, directory, scope, organizati
   else if (!section && organizationHome) page = organizationHome;
   else if (!status.data && status.loading) page = <Loading />;
   else if (needsKey) page = <AppSettings firstRun />;
+  else if (section === 'p' && id && scope && !scopedProjects.some(project => project.id === id)) page = <div className="rounded-xl border bg-card p-5">
+    <h2 className="text-lg font-semibold">Project not found in this organization</h2>
+    <p className="mt-2 text-sm text-muted-foreground">It may have moved, or you no longer have access to it.</p>
+    <a href={orgAppHref(scope.slug)} className="mt-3 inline-block text-sm underline">Back to organization projects</a>
+  </div>;
   else if (section === 'p' && id) page = <ProjectPage key={id} id={id} route={route} admin={admin} />;
   else if (section === 'models') page = <Models />;
   else if (section === 'settings') page = <AppSettings />;
@@ -88,7 +93,9 @@ export function App({ admin = false, organizations, directory, scope, organizati
     : section ? ({ models: 'Models', settings: 'Settings', plans: 'Plans & usage', feedback: 'Feedback inbox', notifications: 'Alerts' } as Record<string, string>)[section] ?? section : (orgNavigation ? 'Your organizations' : 'All projects');
 
   return (
-    <AppCtx.Provider value={{ canViewProviderCosts, status: status.data, projects: projects.data || [], reloadStatus: () => status.reload(true), reloadProjects: reloadProjectNavigation }}>
+    <AppCtx.Provider value={{ canViewProviderCosts, status: status.data, projects: projects.data || [], reloadStatus: () => status.reload(true), reloadProjects: reloadProjectNavigation,
+      projectOrganization: activeOrganization && scopedProjects.some(p => p.id === activeProject) ? activeOrganization : undefined,
+      transferDestinations: organizations?.filter(org => org.role === 'owner' && org.slug !== scopedSlug) }}>
       <SidebarProvider>
         <Sidebar collapsible="icon" className="no-print">
           <SidebarHeader>

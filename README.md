@@ -71,8 +71,7 @@ and does not send the snapshot to a provider.
 
 MentionMoth exposes a stateless Streamable HTTP MCP endpoint at `/api/mcp`. It is **off by default**. Set
 `MM_MCP_ENABLED=true` on the intended environment and use HTTPS outside localhost. Existing Clerk sign-in
-and web API permissions are unchanged. Today's app has no per-user organization or team memberships;
-each MCP credential is independently granted access to **only** its explicit project IDs and projects it creates.
+remains separate from app-owned organization membership. Each MCP credential is independently granted access to **only** its explicit project IDs and projects it creates.
 
 After the instance has applied its migrations, an operator with database access can manage credentials.
 Set `DATABASE_URL` securely for the intended instance; store the token returned by `create` in your secret
@@ -456,3 +455,10 @@ and two-organization isolation before switching billing and enabling invitations
 
 
 See [Project organization rollout](docs/project-ownership-rollout.md) for assigning historical projects and enforcing ownership in two stages.
+
+To move an assigned project, open it from its organization and go to **Settings → Project ownership → Transfer project**.
+You must own both organizations. Choose the destination and confirm after any runs finish. The project keeps its ID,
+questions, runs, reports, and analysis history. Its previous organization loses access unless the viewer also belongs
+to the destination. Existing public links and project MCP grants are revoked, project-specific credentials are cleared,
+and scheduled runs pause until the destination team reviews and re-enables them. Legacy shared webhooks are not carried
+over. No billing account, payment, credits, or historical usage record is reassigned. Transfers are audited.
