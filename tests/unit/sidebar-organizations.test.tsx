@@ -37,3 +37,22 @@ test('app home shows all memberships, and an organization shows links only for i
   expect(selected).toContain(orgProjectHref('first-team', 'prj_First123'));
   expect(selected).toContain('All organizations');
 });
+
+test('the project link includes its domain and preserves the directory access gate', () => {
+  const active = { name: 'Brotsky, LLC', slug: 'brotsky', role: 'member' as const };
+  const props = { organizations: [active], active, projects: [
+    { id: 'prj_WithDomain', name: 'Brotsky Designs', target_domain: 'brotskydesigns.com' },
+    { id: 'prj_NoDomain', name: 'Untitled domain' },
+  ], verified: true };
+  const href = '/app?org=brotsky#/p/prj_WithDomain';
+  const html = renderToStaticMarkup(<OrganizationDirectory {...props} trackerAccess />);
+  const anchor = html.match(/<a[^>]*href="[^"]*prj_WithDomain"[^>]*>.*?<\/a>/)?.[0];
+  expect(anchor).toContain(href);
+  expect(anchor).toContain('Brotsky Designs');
+  expect(anchor).toContain('brotskydesigns.com');
+  expect(html.match(/<a[^>]*href="[^"]*prj_NoDomain"[^>]*>.*?<\/a>/)?.[0]).toContain('Untitled domain');
+
+  const readOnly = renderToStaticMarkup(<OrganizationDirectory {...props} trackerAccess={false} />);
+  expect(readOnly).toContain('brotskydesigns.com');
+  expect(readOnly).not.toContain(href);
+});

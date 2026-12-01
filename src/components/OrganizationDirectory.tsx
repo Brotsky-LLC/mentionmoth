@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft, Building2 } from 'lucide-react';
+import { ArrowLeft, Building2, ChevronRight } from 'lucide-react';
 import { organizationsHref, orgAppHref, orgProjectHref, type SidebarOrganization } from '../lib/organizationNavigation';
 
 import { OnboardingCreateOrganization } from './OnboardingCreateOrganization';
@@ -48,11 +48,19 @@ export function OrganizationDirectory({ organizations, active, projects, verifie
         </div>
         {projects.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No projects are assigned to this organization. Start with a brand or website you want to track.</p>
           : <ul className="mt-2 divide-y">
-            {projects.map((project) => <li key={project.id} className="break-words py-2">
-              {trackerAccess ? <Link className="font-medium" href={orgProjectHref(active.slug, project.id)}>{project.name}</Link>
-                : <p className="font-medium">{project.name}</p>}
-              {project.target_domain && <p className="text-sm text-muted-foreground">{project.target_domain}</p>}
-            </li>)}
+            {projects.map((project) => {
+              const identity = <span className="min-w-0 break-words">
+                <span className="block font-medium">{project.name}</span>
+                {project.target_domain && <>{' '}<span className="block text-sm text-muted-foreground">{project.target_domain}</span></>}
+              </span>;
+              return <li key={project.id}>
+                {trackerAccess ? <Link href={orgProjectHref(active.slug, project.id)}
+                  className="flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-2 no-underline hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
+                  {identity}
+                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                </Link> : <div className="flex min-h-11 items-center px-2 py-2">{identity}</div>}
+              </li>;
+            })}
           </ul>}
       </section>
       {verified && <OnboardingTeam organizationSlug={active.slug} />}
