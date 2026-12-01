@@ -38,10 +38,13 @@ test('Brotsky bootstrap verifies identity, previews, copies settings, scopes pro
       { name: 'Brotsky, LLC', slug: 'brotsky-llc', role: 'owner' },
       { name: 'Other LLC', slug: 'other-llc', role: 'member' },
     ]);
-    expect(await listOrganizationProjects(owner, 'brotsky-llc')).toContainEqual({ id: legacy, name: 'Legacy Alpha', target_domain: 'example.test' });
+    expect(await listOrganizationProjects(owner, 'brotsky-llc')).toContainEqual({ id: legacy, name: 'Legacy Alpha', target_domain: 'example.test', archived_at: null });
     expect(await listOrganizationProjects(otherOwner, 'brotsky-llc')).toEqual([]);
     expect(await listOrganizationProjects(outsider, 'other-llc')).toEqual([]);
-    expect(await listOrganizationProjects(owner, 'other-llc')).toEqual([{ id: protectedProject, name: 'Other project', target_domain: '' }]);
+    expect(await listOrganizationProjects(owner, 'other-llc')).toEqual([{ id: protectedProject, name: 'Other project', target_domain: '', archived_at: null }]);
+    await db.prepare('UPDATE projects SET archived_at=now() WHERE id=?').run(protectedProject);
+    expect((await listOrganizationProjects(owner, 'other-llc'))[0].archived_at).toBeTruthy();
+    expect(await listOrganizationProjects(otherOwner, 'brotsky-llc')).toEqual([]);
     const keys = new Map((await db.prepare('SELECT key,value FROM owned_organization_settings WHERE organization_id=?').all(org)).map((r) => [r.key, r.value]));
     expect(keys.get('judge_model')).toBe('fixture/model');
     expect(keys.get('slack_webhook_url')).toBe('https://example.test/private-org-webhook');

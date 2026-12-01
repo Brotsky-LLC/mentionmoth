@@ -16,3 +16,11 @@ export function organizationInitials(name: string) {
   const firsts = second ? [Array.from(first)[0], Array.from(second)[0]] : Array.from(first).slice(0, 2);
   return firsts.join('').toUpperCase();
 }
+
+export type SidebarProject = { id: string; name: string; target_domain?: string; archived_at?: string | null };
+export const activeOrganizationProjects = (projects: SidebarProject[]) => projects.filter(project => !project.archived_at);
+
+export function filterOrganizationProjects(projects: SidebarProject[], query: string) {
+  const term = query.trim().toLowerCase();
+  return term ? projects.filter(({ name, target_domain }) => name.toLowerCase().includes(term) || target_domain?.toLowerCase().includes(term)) : projects;
+}

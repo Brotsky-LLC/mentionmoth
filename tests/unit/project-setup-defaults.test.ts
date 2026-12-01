@@ -1,15 +1,18 @@
 import { expect, test } from 'bun:test';
 import { defaultProjectOrganization, mergeProjectDraft, projectDomain } from '../../src/views/ProjectSettings';
 
-test('selects the current org, keeps a valid manual choice, and does not guess an org when several exist', () => {
+test('locks scoped creation to its org and keeps an explicit choice only when unscoped', () => {
   const first = { id: 'first', name: 'First', slug: 'first-slug' };
   const second = { id: 'second', name: 'Second', slug: 'second-slug' };
   const organizations = [first, second];
   expect(defaultProjectOrganization(organizations, '', 'second-slug')).toEqual(second);
-  expect(defaultProjectOrganization(organizations, 'first', 'second-slug')).toEqual(first);
+  expect(defaultProjectOrganization(organizations, 'first', 'second-slug')).toEqual(second);
+  expect(defaultProjectOrganization(organizations, 'first')).toEqual(first);
+  expect(defaultProjectOrganization(organizations, '')).toBeUndefined();
   expect(defaultProjectOrganization(organizations, 'removed', 'second-slug')).toEqual(second);
   expect(defaultProjectOrganization(organizations, '', 'unavailable')).toBeUndefined();
   expect(defaultProjectOrganization([first], '')).toEqual(first);
+  expect(defaultProjectOrganization([first], 'first', 'unavailable')).toBeUndefined();
   expect(defaultProjectOrganization([], '')).toBeUndefined();
 });
 

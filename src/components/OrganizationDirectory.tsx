@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { ArrowLeft, Building2, ChevronRight } from 'lucide-react';
-import { organizationsHref, orgAppHref, orgProjectHref, type OrganizationRole, type SidebarOrganization } from '../lib/organizationNavigation';
+import { organizationsHref, orgAppHref, orgProjectHref, type OrganizationRole, type SidebarOrganization, type SidebarProject } from '../lib/organizationNavigation';
 
 import { OnboardingCreateOrganization } from './OnboardingCreateOrganization';
 import { OnboardingTeam } from './OnboardingTeam';
 
 export type OrgMembership = SidebarOrganization & { role: OrganizationRole };
-export type DirectoryProject = { id: string; name: string; target_domain?: string };
+export type DirectoryProject = SidebarProject;
 
 export function OrganizationDirectory({ organizations, active, projects, verified, trackerAccess, backLink = false }: {
   organizations: OrgMembership[];
@@ -50,7 +50,7 @@ export function OrganizationDirectory({ organizations, active, projects, verifie
           : <ul className="mt-2 divide-y">
             {projects.map((project) => {
               const identity = <span className="min-w-0 break-words">
-                <span className="block font-medium">{project.name}</span>
+                <span className="block font-medium">{project.name}{project.archived_at && <span className="ml-2 text-xs font-normal text-muted-foreground">Archived</span>}</span>
                 {project.target_domain && <>{' '}<span className="block text-sm text-muted-foreground">{project.target_domain}</span></>}
               </span>;
               return <li key={project.id}>

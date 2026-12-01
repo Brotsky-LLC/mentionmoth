@@ -239,8 +239,8 @@ const EMPTY: NewProject = { name: '', description: '', target_domain: '', brand:
 export const competitorsText = (cs: { name: string; terms?: string[] }[]) => cs.map((c) => (c.terms?.length ? `${c.name}: ${c.terms.join(', ')}` : c.name)).join('\n');
 
 export function defaultProjectOrganization(organizations: ProjectOrganization[], chosenId: string, initialSlug?: string) {
+  if (initialSlug) return organizations.find((org) => org.slug === initialSlug);
   return organizations.find((org) => org.id === chosenId)
-    ?? organizations.find((org) => Boolean(initialSlug) && org.slug === initialSlug)
     ?? (organizations.length === 1 ? organizations[0] : undefined);
 }
 
@@ -377,6 +377,9 @@ export function NewProjectModal({ open, onClose, onCreated, initialOrgSlug }: { 
       <Field label="Project organization">
         {orgs.loading ? <p role="status" className="text-sm">Loading organizations…</p>
           : orgs.error ? <p role="alert" className="text-sm text-destructive">{orgs.error}</p>
+            : initialOrgSlug ? (organization
+              ? <p className="rounded-lg border bg-muted/25 px-3 py-2 text-sm">This project will be created in <strong>{organization.name}</strong>.</p>
+              : <p role="alert" className="text-sm text-destructive">You no longer have access to create a project in this organization. <a href="/app">View all organizations</a></p>)
             : !organizations.length ? <p className="text-sm text-muted-foreground">Join a MentionMoth organization before creating a project. <a href="/app/organizations">Your organizations</a></p>
               : <select aria-label="Project organization" value={organization?.id ?? ''} onChange={(event) => { setOrganizationId(event.target.value); setCreateError(''); }}
                 className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
