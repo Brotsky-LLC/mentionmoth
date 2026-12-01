@@ -25,6 +25,9 @@ test('Brotsky owners see a separate test checkout; members and other orgs never 
   let availability = 'disabled';
   let sandboxReads = 0;
   let plan = 'free';
+  await page.route('**/fixture/organization-usage', route => route.fulfill({
+    json: { plan, used: 2, limit: plan === 'agency' ? null : plan === 'starter' ? 3 : 1 },
+  }));
   const testPortal = 'https://billing.stripe.com/p/session/test_BrotskySwitchFixture';
   const posts: unknown[] = [];
   // No Clerk in local E2E. Mount the real Plans & usage screen at its application URL.
@@ -32,7 +35,7 @@ test('Brotsky owners see a separate test checkout; members and other orgs never 
     const slug = new URL(route.request().url()).searchParams.get('org');
     if (slug !== 'brotsky' && slug !== 'aegis') throw new Error('Unexpected fixture slug');
     return route.fulfill({ contentType: 'text/html; charset=utf-8',
-      body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">' + styles.join('') + `<div id="fixture" data-slug="${slug}" data-role="${role}" data-plan="${plan}"></div>` });
+      body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">' + styles.join('') + `<div id="fixture" data-slug="${slug}" data-role="${role}"></div>` });
   });
   await page.route('**/api/billing/sandbox/organization?*', route => {
     const req = route.request();
@@ -92,6 +95,15 @@ test('Brotsky owners see a separate test checkout; members and other orgs never 
   await expect(section.getByRole('status').first()).toContainText('Starter test subscription: active. Plan limit: 3 projects');
   const card = (name: string) => section.getByRole('listitem', { name, exact: true });
   await expect(card('Starter').getByText('Current plan')).toBeVisible();
+  await expect(page.getByText('2 of 3 project slots used. Archived projects count toward the limit.')).toBeVisible();
+  // The org can also have a manual plan higher than the active test subscription.
+  plan = 'agency';
+  await section.getByRole('button', { name: 'Refresh test status' }).click();
+  await expect(page.getByRole('heading', { name: 'Brotsky · Agency plan' })).toBeVisible();
+  await expect(page.getByText('2 projects · Unlimited projects. Archived projects count toward the limit.')).toBeVisible();
+  plan = 'starter';
+  await section.getByRole('button', { name: 'Refresh test status' }).click();
+  await expect(page.getByRole('heading', { name: 'Brotsky · Starter plan' })).toBeVisible();
   await expect(card('Agency').getByRole('button')).toHaveText('Upgrade to Agency');
   await expect(card('Free').getByRole('button')).toHaveCount(0);
   await card('Team').getByRole('button', { name: 'Upgrade to Team' }).click();
