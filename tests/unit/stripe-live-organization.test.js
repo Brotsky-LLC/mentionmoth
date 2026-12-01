@@ -10,8 +10,7 @@ const orgId = randomUUID(), otherId = randomUUID();
 const owner = { status: 200, userId: 'user_LiveOwner' };
 const outsider = { status: 200, userId: 'user_LiveOutsider' };
 const member = { status: 200, userId: 'user_LiveMember' };
-const env = { MM_STRIPE_LIVE_SUBSCRIPTIONS: 'true', MM_STRIPE_LIVE_AEGIS_ORG_ID: orgId,
-  STRIPE_LIVE_SECRET_KEY: 'rk_live_fixture_only', STRIPE_LIVE_WEBHOOK_SECRET: 'whsec_fixture_only',
+const env = { STRIPE_LIVE_SECRET_KEY: 'rk_live_fixture_only', STRIPE_LIVE_WEBHOOK_SECRET: 'whsec_fixture_only',
   VERCEL_ENV: 'production' };
 const cfg = liveConfiguration(env);
 
@@ -24,8 +23,8 @@ function priceFixture(plan = 'starter') {
 }
 async function setup() {
   for (const [id, slug] of [[orgId, 'aegis'], [otherId, 'brotsky-fixture']]) {
+    // No billing-mode row: the pilot organization is found by its hardcoded slug.
     await db.prepare('INSERT INTO owned_organizations(id,name,slug) VALUES (?,?,?)').run(id, slug, slug);
-    await db.prepare("INSERT INTO org_billing_modes (org_id,mode,updated_by) VALUES (?,'live','fixture')").run(id);
   }
   for (const [id, userId, role] of [[orgId, owner.userId, 'owner'], [orgId, member.userId, 'admin'], [otherId, outsider.userId, 'owner']]) {
     await db.prepare('INSERT INTO owned_organization_members (organization_id,auth_user_id,role) VALUES (?,?,?)').run(id, userId, role);
@@ -37,11 +36,11 @@ afterAll(async () => {
   await db.prepare('DELETE FROM owned_organizations WHERE id IN (?,?)').run(orgId, otherId);
 });
 
-test('live checkout is default-off and uses only an exact production live key and separate signing secret', async () => {
+test('live billing needs only the two production Stripe secrets; everything else is hardcoded', async () => {
   expect(liveConfiguration({})).toBeNull();
-  expect(cfg?.orgId).toBe(orgId);
-  for (const patch of [{ VERCEL_ENV: 'preview' }, { STRIPE_LIVE_SECRET_KEY: 'sk_test_fixture_only' },
-    { MM_STRIPE_LIVE_AEGIS_ORG_ID: 'aegis' }, { STRIPE_SANDBOX_WEBHOOK_SECRET: env.STRIPE_LIVE_WEBHOOK_SECRET }]) {
+  expect(cfg).toEqual({ key: env.STRIPE_LIVE_SECRET_KEY, secret: env.STRIPE_LIVE_WEBHOOK_SECRET, origin: 'https://app.mentionmoth.com' });
+  for (const patch of [{ VERCEL_ENV: 'preview' }, { STRIPE_LIVE_SECRET_KEY: 'sk_test_fixture_only' }, { STRIPE_LIVE_WEBHOOK_SECRET: undefined },
+    { STRIPE_SANDBOX_WEBHOOK_SECRET: env.STRIPE_LIVE_WEBHOOK_SECRET }]) {
     expect(liveConfiguration({ ...env, ...patch })).toBeNull();
   }
   expect(admitsPaidProviderRequests()).toBe(false);

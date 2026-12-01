@@ -1,5 +1,5 @@
 import { organizationSession } from '../../../../../lib/organizationSession';
-import { liveCheckoutOpen, liveConfiguration, pilotSlug } from '../../../../../lib/stripeLiveOrgConfig';
+import { liveConfiguration, pilotSlug } from '../../../../../lib/stripeLiveOrgConfig';
 import { assertLiveCheckoutOrigin, startLiveOrganizationCheckout, stripeProvider } from '../../../../../lib/stripeLiveOrgCheckout';
 import { liveBillingStatus, openLivePortal } from '../../../../../lib/stripeLiveSubscriptions';
 
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     if (!cfg) return reply({ enabled: false, configured: false });
     const status = await liveBillingStatus({ session, slug, cfg, stripe: stripeProvider(cfg) });
     if (!status) return reply({ enabled: false });
-    return reply({ enabled: liveCheckoutOpen(), configured: true, ...status });
+    return reply({ enabled: true, configured: true, ...status });
   } catch {
     return reply({ enabled: false }, 503);
   }
@@ -27,21 +27,17 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const cfg = liveConfiguration();
   const slug = new URL(req.url).searchParams.get('org');
-  if (!cfg || slug !== pilotSlug) {
-    return liveCheckoutOpen() ? reply({ error: 'Organization billing was not found.' }, 404)
-      : reply({ error: 'Live subscriptions are not available yet.' }, 503);
-  }
+  if (slug !== pilotSlug) return reply({ error: 'Organization billing was not found.' }, 404);
+  // Without the live Stripe secrets (or outside Production) nothing can be charged.
+  if (!cfg) return reply({ error: 'Live subscriptions are not available yet.' }, 503);
   try {
     assertLiveCheckoutOrigin(req, cfg);
     const body = await req.json().catch(() => null);
     const keys = body && typeof body === 'object' ? Object.keys(body) : [];
-    // Managing an existing subscription (cancel, card, plan change) stays available even
-    // while new checkouts are switched off.
     if (body?.action === 'portal' && keys.every((k) => k === 'action' || k === 'plan')) {
       return reply(await openLivePortal({ session: await organizationSession({ fresh: true }), slug, cfg, stripe: stripeProvider(cfg),
         plan: typeof body.plan === 'string' ? body.plan : null }));
     }
-    if (!liveCheckoutOpen()) return reply({ error: 'Live subscriptions are not available yet.' }, 503);
     if (keys.length !== 1 || typeof body.plan !== 'string') return reply({ error: 'Choose a paid plan.' }, 400);
     const session = await organizationSession({ fresh: true });
     return reply(await startLiveOrganizationCheckout({ session, slug, plan: body.plan, cfg, stripe: stripeProvider(cfg), paidAdmissionReady: true }));
