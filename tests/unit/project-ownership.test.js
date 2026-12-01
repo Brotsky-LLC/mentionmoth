@@ -9,9 +9,9 @@ const actor = 'user_projectOwnershipTest';
 const admin = { ok: true, admin: true, email: 'owner@example.test' };
 const member = { ...admin, admin: false };
 
-async function org() {
+async function org(plan = 'free') {
   const id = randomUUID();
-  await db.prepare('INSERT INTO owned_organizations (id,name,slug) VALUES (?,?,?)').run(id, 'Test organization', id);
+  await db.prepare('INSERT INTO owned_organizations (id,name,slug,project_plan) VALUES (?,?,?,?)').run(id, 'Test organization', id, plan);
   return id;
 }
 async function project(orgId = null, archived = false) {
@@ -23,7 +23,7 @@ const ownerOf = async (id) => (await db.prepare('SELECT owned_organization_id FR
 
 test('admin bulk assignment is archived-inclusive, audited, atomic and never overwrites existing ownership', async () => {
   await db.tx(async () => {
-    const first = await org(), second = await org();
+    const first = await org(), second = await org('starter');
     const orphan = await project(), archived = await project(null, true), owned = await project(first);
     const question = (await db.prepare("INSERT INTO questions (project_id,text) VALUES (?,'History fixture')").run(orphan)).lastInsertRowid;
     const { seq } = await db.prepare('SELECT seq FROM projects WHERE id=?').get(orphan);
@@ -55,13 +55,13 @@ test('competing administrators cannot overwrite the winning organization', async
 });
 
 test('web create, duplicate and import require authorized organization ownership', async () => {
-  const own = await org(), other = await org();
+  const own = await org('starter'), other = await org();
   await db.prepare("INSERT INTO owned_organization_members (organization_id,auth_user_id,role) VALUES (?,?,'member')").run(own, actor);
   const there = await project(other);
   const orphan = await project();
   const ctx = { admin: false, projectUserId: async () => actor, localProjectAccess: false };
   const call = (path, body) => dispatch(new Request('https://fixture.example/api/' + path, body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }), ctx);
-  expect(await (await call('project-organizations')).json()).toEqual([{ id: own, name: 'Test organization', slug: own }]);
+  expect(await (await call('project-organizations')).json()).toEqual([{ id: own, name: 'Test organization', slug: own, role: 'member', usage: { plan: 'starter', used: 0, limit: 3 } }]);
   expect((await call('projects', { name: 'Missing organization' })).status).toBe(400);
   expect((await call('projects', { name: 'Wrong organization', organizationId: other })).status).toBe(403);
   expect((await call(`projects/${there}/duplicate`, {})).status).toBe(404);

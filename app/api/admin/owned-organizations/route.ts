@@ -1,7 +1,7 @@
 import { auth } from '@clerk/nextjs/server';
 import { currentAccess } from '../../../../lib/currentAccess';
 import { assertAdmin, BillingAdminError } from '../../../../lib/orgBilling';
-import { createOwnedOrganization, listOwnedOrganizations } from '../../../../lib/ownedOrganizations';
+import { createOwnedOrganization, listOwnedOrganizations, setOwnedOrganizationProjectPlan } from '../../../../lib/ownedOrganizations';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,4 +33,18 @@ export function POST(req: Request) {
     const { userId } = await auth();
     return createOwnedOrganization(access, userId, await req.json().catch(() => null));
   }, 201);
+}
+
+
+export function PATCH(req: Request) {
+  return respond(async () => {
+    const access = await currentAccess();
+    assertAdmin(access);
+    if (req.headers.get('origin') !== new URL(req.url).origin || req.headers.get('sec-fetch-site') === 'cross-site') {
+      throw new BillingAdminError(403, 'Use the MentionMoth Admin page to update a project plan.');
+    }
+    if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') throw new BillingAdminError(415, 'Send a JSON request.');
+    const { userId } = await auth();
+    return setOwnedOrganizationProjectPlan(access, userId, await req.json().catch(() => null));
+  });
 }

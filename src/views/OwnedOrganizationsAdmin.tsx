@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { api, qs, useApi } from '../lib/api';
 import { Button, Input, useToast } from '../components/ui';
+import { projectPlanNames, type ProjectPlan } from '../lib/projectPlan';
 import { OrphanedProjectsAdmin } from './OrphanedProjectsAdmin';
 
 type Directory = {
-  organizations: { id: string; name: string; slug: string; member_count: number }[];
+  organizations: { id: string; name: string; slug: string; member_count: number; project_plan: ProjectPlan }[];
   nextOffset: number | null;
   pageSize: number;
 };
@@ -60,6 +61,7 @@ export function OwnedOrganizationsAdmin() {
                 aria-label={`Assign unassigned projects to ${org.name}`}
                 onClick={() => setAssignTo(assignTo === org.id ? null : org.id)}>Assign projects</Button>
               </div>
+              <ProjectPlanPicker key={org.project_plan} organization={org} onSaved={reload} />
               {assignTo === org.id && <OrphanedProjectsAdmin organization={org} />}
             </li>)}
           </ul> : <p className="mt-4 text-sm text-muted-foreground">No MentionMoth organizations yet.</p>}
@@ -69,4 +71,33 @@ export function OwnedOrganizationsAdmin() {
           </div>}
         </>}
   </section>;
+}
+
+
+function ProjectPlanPicker({ organization, onSaved }: { organization: Directory['organizations'][number]; onSaved: () => Promise<void> }) {
+  const [plan, setPlan] = useState(organization.project_plan);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const toast = useToast();
+  async function save() {
+    setBusy(true);
+    setError('');
+    try {
+      await api(endpoint, { method: 'PATCH', body: { organizationId: organization.id, plan } });
+      await onSaved();
+      toast({ title: `Project plan updated for ${organization.name}` });
+    } catch (cause) { setError((cause as Error).message); }
+    finally { setBusy(false); }
+  }
+  return <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={event => { event.preventDefault(); void save(); }}>
+    <label className="flex flex-wrap items-center gap-2">Project plan
+      <select className="rounded-md border bg-background px-2 py-1 text-foreground" aria-label={`Project plan for ${organization.name}`} value={plan} disabled={busy}
+        onChange={event => setPlan(event.target.value as ProjectPlan)}>
+        {Object.entries(projectPlanNames).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+      </select>
+    </label>
+    <Button type="submit" size="sm" disabled={plan === organization.project_plan || busy} loading={busy}>Save project plan</Button>
+    <span className="text-xs text-muted-foreground">Changes project capacity only. No billing changes.</span>
+    {error && <p className="text-destructive" role="alert">{error}</p>}
+  </form>;
 }

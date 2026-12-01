@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { ProjectLimit } from './projectPlan';
+
 export class ApiError extends Error {
   status: number;
   budget?: boolean;
-  constructor(message: string, status: number, budget?: boolean) {
+  projectLimit?: ProjectLimit;
+  constructor(message: string, status: number, budget?: boolean, projectLimit?: ProjectLimit) {
     super(message);
     this.status = status;
     this.budget = budget;
+    this.projectLimit = projectLimit;
   }
 }
 
@@ -17,7 +21,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     body: opts.raw !== undefined ? opts.raw : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error || res.statusText, res.status, data.budget);
+  if (!res.ok) throw new ApiError(data.error || res.statusText, res.status, data.budget, data.projectLimit);
   return data as T;
 }
 

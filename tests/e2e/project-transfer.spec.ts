@@ -19,14 +19,17 @@ test('transfer settings confirm a destination, keep history, and change organiza
   const newMember = 'user_E2eNewMember';
   const source = { id: randomUUID(), name: 'Old Company', slug: 'old-company-' + randomUUID(), role: 'owner' };
   const destination = { id: randomUUID(), name: 'New Company', slug: 'new-company-' + randomUUID(), role: 'owner' };
+  const full = { id: randomUUID(), name: 'Full Company', slug: 'full-company-' + randomUUID(), role: 'owner',
+    usage: { plan: 'free', used: 0, limit: 1 } }; // Stale view: another member fills the slot before the owner clicks.
   let projectId: string | undefined;
   await db.connect();
   try {
-    for (const org of [source, destination]) {
+    for (const org of [source, destination, full]) {
       await db.query('INSERT INTO owned_organizations(id,name,slug) VALUES ($1,$2,$3)', [org.id, org.name, org.slug]);
       await db.query("INSERT INTO owned_organization_members VALUES ($1,$2,'owner',now()),($1,$3,'member',now())",
         [org.id, owner, org.id === source.id ? oldMember : newMember]);
     }
+    await db.query("INSERT INTO projects(name,owned_organization_id) VALUES ('Occupied slot',$1)", [full.id]);
     const created = await db.query(`INSERT INTO projects(name,owned_organization_id,schedule)
       VALUES ('Project to move',$1,'{"freq":"daily","hour":10}') RETURNING id`, [source.id]);
     projectId = String(created.rows[0].id);
@@ -40,7 +43,7 @@ test('transfer settings confirm a destination, keep history, and change organiza
     const app = await (await request.get('/app')).text();
     const styles = app.match(/<link[^>]*rel="stylesheet"[^>]*>/g) ?? [];
     expect(styles.length).toBeGreaterThan(0);
-    const props = JSON.stringify({ projectId, projectName: 'Project to move', source, destinations: [destination] })
+    const props = JSON.stringify({ projectId, projectName: 'Project to move', source, destinations: [destination, full] })
       .replaceAll('&', '&amp;').replaceAll("'", '&#39;').replaceAll('<', '&lt;');
     // Clerk's hosted sign-in is deliberately absent in E2E. Use the real
     // settings component and dispatcher with a fixed authenticated test actor.
@@ -80,14 +83,26 @@ test('transfer settings confirm a destination, keep history, and change organiza
     expect(writes).toBe(0);
     await page.getByRole('button', { name: 'Transfer project', exact: true }).click();
     dialog = page.getByRole('dialog', { name: 'Transfer project ownership' });
-    await dialog.getByRole('combobox', { name: 'Destination organization' }).selectOption(destination.slug);
-    await dialog.getByRole('checkbox', { name: 'I understand and want to move this project' }).click();
+    const picker = dialog.getByRole('combobox', { name: 'Destination organization' });
+    const confirmation = dialog.getByRole('checkbox', { name: 'I understand and want to move this project' });
+    await picker.selectOption(full.slug);
+    await confirmation.click();
+    const blocked = page.waitForResponse(r => r.url().endsWith(endpoint) && r.request().method() === 'POST');
+    await dialog.getByRole('button', { name: 'Confirm transfer' }).click();
+    expect((await blocked).status()).toBe(409);
+    await expect(dialog.getByText('Project limit reached')).toBeVisible();
+    await expect(dialog.getByRole('link', { name: 'Compare upgrade options' })).toHaveAttribute('href', `/app?org=${full.slug}#/plans`);
+    await expect(dialog.getByRole('button', { name: 'Confirm transfer' })).toBeDisabled();
+    expect((await readQuestion(oldMember)).status).toBe(200);
+
+    await picker.selectOption(destination.slug);
+    await confirmation.click();
     const transferred = page.waitForResponse(r => r.url().endsWith(endpoint) && r.request().method() === 'POST');
     await dialog.getByRole('button', { name: 'Confirm transfer' }).click();
     expect((await transferred).status()).toBe(200);
     await expect(page).toHaveURL(destinationPath + `#/p/${projectId}/settings`);
     await expect(page.getByRole('heading', { name: 'New Company: Project to move' })).toBeVisible();
-    expect(writes).toBe(1);
+    expect(writes).toBe(2);
     expect((await readQuestion(oldMember)).status).toBe(404);
     expect(await (await readQuestion(newMember)).json()).toMatchObject({ question: { text: 'Old question stays' } });
   } finally {
@@ -95,7 +110,8 @@ test('transfer settings confirm a destination, keep history, and change organiza
       await db.query('DELETE FROM owned_project_transfers WHERE project_id=$1', [projectId]);
       await db.query('DELETE FROM projects WHERE id=$1', [projectId]);
     }
-    await db.query('DELETE FROM owned_organizations WHERE id=ANY($1::uuid[])', [[source.id, destination.id]]);
+    await db.query('DELETE FROM projects WHERE owned_organization_id=$1', [full.id]);
+    await db.query('DELETE FROM owned_organizations WHERE id=ANY($1::uuid[])', [[source.id, destination.id, full.id]]);
     await db.end();
   }
 });

@@ -83,7 +83,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
   else if (section === 'p' && id) page = <ProjectPage key={id} id={id} route={route} admin={admin} />;
   else if (section === 'models') page = <Models />;
   else if (section === 'settings') page = <AppSettings />;
-  else if (section === 'plans') page = <div className="max-w-[1100px]"><PlansAndUsage quota={status.data?.free_quota} /></div>;
+  else if (section === 'plans') page = <div className="max-w-[1100px]"><PlansAndUsage quota={status.data?.free_quota} organization={activeOrganization} /></div>;
   else if (section === 'feedback') page = <Feedback />;
   else if (section === 'notifications') page = <Notifications onRead={() => status.reload(true)} />;
   else page = <Home onNew={() => setNewOpen(true)} />;
