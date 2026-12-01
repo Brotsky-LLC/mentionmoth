@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnalysisExportButton } from '../components/AnalysisExportButton';
 import { ProjectIcon } from '../components/ProjectIcon';
 import { Mote } from '../components/mote/Mote';
+import { FirstProjectGuide } from '../components/FirstProjectGuide';
 import { Download, Play, Printer } from 'lucide-react';
 import { api, useApi, usePoll } from '../lib/api';
 import { href, type Route } from '../lib/router';
@@ -81,6 +82,8 @@ export function ProjectPage({ id, route, admin = false }: { id: string; route: R
           </div>
         </Notice>
       )}
+      {sub === 'overview' && !p.archived_at && runs.data && <FirstProjectGuide id={id} questions={project.questions || []}
+        models={project.models || []} runs={runs.data} onPreview={() => setRunOpen(true)} />}
       <Tabs items={tabs} active={tabKey} />
       {sub === 'overview' && <Overview id={id} route={route} onRun={() => setRunOpen(true)} />}
       {sub === 'questions' && <Questions id={id} project={p} onChange={() => reload(true)} />}

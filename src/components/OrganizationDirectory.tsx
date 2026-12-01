@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { ArrowLeft, Building2 } from 'lucide-react';
-import { organizationsHref, orgProjectHref, type SidebarOrganization } from '../lib/organizationNavigation';
+import { organizationsHref, orgAppHref, orgProjectHref, type SidebarOrganization } from '../lib/organizationNavigation';
+
+import { OnboardingCreateOrganization } from './OnboardingCreateOrganization';
+import { OnboardingTeam } from './OnboardingTeam';
 
 export type OrgMembership = SidebarOrganization & { role: 'owner' | 'admin' | 'member' };
 export type DirectoryProject = { id: string; name: string; target_domain?: string };
@@ -19,6 +22,7 @@ export function OrganizationDirectory({ organizations, active, projects, verifie
     </Link>}
     {!active ? <>
       <h1 className="text-2xl font-semibold">Your organizations</h1>
+      {verified && <p className="mt-2 text-sm text-muted-foreground">An organization is where your team keeps related brands, projects, and reports together.</p>}
       {!verified ? <p className="mt-4 text-sm text-muted-foreground">Sign in with an approved MentionMoth account to see your organizations.</p>
         : organizations.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">You don’t belong to a MentionMoth organization yet.</p>
           : <ul className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -31,12 +35,18 @@ export function OrganizationDirectory({ organizations, active, projects, verifie
               </Link>
             </li>)}
           </ul>}
+      {verified && trackerAccess && <OnboardingCreateOrganization first={organizations.length === 0} />}
     </> : <>
       <h1 className="break-words text-2xl font-semibold">{active.name}</h1>
       <p className="mt-1 text-sm capitalize text-muted-foreground">Your role: {active.role}</p>
       <section aria-labelledby="organization-projects-title" className="mt-5 min-w-0 rounded-xl border bg-card p-4">
-        <h2 id="organization-projects-title" className="text-lg font-semibold">Projects</h2>
-        {projects.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No projects are assigned to this organization.</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="organization-projects-title" className="text-lg font-semibold">Projects</h2>
+          {trackerAccess && <Link href={orgAppHref(active.slug, 'new')} className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">
+            {projects.length ? 'New project' : 'Create your first project'}
+          </Link>}
+        </div>
+        {projects.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No projects are assigned to this organization. Start with a brand or website you want to track.</p>
           : <ul className="mt-2 divide-y">
             {projects.map((project) => <li key={project.id} className="break-words py-2">
               {trackerAccess ? <Link className="font-medium" href={orgProjectHref(active.slug, project.id)}>{project.name}</Link>
@@ -45,6 +55,7 @@ export function OrganizationDirectory({ organizations, active, projects, verifie
             </li>)}
           </ul>}
       </section>
+      {verified && <OnboardingTeam organizationSlug={active.slug} />}
     </>}
   </section>;
 }
