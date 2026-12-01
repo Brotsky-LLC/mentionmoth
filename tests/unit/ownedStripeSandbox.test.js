@@ -48,7 +48,8 @@ function fake(cfg) {
       }) },
       sessions: { create: async (params) => {
         logs.push({ portal: params });
-        return { customer: params.customer, livemode: false, url: 'https://billing.stripe.com/p/session/test_owned' };
+        return { customer: params.customer, livemode: false, url: params.flow_data
+          ? 'https://billing.stripe.com/p/session/test_owned' : 'https://billing.stripe.com/p/session?secret=test_fixture' };
       } },
     },
     complete() {
@@ -142,7 +143,7 @@ test('Agency test checkout and test portal return to the same owned org and chan
   expect(await db.prepare('SELECT project_plan FROM owned_organizations WHERE id=?').get(id)).toEqual({ project_plan: 'agency' });
   expect(await db.prepare('SELECT actor_auth_user_id, prior_plan, new_plan FROM owned_organization_project_plan_changes WHERE organization_id=?').all(id))
     .toEqual([{ actor_auth_user_id: 'stripe:sandbox-subscription', prior_plan: 'starter', new_plan: 'agency' }]);
-  expect(await billing.portal(access, cfg, stripe)).toEqual({ url: 'https://billing.stripe.com/p/session/test_owned' });
+  expect(await billing.portal(access, cfg, stripe)).toEqual({ url: 'https://billing.stripe.com/p/session?secret=test_fixture' });
   expect(stripe.logs.at(-1)).toEqual({ portal: { customer: 'cus_OwnedFixture', configuration: cfg.portal, return_url: wanted } });
   // Switching plans opens Stripe's confirmation page for the exact catalog price.
   await billing.portal(access, cfg, stripe, 'team');

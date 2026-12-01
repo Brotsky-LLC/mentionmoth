@@ -87,6 +87,12 @@ test('sandbox is explicitly gated, excludes live keys and checks app origin and 
     expect(billing.stripeUrl(url, 'checkout', 'cs_test_Fixture')).toBe(url);
     expect(() => billing.stripeUrl(url, 'checkout', 'cs_test_Other')).toThrow();
   }
+  const portal = 'https://billing.stripe.com/p/session?secret=test_fixture';
+  expect(billing.stripeUrl(portal, 'portal')).toBe(portal);
+  for (const invalid of ['https://billing.stripe.com/p/session', 'https://billing.stripe.com/p/session?secret=',
+    'https://billing.stripe.com/p/session/', 'https://example.com/p/session?secret=test_fixture']) {
+    expect(() => billing.stripeUrl(invalid, 'portal')).toThrow();
+  }
   expect(() => billing.stripeUrl('https://unrelated.example/checkout', 'checkout', 'cs_test_Fixture')).toThrow();
   expect(() => billing.stripeUrl('https://abc@checkout.stripe.com/c/pay/', 'checkout', 'cs_test_Fixture')).toThrow();
 });
