@@ -1,7 +1,7 @@
 import { projectPlanNames } from '../lib/projectPlan';
 import type { SidebarOrganization } from '../lib/organizationNavigation';
 import { creditPacks } from '../lib/creditPacks';
-import { StripeSandboxBilling } from './StripeSandboxBilling';
+import { OwnedStripeSandboxBilling, StripeSandboxBilling } from './StripeSandboxBilling';
 import { LiveOrganizationBilling } from './LiveOrganizationBilling';
 import { Card, CardHead, Pill } from '../components/ui';
 
@@ -60,7 +60,9 @@ export function PlansAndUsage({ quota, organization }: { quota?: FreeQuota | nul
       <p className="mt-3 text-sm text-muted-foreground">
         One check is one question on one model. Credit rates depend on the model and web search, and will be shown before a run. Subscriptions and packs are not available yet. No automatic overages.
       </p>
-      {organization ? <LiveOrganizationBilling key={organization.slug} orgSlug={organization.slug} /> : <StripeSandboxBilling />}
+      {organization ? (organization.slug === 'aegis'
+        ? <LiveOrganizationBilling key={organization.slug} orgSlug={organization.slug} />
+        : <OwnedStripeSandboxBilling key={organization.slug} orgSlug={organization.slug} />) : <StripeSandboxBilling />}
     </Card>
   );
 }

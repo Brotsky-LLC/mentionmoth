@@ -468,3 +468,29 @@ over. No billing account, payment, credits, or historical usage record is reassi
 Project capacity belongs to the MentionMoth organization and includes both active and archived projects: Free **1**, Starter **3**, Team **10**, Agency **unlimited**. Create, duplicate, import, MCP creation, admin assignment, and incoming transfers share the same limit. Existing projects stay accessible after a downgrade; only additions are blocked. Deleting or transferring out a project frees a slot. Archiving or restoring does not change capacity.
 
 Until live billing is connected to MentionMoth-owned organizations, **Admin → MentionMoth organizations → Project plan** is the source of truth. Signup creates a Free organization. Migration 26 keeps all existing projects and records Free by default because this app has never granted a live Stripe subscription. Before rollout, review any agreements outside the app and prepare a list keyed by the verified MentionMoth organization slug; do not infer payment from project count or Stripe sandbox. Once the migration and Admin screen are available, set each verified organization’s plan before asking it to create or transfer projects. Changing the plan here is audited and changes capacity only; it does not create or cancel Stripe subscriptions. Sandbox checkout and live webhook receipts do not grant project capacity. Send organization owners to Plans & usage to compare plans and request a manual upgrade.
+
+### App-owned Brotsky Stripe sandbox (test only)
+
+The app-owned lane is separate from the legacy Clerk sandbox. It is off unless
+`MM_STRIPE_SANDBOX_BROTSKY_ENABLED=true` and
+`MM_STRIPE_SANDBOX_BROTSKY_ORG_ID` is the verified, immutable MentionMoth
+organization UUID (confirm the organization and its owner in Admin → MentionMoth
+organizations, then read its UUID through the administrator-only
+`GET /api/admin/owned-organizations` endpoint). The persisted organization must also use the
+`brotsky` or `brotsky-llc` slug; a slug or display name alone never enables
+test billing. Do not bind the AEGIS organization.
+
+Use the dedicated Stripe sandbox credentials and `MM_STRIPE_SANDBOX_APP_ORIGIN`
+from .env.example. Keep the live webhook signing secret distinct. The same
+`/api/billing/sandbox/webhook` destination verifies the sandbox signature and
+routes only the recognized checkout/subscription events; do not point live
+Stripe at it. `STRIPE_SANDBOX_PORTAL_CONFIG_ID` is optional and must identify
+a test portal configuration with subscription and customer changes disabled.
+The Clerk sandbox flag is independent and can remain off.
+
+An authenticated Brotsky owner can start or resume Starter, Team, or Agency
+test checkout from their own Plans & usage screen when the owned sandbox panel
+is mounted. Test prices must match the versioned monthly USD catalog before
+opening Stripe. Sandbox activity never changes an organization's real plan,
+project limits, or spendable check credits; Agency has no assumed check-credit
+allowance.
