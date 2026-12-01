@@ -31,7 +31,7 @@ test('Plans & usage renders the existing allowance and clearly marks paid pricin
     await expect(pack.getByText(price)).toBeVisible();
     if (discount) await expect(pack.getByText('Save ' + discount + ' vs. the 100-credit pack')).toBeVisible();
   }
-  await expect(page.getByText(/Subscriptions and packs are not available yet\. No automatic overages\./)).toBeVisible();
+  await expect(page.getByText(/Credit packs are not available yet\. No automatic overages\./)).toBeVisible();
   await expect(page.getByRole('button', { name: /subscribe|buy credits|checkout/i })).toHaveCount(0);
 });
 
@@ -67,7 +67,7 @@ test('org admin can launch a sandbox-only plan and refresh its simulated allowan
   await expect(section.getByRole('status')).toHaveText(/Test checkout pending/);
   active = true;
   await section.getByRole('button', { name: 'Refresh test status' }).click();
-  await expect(section.getByRole('status')).toHaveText(/1,000 check credits · 5 projects/);
+  await expect(section.getByRole('status')).toHaveText(/5 projects · 1,000 check credits/);
   await expect(section.getByRole('button', { name: /checkout/ })).toHaveCount(0);
   await section.getByRole('button', { name: 'Manage test billing in Stripe' }).click();
   await expect(page.getByText('Fake Stripe test portal')).toBeVisible();

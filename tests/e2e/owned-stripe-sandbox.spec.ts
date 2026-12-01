@@ -18,31 +18,50 @@ test('Brotsky owners see a separate test checkout; members and other orgs never 
   });
   const app = await (await request.get('/app')).text();
   const styles = app.match(/<link[^>]*rel="stylesheet"[^>]*>/g) ?? [];
-  const fixture = '/owned-stripe-test-fixture';
+  const fixture = '/app';
   const testOnlyRedirect = 'https://checkout.stripe.com/c/pay/cs_test_BrotskyBrowserFixture';
   let calls = 0;
   let role = 'owner';
-  await page.route('**/owned-stripe-test-fixture?*', route => {
+  let availability = 'disabled';
+  let sandboxReads = 0;
+  // No Clerk in local E2E. Mount the real Plans & usage screen at its application URL.
+  await page.route(url => url.pathname === fixture && url.searchParams.has('org'), route => {
     const slug = new URL(route.request().url()).searchParams.get('org');
     if (slug !== 'brotsky' && slug !== 'aegis') throw new Error('Unexpected fixture slug');
     return route.fulfill({ contentType: 'text/html; charset=utf-8',
-      body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">' + styles.join('') + `<div id="fixture" data-slug="${slug}"></div>` });
+      body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">' + styles.join('') + `<div id="fixture" data-slug="${slug}" data-role="${role}"></div>` });
   });
   await page.route('**/api/billing/sandbox/organization?*', route => {
     const req = route.request();
     const slug = new URL(req.url()).searchParams.get('org');
-    if (req.method() === 'GET') return route.fulfill({ json: slug === 'brotsky' ? { enabled: true,
-      orgSlug: slug, canManage: role === 'owner', availablePlans: ['starter', 'team', 'agency'], canPortal: false, subscription: null } : { enabled: false } });
+    if (req.method() === 'GET') {
+      sandboxReads++;
+      expect(slug).toBe('brotsky');
+      if (availability === 'disabled') return route.fulfill({ json: { enabled: false } });
+      if (availability === 'error') return route.fulfill({ status: 503, json: { error: 'Unavailable' } });
+      return route.fulfill({ json: { enabled: true, orgSlug: slug, canManage: role === 'owner',
+        availablePlans: ['starter', 'team', 'agency'], canPortal: false, subscription: null } });
+    }
     calls++;
     expect(slug).toBe('brotsky');
     expect(req.postDataJSON()).toEqual({ action: 'checkout', plan: 'agency' });
     return route.fulfill({ json: { url: testOnlyRedirect } });
   });
   await page.route(testOnlyRedirect, route => route.fulfill({ body: 'Test checkout fixture' }));
-  await page.goto(fixture + '?org=brotsky');
+  await page.goto(fixture + '?org=brotsky#/plans');
   await page.addScriptTag({ content: outputFiles[0].text });
   const section = page.getByRole('region', { name: 'Stripe sandbox' });
-  await expect(section.getByRole('heading', { name: 'Stripe sandbox · TEST ONLY' })).toBeVisible();
+  await expect(page.getByText('2 of 1 project slots used. Archived projects count toward the limit.')).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'Test a plan upgrade' })).toBeVisible();
+  await expect(section.getByRole('status')).toHaveText('Test upgrades are not available for this organization right now.');
+  await expect(section.getByRole('button', { name: /checkout/ })).toHaveCount(0);
+  availability = 'error';
+  await section.getByRole('button', { name: 'Retry test availability' }).click();
+  await expect(section.getByRole('alert')).toHaveText('Sandbox billing status is unavailable.');
+  availability = 'enabled';
+  await section.getByRole('button', { name: 'Retry test availability' }).click();
+  await expect(section.getByText('Stripe sandbox · Test only')).toBeVisible();
+  await expect(page.getByText(/Live upgrades aren’t available/)).toHaveCount(0);
   await expect(section.getByText(/Sandbox subscriptions do not change your usage limits/)).toBeVisible();
   await expect(section.getByRole('button', { name: 'Test Starter checkout' })).toBeVisible();
   await expect(section.getByRole('button', { name: 'Test Team checkout' })).toBeVisible();
@@ -51,15 +70,17 @@ test('Brotsky owners see a separate test checkout; members and other orgs never 
   expect(calls).toBe(1);
 
   role = 'member';
-  await page.goto(fixture + '?org=brotsky');
+  await page.goto(fixture + '?org=brotsky#/plans');
   await page.addScriptTag({ content: outputFiles[0].text });
   await expect(section.getByText('Only an organization owner can manage test billing.')).toBeVisible();
   await expect(section.getByRole('button', { name: /checkout/ })).toHaveCount(0);
 
-  const status = page.waitForResponse(r => r.url().includes('/api/billing/sandbox/organization?org=aegis'));
-  await page.goto(fixture + '?org=aegis');
+  const readsBeforeSwitch = sandboxReads;
+  await page.route('**/api/billing/live/organization?org=aegis', route => route.fulfill({ json: { enabled: false } }));
+  await page.goto(fixture + '?org=aegis#/plans');
   await page.addScriptTag({ content: outputFiles[0].text });
-  await status;
+  await expect(page.getByRole('heading', { name: 'AEGIS · Free plan' })).toBeVisible();
   await expect(section).toHaveCount(0);
+  expect(sandboxReads).toBe(readsBeforeSwitch);
   expect(calls).toBe(1);
 });
