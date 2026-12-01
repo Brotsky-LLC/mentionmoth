@@ -1,7 +1,8 @@
 import { OrganizationSwitcher, useAuth } from '@clerk/nextjs';
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ExternalLink, FlaskConical, RefreshCw } from 'lucide-react';
 import { api, useApi } from '../lib/api';
+import { useApp } from '../lib/app';
 import { Button, Pill } from '../components/ui';
 import type { ProjectPlan } from '../lib/projectPlan';
 import { planCardActions, verifiedStripeRedirect, type PaidPlan } from '../lib/planCatalog';
@@ -42,6 +43,15 @@ function SandboxPlans({ activeOrgId, orgSlug, currentPlan }: { activeOrgId?: str
   const [actionError, setActionError] = useState('');
   const inFlight = useRef(false);
   const view = sandboxBillingView(data, { error, loading, orgSlug, activeOrgId });
+
+  // The server-rendered organization can predate checkout reconciliation or a portal webhook.
+  // Read its actual entitlements again, preserving plans assigned manually by an admin.
+  const { reloadProjects } = useApp();
+  const refreshOrganization = useEffectEvent(() => reloadProjects());
+  useEffect(() => {
+    if (orgSlug && data?.enabled && data.orgSlug === orgSlug && data.subscription) refreshOrganization();
+  }, [orgSlug, data]);
+
 
   if (view.state !== 'ready' || !data) {
     // Legacy route keeps a plain price list; the owned route explains a missing test upgrade.
