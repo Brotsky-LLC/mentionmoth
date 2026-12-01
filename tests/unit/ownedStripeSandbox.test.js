@@ -28,7 +28,7 @@ function fake(cfg) {
         logs.push({ body, options });
         return s ||= {
           id: 'cs_test_OwnedFixture', mode: 'subscription', livemode: false, client_reference_id: body.client_reference_id,
-          url: 'https://checkout.stripe.com/c/pay/cs_test_OwnedFixture', status: 'open', metadata: body.metadata, price: body.line_items[0].price,
+          url: 'https://checkout.stripe.com/g/pay/cs_test_OwnedFixture#fixture', status: 'open', metadata: body.metadata, price: body.line_items[0].price,
         };
       },
       retrieve: async () => structuredClone(s),
@@ -113,8 +113,8 @@ test('Agency test checkout and test portal return to the same owned org and chan
   const access = await billing.ownedAccess(session(owner), cfg, 'brotsky');
   const stripe = fake(cfg);
   const wanted = origin + '/app?org=brotsky#/plans';
-  expect(await billing.checkout(access, cfg, stripe, 'agency')).toEqual({ url: 'https://checkout.stripe.com/c/pay/cs_test_OwnedFixture' });
-  expect(await billing.checkout(access, cfg, stripe, 'agency')).toHaveProperty('url');
+  expect(await billing.checkout(access, cfg, stripe, 'agency')).toEqual({ url: 'https://checkout.stripe.com/g/pay/cs_test_OwnedFixture#fixture' });
+  expect(await billing.checkout(access, cfg, stripe, 'agency')).toEqual({ url: 'https://checkout.stripe.com/g/pay/cs_test_OwnedFixture#fixture' });
   expect(stripe.logs).toHaveLength(1);
   expect(stripe.logs[0]).toMatchObject({ body: { line_items: [{ price: cfg.prices.agency, quantity: 1 }],
     client_reference_id: 'owned_' + id, metadata: { mm_flow: 'mentionmoth-owned-sandbox-subscription-v1' },

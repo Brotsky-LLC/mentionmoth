@@ -69,7 +69,10 @@ test('live checkout is owner-only, only offers upgrades, and never sells Agency'
 });
 
 test('only Stripe-hosted checkout and portal URLs are followed', () => {
-  expect(verifiedStripeRedirect('https://checkout.stripe.com/c/pay/cs_test_1', 'checkout')).toBe('https://checkout.stripe.com/c/pay/cs_test_1');
+  for (const layout of ['c', 'g']) {
+    const url = `https://checkout.stripe.com/${layout}/pay/cs_test_1?locale=en#fixture`;
+    expect(verifiedStripeRedirect(url, 'checkout')).toBe(url);
+  }
   expect(verifiedStripeRedirect('https://billing.stripe.com/p/session/test_1', 'portal')).toBe('https://billing.stripe.com/p/session/test_1');
   for (const [url, kind] of [
     ['https://billing.stripe.com/p/session/test_1', 'checkout'],
@@ -78,6 +81,8 @@ test('only Stripe-hosted checkout and portal URLs are followed', () => {
     ['https://user:pw@checkout.stripe.com/c/pay/x', 'checkout'],
     ['http://checkout.stripe.com/c/pay/x', 'checkout'],
     ['https://checkout.stripe.com/other', 'checkout'],
+    ['https://checkout.stripe.com/g/other/cs_test_1', 'checkout'],
+    ['https://checkout.stripe.com/g/pay/', 'checkout'],
     ['not a url', 'portal'],
   ] as const) expect(() => verifiedStripeRedirect(url, kind)).toThrow(/could not be verified/);
 });

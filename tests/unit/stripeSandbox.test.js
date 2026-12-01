@@ -82,8 +82,13 @@ test('sandbox is explicitly gated, excludes live keys and checks app origin and 
   expect(billing.config({ ...env, STRIPE_SANDBOX_SECRET_KEY: 'sk_live_fixture' })).toBeNull();
   expect(billing.config({ ...env, MM_STRIPE_SANDBOX_APP_ORIGIN: 'https://sandbox.example.com/app' })).toBeNull();
   expect(() => billing.assertOrigin(new Request('https://sandbox.example.com', { headers: { origin: 'https://other.example', 'content-type': 'application/json' } }), cfg)).toThrow();
-  expect(() => billing.stripeUrl('https://unrelated.example/checkout', 'checkout.stripe.com', '/c/')).toThrow();
-  expect(() => billing.stripeUrl('https://abc@checkout.stripe.com/c/pay/', 'checkout.stripe.com', '/c/')).toThrow();
+  for (const route of ['c', 'g']) {
+    const url = `https://checkout.stripe.com/${route}/pay/cs_test_Fixture#fixture`;
+    expect(billing.stripeUrl(url, 'checkout', 'cs_test_Fixture')).toBe(url);
+    expect(() => billing.stripeUrl(url, 'checkout', 'cs_test_Other')).toThrow();
+  }
+  expect(() => billing.stripeUrl('https://unrelated.example/checkout', 'checkout', 'cs_test_Fixture')).toThrow();
+  expect(() => billing.stripeUrl('https://abc@checkout.stripe.com/c/pay/', 'checkout', 'cs_test_Fixture')).toThrow();
 });
 
 test('the versioned sandbox prices cannot be overridden by legacy environment values or used for live billing', () => {

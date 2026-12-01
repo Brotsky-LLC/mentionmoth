@@ -50,12 +50,12 @@ test('org admin can launch a sandbox-only plan and refresh its simulated allowan
         checkoutPending = true;
         return route.fulfill({ status: 502, json: { error: 'Stripe sandbox is unavailable. Retry to resume the same checkout.' } });
       }
-      if (!active) return route.fulfill({ json: { url: 'https://checkout.stripe.com/c/pay/cs_test_fake' } });
+      if (!active) return route.fulfill({ json: { url: 'https://checkout.stripe.com/g/pay/cs_test_fake' } });
       return route.fulfill({ json: { url: 'https://billing.stripe.com/p/session/test_fake' } });
     }
     return route.fulfill({ json: { enabled: true, orgId: 'org_PlaywrightSandbox', canManage: true, canPortal: active, checkoutPending: !active && checkoutPending, pendingPlan: !active && checkoutPending ? 'team' : null, subscription: active ? { plan: 'team', status: 'active', cancelAtPeriodEnd: false, testCredits: 1000, testProjects: 5 } : null } });
   });
-  await page.route('https://checkout.stripe.com/c/pay/**', (route) => route.fulfill({ body: 'Fake Stripe test checkout' }));
+  await page.route('https://checkout.stripe.com/g/pay/**', (route) => route.fulfill({ body: 'Fake Stripe test checkout' }));
   await page.route('https://billing.stripe.com/p/session/**', (route) => route.fulfill({ body: 'Fake Stripe test portal' }));
   await page.goto('/app#/plans');
   await expect(page.getByRole('heading', { name: 'Your current run allowance' })).toHaveCount(0);

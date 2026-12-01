@@ -1,3 +1,4 @@
+import { isStripeCheckoutUrl } from '../../lib/stripeCheckoutUrl';
 import { projectPlanNames, type ProjectPlan, type ProjectUsage } from './projectPlan';
 
 // Display catalog for the Plans & usage page. Prices and entitlements must match
@@ -89,7 +90,7 @@ export function verifiedStripeRedirect(url: string, kind: 'checkout' | 'portal')
   let target: URL | null = null;
   try { target = new URL(url); } catch { /* rejected below */ }
   const ok = target && !target.username && !target.password && (kind === 'checkout'
-    ? target.origin === 'https://checkout.stripe.com' && target.pathname.startsWith('/c/')
+    ? isStripeCheckoutUrl(target)
     : target.origin === 'https://billing.stripe.com' && target.pathname.startsWith('/p/'));
   if (!ok || !target) throw new Error(kind === 'checkout' ? 'Stripe checkout could not be verified.' : 'Stripe billing portal could not be verified.');
   return target.href;
