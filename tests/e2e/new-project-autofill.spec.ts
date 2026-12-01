@@ -61,3 +61,59 @@ test('an invalid domain shows an error and leaves the form alone', async ({ page
   await expect(page.getByText(/doesn't look like a domain/)).toBeVisible();
   await expect(dlg.getByRole('textbox', { name: 'Name' })).toHaveValue('');
 });
+
+test('manual setup survives a failed Auto-fill and previews the effective project details', async ({ page }) => {
+  await page.route('**/api/ai/project-autofill', (route) => route.fulfill({ status: 503, json: { error: 'fixture provider unavailable' } }));
+  const dlg = await openNewProject(page);
+  await dlg.getByRole('textbox', { name: 'Your domain' }).fill('https://www.sample-company.org/solutions');
+  await dlg.getByRole('textbox', { name: 'Name' }).fill('Manual brand');
+  await dlg.getByRole('textbox', { name: 'Competitors' }).fill('One competitor: competitor.net');
+  await dlg.getByRole('button', { name: 'Auto-fill' }).click();
+  await expect(dlg.getByRole('alert')).toContainText('Your draft is still here');
+  await dlg.getByText('Preview this project', { exact: true }).click();
+  await expect(dlg.getByText('Manual brand (from project name)', { exact: true })).toBeVisible();
+  await expect(dlg.getByText('sample-company.org', { exact: true })).toBeVisible();
+  await expect(dlg.getByText('One competitor', { exact: true })).toBeVisible();
+  const created = page.waitForResponse(r => r.url().endsWith('/api/projects') && r.request().method() === 'POST');
+  await dlg.getByRole('button', { name: 'Create' }).click();
+  expect((await created).request().postDataJSON()).toMatchObject({ name: 'Manual brand', target_domain: 'sample-company.org', brand_terms: [] });
+  await expect(page).toHaveURL(/\/questions$/);
+});
+
+test('retrying Auto-fill does not restore a field the user deliberately cleared', async ({ page }) => {
+  const dlg = await openNewProject(page);
+  const auto = dlg.getByRole('button', { name: 'Auto-fill' });
+  const description = dlg.getByRole('textbox', { name: 'Description' });
+  await dlg.getByRole('textbox', { name: 'Your domain' }).fill('shipyard.dev');
+  await auto.click();
+  await expect(description).not.toHaveValue('');
+  await description.fill('');
+  await auto.click();
+  await expect(dlg.getByTestId('autofill-note')).toBeVisible();
+  await expect(description).toHaveValue('');
+});
+
+test('changing the website while Auto-fill is running ignores stale suggestions', async ({ page }) => {
+  let release: () => void = () => {};
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/ai/project-autofill', async (route) => {
+    await wait;
+    await route.fulfill({ json: { name: 'Outdated draft', description: '', target_domain: 'old-company.org',
+      brand_terms: [], competitors: [], facts: [], source: null, fetch_error: null } });
+  });
+  try {
+    const dlg = await openNewProject(page);
+    const website = dlg.getByRole('textbox', { name: 'Your domain' });
+    const sent = page.waitForRequest(r => r.url().endsWith('/api/ai/project-autofill'));
+    await website.fill('old-company.org');
+    await dlg.getByRole('button', { name: 'Auto-fill' }).click();
+    await sent;
+    await website.fill('new-company.org');
+    release();
+    await expect(dlg.getByRole('alert')).toContainText('The website changed');
+    await expect(website).toHaveValue('new-company.org');
+    await expect(dlg.getByRole('textbox', { name: 'Name' })).toHaveValue('');
+  } finally {
+    release();
+  }
+});
