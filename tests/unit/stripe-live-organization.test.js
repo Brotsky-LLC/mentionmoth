@@ -69,7 +69,7 @@ test('only a verified AEGIS owner can start a live session; concurrent retries r
     checkout: { sessions: { create: async (body, options) => {
       creates.push({ body, options });
       return s ||= { id: 'cs_live_testStub', livemode: true, mode: 'subscription', status: 'open',
-        client_reference_id: body.client_reference_id, metadata: body.metadata, url: 'https://checkout.stripe.com/c/pay/cs_live_testStub' };
+        client_reference_id: body.client_reference_id, metadata: body.metadata, url: 'https://checkout.stripe.com/g/pay/cs_live_testStub' };
     }, retrieve: async () => s } } };
   const args = { session: owner, slug: 'aegis', plan: 'starter', cfg, stripe, paidAdmissionReady: true };
   for (const patch of [{ session: outsider }, { session: member }, { paidAdmissionReady: false }, { slug: 'brotsky' }, { plan: 'agency' }]) {
@@ -78,6 +78,7 @@ test('only a verified AEGIS owner can start a live session; concurrent retries r
   expect(creates).toHaveLength(0);
   const [first, second] = await Promise.all([startLiveOrganizationCheckout(args), startLiveOrganizationCheckout(args)]);
   expect(first).toEqual(second);
+  expect(first.url).toBe(s.url);
   const attempts = await db.prepare('SELECT * FROM stripe_owned_live_checkout_attempts WHERE organization_id=?').all(orgId);
   expect(attempts).toHaveLength(1);
   expect(attempts[0]).toMatchObject({ checkout_id: s.id, state: 'open' });
@@ -86,4 +87,11 @@ test('only a verified AEGIS owner can start a live session; concurrent retries r
     line_items: [{ price: livePlans.starter.price, quantity: 1 }], subscription_data: { metadata: { mm_owned_org: orgId } } });
   expect(() => verifiedLiveCheckoutUrl({ ...s, url: 'https://checkout.stripe.com@other.example/c/pay/fake' }, attempts[0])).toThrow();
   expect(() => verifiedLiveCheckoutUrl({ ...s, livemode: false }, attempts[0])).toThrow();
+  for (const prefix of ['c', 'g']) {
+    const url = `https://checkout.stripe.com/${prefix}/pay/${s.id}?locale=en#payment`;
+    expect(verifiedLiveCheckoutUrl({ ...s, url }, attempts[0])).toBe(url);
+    for (const id of ['cs_live_otherSession', 'cs_test_otherSession']) {
+      expect(() => verifiedLiveCheckoutUrl({ ...s, url: url.replace(s.id, id) }, attempts[0])).toThrow();
+    }
+  }
 });
