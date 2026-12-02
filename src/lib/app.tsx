@@ -9,6 +9,8 @@ export type Status = {
   /** Feature switches from the billing provider (src/extensions). */
   features?: Record<string, boolean>;
   free_quota?: FreeQuota | null; can_manage_key?: boolean; can_manage_free_quota?: boolean;
+  /** The hosted app (app.mentionmoth.com) rather than a self-hosted install. */
+  hosted?: boolean;
 };
 export type ProjectLite = { id: string; name: string; target_domain?: string; question_count: number; archived_at?: string | null; position?: number | null };
 
