@@ -474,6 +474,27 @@ that email arrived. Confirm actual delivery in Resend and at the authorized
 mailbox. Ambiguous or failed sends are not retried automatically; alerts stay
 in-app and an hour's digest is durably claimed before sending to avoid duplicates.
 
+### Team invitation email (Resend, opt-in)
+
+Owners and admins invite teammates from an organization's **Team** page. With
+Resend set up, MentionMoth emails the invited address a one-time accept link.
+Without it (the default, and for self-hosted installs), the Team page shows the
+link for the inviter to copy and send themselves. If a send fails, the
+invitation still exists and the page shows the link with a warning.
+
+1. In Resend, verify `mentionmoth.com` or a sending subdomain under it (for
+   example `mail.mentionmoth.com`) by adding the SPF, DKIM, and MX records Resend
+   shows to DNS. Create a sending-only API key restricted to that domain.
+2. In the MentionMoth Vercel project, set `RESEND_API_KEY` (sensitive) and
+   `MM_RESEND_FROM` to a bare address on the verified domain, such as
+   `invites@mail.mentionmoth.com`. These are shared with the notification digest.
+3. Set `MM_RESEND_INVITES_ENABLED=true` and redeploy. Links use
+   `MM_APP_ORIGIN`, else `NEXT_PUBLIC_APP_URL`, else `https://app.mentionmoth.com`,
+   never the request's Host header. Unset the flag and redeploy to stop sending.
+
+Each invitation is sent once with a Resend idempotency key. The email holds the
+organization name and link only. Check delivery in Resend's Emails log.
+
 ### MentionMoth-owned organizations
 
 Platform admins can create and list first-party organizations from **Admin →
