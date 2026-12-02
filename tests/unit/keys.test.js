@@ -105,3 +105,34 @@ test('the staged platform key cannot reach OpenRouter on Vercel, even from legac
     }
   }
 });
+
+describe('global OpenRouter key on the hosted app', () => {
+  const { dispatch } = require('../../lib/api');
+  const put = (ctx, key) => dispatch(new Request('http://localhost/api/settings/key', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ openrouter_api_key: key }),
+  }), ctx);
+  const status = async (ctx) => (await dispatch(new Request('http://localhost/api/status'), ctx)).json();
+  const vercel = process.env.VERCEL;
+  afterEach(() => { if (vercel === undefined) delete process.env.VERCEL; else process.env.VERCEL = vercel; });
+
+  test('only platform admins can replace or remove it, and status says who can manage it', async () => {
+    process.env.VERCEL = '1';
+    await db.setSetting('openrouter_api_key', 'app-key');
+    for (const ctx of [{}, { orgId: 'org_x', orgAdmin: true }]) {
+      expect((await put(ctx, '')).status).toBe(403);
+      expect((await status(ctx))).toMatchObject({ hosted: true, can_manage_key: false });
+    }
+    expect(await db.getSetting('openrouter_api_key')).toBe('app-key');
+    expect((await put({ admin: true }, '')).status).toBe(200);
+    expect(await db.getSetting('openrouter_api_key')).toBeFalsy();
+    expect((await status({ admin: true })).can_manage_key).toBe(true);
+  });
+
+  test('self-hosted installs still set it from Settings', async () => {
+    delete process.env.VERCEL;
+    await db.setSetting('openrouter_api_key', 'app-key');
+    expect((await status({}))).toMatchObject({ hosted: false, can_manage_key: true });
+    expect((await put({}, '')).status).toBe(200);
+    expect(await db.getSetting('openrouter_api_key')).toBeFalsy();
+  });
+});
