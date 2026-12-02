@@ -4,7 +4,7 @@ import { useApp } from '../lib/app';
 import { money } from '../lib/format';
 import { AI_FEATURE_MIN_QUARTERS } from '../../lib/checkCreditQuote';
 import { ModelPicker } from '../components/ModelPicker';
-import { Button, Card, CardHead, Check, Field, Input, PageHead, Pill, useAction, useToast } from '../components/ui';
+import { Button, Card, CardHead, Check, Field, Input, PageHead, Pill, Select, useAction, useToast } from '../components/ui';
 import { billingClient } from '../extensions';
 
 export function AppSettings({ firstRun }: { firstRun?: boolean }) {
@@ -68,6 +68,19 @@ function MoreSettings({ toast }: { toast: ReturnType<typeof useToast> }) {
           <ModelPicker label="Assistant model" groups={opts.data?.groups || []} disabled={!opts.data} value={v.assistant_model} onChange={(id) => { setV({ ...v, assistant_model: id }); save({ assistant_model: id }, 'Assistant model saved'); }} />
         </Field>
         <p className="text-xs text-muted-foreground">{opts.data?.error ? `Couldn't load the OpenRouter catalog (${opts.data.error}).` : '“Always newest” models follow each provider’s latest release automatically.'}</p>
+      </Card>
+      <Card>
+        <CardHead title="Web search" sub={<Pill tone="ok">{v.web_search_engine === 'tavily' ? 'Tavily' : 'OpenRouter'}</Pill>} />
+        <p className="mb-3 text-sm text-muted-foreground">The search engine used when a run has web search on. Models that search natively (like Perplexity) keep using their own search.</p>
+        <Field label="Search engine">
+          <Select aria-label="Web search engine" value={v.web_search_provider} onChange={(e) => { setV({ ...v, web_search_provider: e.target.value }); save({ web_search_provider: e.target.value }, 'Web search engine saved'); }}>
+            <option value="openrouter">OpenRouter web search (default)</option>
+            <option value="tavily" disabled={!v.tavily_available}>Tavily</option>
+          </Select>
+        </Field>
+        <p className="text-xs text-muted-foreground">{v.tavily_available
+          ? <>With Tavily, the app runs each search the model asks for through <a href="https://tavily.com" target="_blank" rel="noreferrer">Tavily</a> and records its results as citations. Each search uses Tavily credits on the server’s key.</>
+          : <>To use <a href="https://tavily.com" target="_blank" rel="noreferrer">Tavily</a>, set <span className="font-mono">TAVILY_API_KEY</span> on the server and restart.</>}</p>
       </Card>
       <Card>
         <CardHead title="Alerts delivery" sub="rules live in each project's Settings" />

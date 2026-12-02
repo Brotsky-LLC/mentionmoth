@@ -47,6 +47,9 @@ const env = {
   STRIPE_LIVE_WEBHOOK_SECRET: 'whsec_playwright_fixture_only',
   PROJECT_ICON_TEST_BASE: `http://127.0.0.1:${MOCK_PORT}/site`,
   SITE_FETCH_BASE: `http://127.0.0.1:${MOCK_PORT}/site`,
+  // Fake Tavily search. Settings → Web search still defaults to OpenRouter.
+  TAVILY_BASE_URL: `http://127.0.0.1:${MOCK_PORT}/tavily`,
+  TAVILY_API_KEY: 'tvly-test',
 };
 const kids = [
   spawn(process.execPath, [path.join(root, 'tests', 'mock-openrouter.js')], { env, stdio: 'inherit' }),

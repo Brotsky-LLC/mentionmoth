@@ -24,7 +24,7 @@ test('web estimates only use matching-mode history and show the fallback assumpt
   await history(0, 0.04);
   const missing = await runner.estimate(pid, { modelIds: [model], webSearch: true });
   expect(missing.sources).toEqual({ same_question: 0, model_history: 0, list_price: 1 });
-  expect(missing.search_assumption).toEqual({ calls: 1, per_answer: 0.007, unknown_calls: 0 });
+  expect(missing.search_assumption).toEqual({ calls: 1, per_answer: 0.007, unknown_calls: 0, engine: 'exa' });
   const nativeOnly = await runner.estimate(pid, { modelIds: [native], webSearch: true });
   expect(nativeOnly.estimated_check_credits).toBeNull();
   expect(nativeOnly.search_assumption).toMatchObject({ calls: 0, unknown_calls: 1 });

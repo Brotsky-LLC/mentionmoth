@@ -180,7 +180,7 @@ function EstimateSource({ estimate: est }: { estimate: any }) {
     {est.sources.same_question ? `${est.sources.same_question} priced from past answers to the same question in this search mode` : 'No past answers to these questions in this search mode yet'}
     {!!est.sources.model_history && ` · ${est.sources.model_history} from each model's average in this mode`}
     {!!est.sources.list_price && ` · ${est.sources.list_price} from model list prices`}
-    {!!est.search_assumption?.calls && ` · ${est.search_assumption.calls} assume one Exa search at ${money(est.search_assumption.per_answer)} each; routing and actual searches vary`}
+    {!!est.search_assumption?.calls && ` · ${est.search_assumption.calls} assume one ${est.search_assumption.engine === 'tavily' ? 'Tavily' : 'Exa'} search at ${money(est.search_assumption.per_answer)} each; routing and actual searches vary`}
     {!!est.search_assumption?.unknown_calls && ' · Native search fees could not be estimated separately'}
   </span>;
 }
