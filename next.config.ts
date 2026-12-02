@@ -7,6 +7,11 @@ import { withWorkflow } from 'workflow/next';
 // is not installed, its entry points resolve to empty stand-ins so self-hosted builds still compile.
 const { billingInstalled, billingStandIns: standIns } = createRequire(path.join(process.cwd(), 'package.json'))('./lib/extensions/standIns.js');
 const billingStandIns: Record<string, string> = standIns();
+// A deploy that fetched the private package must never ship without it (scripts/fetch-billing.mjs).
+if (process.env.MM_BILLING_GITHUB_TOKEN && process.env.MM_BILLING_PROVIDER !== 'none' && !billingInstalled()) {
+  throw new Error('MM_BILLING_GITHUB_TOKEN is set but mm-billing is not installed (node_modules/mm-billing is missing). Refusing to build without billing.');
+}
+console.log(`Billing provider: ${billingInstalled() ? 'mm-billing' : 'none (self-hosted)'}`);
 
 const config: NextConfig = {
   // Server code in lib/ uses pg; keep it as a real Node dependency rather than bundling it.
