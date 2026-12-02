@@ -67,6 +67,13 @@ project name, public HTTPS homepage, and whether the snapshot mentions the proje
 context without changing the link; existing links are not enriched automatically. **Debug with AI** is copy-only
 and does not send the snapshot to a provider.
 
+**Web search engine.** Runs with web search on use OpenRouter's built-in web search tool by default. Set
+`TAVILY_API_KEY` on the server to add [Tavily](https://tavily.com) under Settings → Web search. With Tavily, the model gets a
+`web_search` function, the app runs each search it asks for (up to three rounds per answer) and stores the Tavily results as the
+answer's citations. Models that search natively, like Perplexity, keep their own search. Each basic search is priced at
+`TAVILY_COST_PER_SEARCH` (default $0.008) in answer costs and run estimates. Without the key, or if it's removed later, runs use
+OpenRouter's search again (`lib/tavily.js`).
+
 ## MentionMoth MCP
 
 MentionMoth exposes a stateless Streamable HTTP MCP endpoint at `/api/mcp`. It is **off by default**. Set
