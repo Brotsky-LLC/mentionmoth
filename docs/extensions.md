@@ -75,7 +75,7 @@ relative path, so it works the same from `node_modules`.
 ## Getting the private package
 
 `packages/mm-billing/` is gitignored. `scripts/fetch-billing.mjs` fills it before dependencies are
-installed (Vercel runs it through `installCommand` in `vercel.json`):
+installed (Vercel runs it through `installCommand` in `vercel.json`, which pins the bun version that wrote `bun.lock`; an older bun ignores the lockfile and skips linking the package):
 
 - `MM_BILLING_GITHUB_TOKEN` set: shallow-fetches `MM_BILLING_REF` (default `main`) of
   Brotsky-LLC/mentionmoth-billing. If that fails, the install fails, so a billing deploy never
