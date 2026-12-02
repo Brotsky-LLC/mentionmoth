@@ -18,6 +18,7 @@
     "start": "next start -p 3737",
     "test": "bun test",
     "test:e2e": "playwright test",
+    "test:e2e:self-hosted": "E2E_SELF_HOSTED=1 playwright test --project self-hosted",
     "track": "node --no-warnings=ExperimentalWarning track.js",
     "typecheck": "tsgo --noEmit -p tsconfig.json || tsc --noEmit -p tsconfig.json",
     "mcp:credential": "node scripts/mcp-credential.cjs"

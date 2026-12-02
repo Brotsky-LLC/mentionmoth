@@ -4,3 +4,8 @@ declare module 'mm-billing/client' {
   const extension: import('./types').BillingClientExtension;
   export default extension;
 }
+
+declare module 'mm-billing/manifest' {
+  const manifest: { id?: string; publicPaths?: string[]; upgradeSection?: string };
+  export default manifest;
+}

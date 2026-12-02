@@ -32,9 +32,13 @@ The `host` object is everything the provider may use from the app: `db`, `freeQu
 `admin` (`assertAdmin`, `AdminError`). Keep it small: it is the contract the private package is
 written against.
 
-`mm-billing/manifest` is a dependency-free file with `publicPaths`: the exact webhook paths that
-skip the sign-in gate in `proxy.ts`. Only `/api/billing/...` paths are accepted, and each one must
-check its own request signature.
+`mm-billing/manifest` is a dependency-free file the app can read anywhere, including `proxy.ts`
+and small browser components:
+
+- `publicPaths`: the exact webhook paths that skip the sign-in gate. Only `/api/billing/...` paths
+  are accepted, and each one must check its own request signature.
+- `upgradeSection`: the organization page (`#/<section>`) that "Compare upgrade options" links to
+  when an organization reaches a limit. Without it the link is hidden.
 
 ### Migrations that moved out of the app
 
@@ -49,10 +53,9 @@ The default export is a `BillingClientExtension` (`src/extensions/types.ts`):
 
 | Field | Where it shows up |
 | --- | --- |
-| `pages` | Links in the sidebar's Workspace menu and the page at `#/<section>`. A page can wait for a `feature` switch and can stay open before an OpenRouter key exists (`allowWithoutKey`). Core sections can't be replaced. |
+| `pages` | Links in the sidebar's Workspace menu and the page at `#/<section>`. A page can wait for a `feature` switch from `/api/status` and can stay open before an OpenRouter key exists (`allowWithoutKey`). Core sections can't be replaced. |
 | `adminSections` | Blocks on `/admin`. |
 | `settingsSections` | Blocks at the end of Settings. |
-| `upgradeHref(slug)` | The "Compare upgrade options" link when an organization hits a limit. |
 | `creditBalanceSection` | The page the sidebar credit balance links to, shown when the `creditBalance` feature is on. |
 
 Client code imports the app's UI kit and hooks from `@mentionmoth/host` (`src/host.ts`), never by
@@ -63,9 +66,9 @@ relative path, so it works the same from `node_modules`.
 - `package.json` `workspaces: ["packages/*"]` links `packages/mm-billing` as `node_modules/mm-billing`.
 - `next.config.ts` points `mm-billing`, `mm-billing/client` and `mm-billing/manifest` at empty
   stand-ins when the package can't be resolved, so a build without it still compiles.
-- `bun test` also runs `packages/*/tests/unit`; Playwright also runs `packages/*/tests/e2e`. A second
-  e2e app runs with `MM_BILLING_PROVIDER=none` for `tests/e2e/self-hosted.spec.ts`
-  (skip it with `E2E_SELF_HOSTED=0`).
+- `bun test` also runs `packages/*/tests/unit`; Playwright also runs `packages/*/tests/e2e`.
+  `npm run test:e2e:self-hosted` starts a second app with `MM_BILLING_PROVIDER=none` and runs
+  `tests/e2e/self-hosted.spec.ts` against it.
 
 ## Moving mm-billing to its own repository
 

@@ -25,8 +25,6 @@ export type BillingClientExtension = {
   pages?: readonly ExtensionPage[];
   adminSections?: readonly ExtensionSection[];
   settingsSections?: readonly ExtensionSection[];
-  /** Where "Compare upgrade options" goes when an organization reaches a limit; null hides the link. */
-  upgradeHref?: (organizationSlug: string) => string | null;
   /** Page section the sidebar credit balance links to; shown when the `creditBalance` feature is on. */
   creditBalanceSection?: string;
 };

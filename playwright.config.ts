@@ -4,9 +4,10 @@ const PORT = process.env.E2E_PORT || '3838';
 // Share the throwaway database name with the web server and the MCP fixture test.
 process.env.E2E_DB_NAME ||= `aqt_e2e_${process.pid}_${Date.now().toString(36)}`;
 // A second app runs without the billing provider (MM_BILLING_PROVIDER=none), as a self-hosted
-// install would, for tests/e2e/self-hosted.spec.ts. Set E2E_SELF_HOSTED=0 to skip it.
+// install would, for tests/e2e/self-hosted.spec.ts. Two dev servers are slow, so it only starts
+// with E2E_SELF_HOSTED=1 (npm run test:e2e:self-hosted).
 const SELF_HOSTED_PORT = process.env.E2E_SELF_HOSTED_PORT || '3839';
-const selfHosted = process.env.E2E_SELF_HOSTED !== '0';
+const selfHosted = process.env.E2E_SELF_HOSTED === '1';
 const chrome = {
   ...devices['Desktop Chrome'],
   viewport: { width: 1440, height: 900 },

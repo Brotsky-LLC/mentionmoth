@@ -178,6 +178,7 @@ Each run creates its own throwaway database and drops it afterwards, so your dat
 ```bash
 bun test            # unit tests (tests/unit and packages/*/tests/unit)
 bun run test:e2e    # Playwright: UI specs + a full tracking run against a mock OpenRouter (tests/e2e and packages/*/tests/e2e)
+bun run test:e2e:self-hosted  # Playwright against an app started without the billing provider
 ```
 
 The e2e suite uses your installed Google Chrome (set `PW_CHROME_PATH` to use another binary). `tests/mock-openrouter.js` fakes

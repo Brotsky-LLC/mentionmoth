@@ -23,7 +23,3 @@ export function extensionPages(status: Status | null | undefined): ExtensionPage
     && (!page.feature || hasFeature(status, page.feature)));
 }
 const corePages = new Set(['p', 'models', 'settings', 'feedback', 'notifications', 'new']);
-
-export function upgradeHref(organizationSlug: string): string | null {
-  return billing.upgradeHref?.(organizationSlug) ?? null;
-}

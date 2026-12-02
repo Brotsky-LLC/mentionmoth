@@ -1,19 +1,22 @@
 // Client side of the billing extension point (src/extensions). Fixture extensions only.
 import { afterEach, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { billingClient, extensionPages, hasFeature, setBillingClientExtension, upgradeHref } from '../../src/extensions';
+import { billingClient, extensionPages, hasFeature, setBillingClientExtension } from '../../src/extensions';
+import { setUpgradeSection, upgradeHref } from '../../src/extensions/links';
 import none from '../../src/extensions/none';
 import { ProjectLimitNotice } from '../../src/components/ProjectLimitNotice';
 import type { BillingClientExtension } from '../../src/host';
 
 const installed = billingClient();
-afterEach(() => setBillingClientExtension(installed));
+const installedUpgrade = upgradeHref('x') ? 'plans' : null;
+afterEach(() => { setBillingClientExtension(installed); setUpgradeSection(installedUpgrade); });
 const Icon = () => null;
 const page = (section: string, feature?: string) => ({ section, label: section, icon: Icon, render: () => section, feature });
 const usage = { plan: 'free' as const, used: 1, limit: 1 };
 
 test('self-hosted: no pages, no upgrade link, no features', () => {
   setBillingClientExtension(none);
+  setUpgradeSection(null);
   expect(extensionPages({ key_configured: true, key_source: null, key_hint: null, key: null, unread: 0 })).toEqual([]);
   expect(upgradeHref('acme')).toBeNull();
   expect(hasFeature(null, 'billing')).toBe(false);
@@ -32,7 +35,7 @@ test('pages wait for their feature switch and cannot replace core sections', () 
 });
 
 test('the provider decides where limit notices send owners to upgrade', () => {
-  setBillingClientExtension({ upgradeHref: (slug) => `/app?org=${slug}#/plans` });
+  setUpgradeSection('plans');
   expect(upgradeHref('acme')).toBe('/app?org=acme#/plans');
   const html = renderToStaticMarkup(<ProjectLimitNotice organizationSlug="acme" usage={usage} role="member" />);
   expect(html).toContain('href="/app?org=acme#/plans"');

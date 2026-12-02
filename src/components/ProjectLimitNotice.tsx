@@ -1,6 +1,6 @@
 import { type OrganizationRole } from '../lib/organizationNavigation';
 import { projectPlanNames, type ProjectUsage } from '../lib/projectPlan';
-import { upgradeHref } from '../extensions';
+import { upgradeHref } from '../extensions/links';
 
 export function ProjectLimitNotice({ organizationSlug, usage, role, className = '' }: {
   organizationSlug: string; usage: ProjectUsage; role?: OrganizationRole; className?: string;
