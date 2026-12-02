@@ -1,4 +1,5 @@
 // Fake OpenRouter API for tests and local dev. Accepts "Bearer test-key" and "Bearer proj-key".
+// Also a fake Tavily search API at /tavily/search (TAVILY_BASE_URL=http://127.0.0.1:<port>/tavily), key "tvly-test".
 const http = require('node:http');
 const now = Math.floor(Date.now()/1000);
 const models = [
@@ -45,6 +46,15 @@ http.createServer(async (req,res)=>{
     res.writeHead(200,{'content-type':'text/html'});
     return res.end(`<html><head><title>Shipyard — merge queues for busy teams</title><meta name="description" content="Shipyard keeps main green with a fast merge queue for GitHub."><style>.x{}</style></head><body><h1>Ship every PR without breaking main</h1><h2>Works with GitHub Actions</h2><p>Free for open source. $12/user/month for teams.</p><script>var secret=1</script></body></html>`);
   }
+  if(req.url==='/tavily/search'){
+    if(req.headers.authorization!=='Bearer tvly-test') return send(401,{detail:{error:'Unauthorized: missing or invalid API key.'}});
+    let b='';for await(const c of req)b+=c; const {query,max_results}=JSON.parse(b);
+    const results=[
+      {title:'Security guard software compared',url:'https://tavily-fixture.example/guard-software',content:`Roundup for "${query}": TrackTik, MyGuardForce and Silvertrac.`,score:0.91},
+      {title:'MyGuardForce pricing',url:'https://myguardforce.com/pricing',content:'Plans for growing security companies.',score:0.84},
+    ].slice(0,max_results||5);
+    return send(200,{query,results,response_time:0.4});
+  }
   if(!['Bearer test-key','Bearer proj-key'].includes(req.headers.authorization)) return send(401,{error:{message:'bad key'}});
   if(req.url==='/api/v1/chat/completions') if (process.env.MOCK_KEY_LOG) require('fs').appendFileSync(process.env.MOCK_KEY_LOG, req.headers.authorization.slice(7)+'\n');
   if(req.url==='/api/v1/models') return send(200,{data:models});
@@ -60,7 +70,13 @@ http.createServer(async (req,res)=>{
     }
     if(body.model.startsWith('perplexity') && body.tools) return send(404,{error:{message:'No endpoints found that support tool use. To learn more about provider routing, visit: https://openrouter.ai/docs'}});
     if(body.model.includes('mistral')) return send(400,{error:{message:'model not available in your region'}});
-    const q=body.messages.at(-1).content;
+    // Tavily web search (lib/tavily.js): ask for one search first, then answer from the tool results.
+    const searchTool=(body.tools||[]).some(t=>t.type==='function'&&t.function?.name==='web_search');
+    if(searchTool && !body.model.startsWith('~') && body.tool_choice!=='none' && !body.messages.some(m=>m.role==='tool')){
+      const user=body.messages.findLast(m=>m.role==='user').content;
+      return send(200,{id:'gen-'+n,model:body.model,choices:[{finish_reason:'tool_calls',message:{role:'assistant',content:null,tool_calls:[{id:'call_'+n,type:'function',function:{name:'web_search',arguments:JSON.stringify({query:user})}}]}}],usage:{prompt_tokens:30,completion_tokens:12,cost:0.0001}});
+    }
+    const q=body.messages.findLast(m=>m.role==='user').content;
     const sys=(body.messages[0]&&body.messages[0].role==='system')?body.messages[0].content:'';
     if(body.model.startsWith('~anthropic/')){ // app AI features
       let content;
@@ -106,7 +122,7 @@ http.createServer(async (req,res)=>{
       ? '## Recommendation\n\nChoose **Example App** for *reviews*.\n\n1. Check each repo\n2. Read the [Review guide](https://example.test/reviews).\n\n![Chart caption](https://example.test/chart.png)\n\nKeep <span>this text</span> as evidence.'
       : opts[(n+body.model.length)%opts.length];
     await new Promise(r=>setTimeout(r,100+Math.random()*300));
-    const ann = (body.tools||body.model.startsWith('perplexity')) ? [{type:'url_citation',url_citation:{url:'https://myguardforce.com/features',title:'MyGuardForce features'}},{type:'url_citation',url_citation:{url:'https://www.tracktik.com',title:'TrackTik'}},{type:'url_citation',url_citation:{url:'https://www.capterra.com/security-guard-software/',title:'Best Security Guard Software 2026'}}] : undefined;
+    const ann = ((body.tools||[]).some(t=>t.type==='openrouter:web_search')||body.model.startsWith('perplexity')) ? [{type:'url_citation',url_citation:{url:'https://myguardforce.com/features',title:'MyGuardForce features'}},{type:'url_citation',url_citation:{url:'https://www.tracktik.com',title:'TrackTik'}},{type:'url_citation',url_citation:{url:'https://www.capterra.com/security-guard-software/',title:'Best Security Guard Software 2026'}}] : undefined;
     return send(200,{id:'gen-'+n,model:body.model.startsWith('~')?body.model.slice(1).replace('-latest','-9'):body.model,choices:[{message:{role:'assistant',content,annotations:ann}}],usage:{prompt_tokens:40,completion_tokens:180,cost:0.0021}});
   }
   send(404,{error:{message:'nope'}});
