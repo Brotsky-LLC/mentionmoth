@@ -5,5 +5,5 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Organizations', robots: { index: false } };
 
 export default function OrganizationsPage(props: OrganizationPageProps) {
-  return renderOrganizationPage(props, 'overview');
+  return renderOrganizationPage(props);
 }

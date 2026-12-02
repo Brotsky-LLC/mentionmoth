@@ -8,7 +8,6 @@ import { currentAccess } from '../../../lib/currentAccess';
 import { AppMount } from '../[[...slug]]/mount';
 import { getAppVersion } from '../../../lib/appVersion';
 import { OrganizationDirectory, type OrgMembership } from '../../../src/components/OrganizationDirectory';
-import { OrganizationTeamPage } from '../../../src/components/OrganizationTeamPage';
 import { organizationInScope } from '../../../src/lib/organizationNavigation';
 import { DeployUpdateNotifier } from '../../../src/components/DeployUpdateNotifier';
 
@@ -23,16 +22,15 @@ async function verifiedAccount() {
 
 export type OrganizationPageProps = { searchParams: Promise<{ org?: string | string[] }> };
 
-export async function renderOrganizationPage({ searchParams }: OrganizationPageProps, view: 'overview' | 'team') {
+export async function renderOrganizationPage({ searchParams }: OrganizationPageProps) {
   const [userId, access] = await Promise.all([verifiedAccount(), currentAccess()]);
   const organizations: OrgMembership[] = userId ? await listUserOrganizations(userId) : [];
   const requested = (await searchParams).org;
   const current = organizationInScope(organizations, requested);
-  if ((view === 'team' || requested !== undefined) && !current) notFound();
+  if (requested !== undefined && !current) notFound();
   const projects = userId && current ? await listOrganizationProjects(userId, current.slug) : [];
 
-  const content = view === 'team' && current ? <OrganizationTeamPage organization={current} />
-    : <OrganizationDirectory organizations={organizations} active={current} projects={projects}
+  const content = <OrganizationDirectory organizations={organizations} active={current} projects={projects}
     verified={!!userId} trackerAccess={access.ok} backLink />;
   // The directory keeps its own verified membership boundary. It never feeds the
   // old unscoped project index into the sidebar, even when the tracker is available.
@@ -43,7 +41,7 @@ export async function renderOrganizationPage({ searchParams }: OrganizationPageP
   </main>;
   return <>
     <AppMount admin={!local && access.ok && access.admin} organizations={organizations}
-      directory={{ activeSlug: current?.slug, trackerAccess: access.ok, projects, view }}>
+      directory={{ activeSlug: current?.slug, trackerAccess: access.ok, projects }}>
       {content}
     </AppMount>
     <DeployUpdateNotifier loadedVersion={getAppVersion()} />
