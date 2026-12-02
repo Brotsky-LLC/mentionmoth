@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { build } from 'esbuild';
+import { build } from './fixtureBuild';
 
 test('the Team sidebar link opens a dedicated org-scoped page and keeps its invitations scoped', async ({ page, request }) => {
   const { outputFiles } = await build({ entryPoints: ['tests/e2e/fixtures/organization-team-page.tsx'],

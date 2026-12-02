@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'bun:test';
-import { db } from './helpers';
+import { db, useTestBillingProvider } from './helpers';
 import { dispatch } from '../../lib/api';
 import { assignOrphanedProjects } from '../../lib/projectOwnership';
 import { setOwnedOrganizationProjectPlan } from '../../lib/ownedOrganizations';
 import { createProject } from '../../lib/mcp/actions';
 import { createCredential } from '../../lib/mcp/credentials';
 
+useTestBillingProvider();
 const actor = 'user_QuotaTestOwner';
 const admin = { ok: true, admin: true, email: 'admin@example.test' };
 const member = { ...admin, admin: false };

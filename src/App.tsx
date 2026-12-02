@@ -4,7 +4,7 @@ import { MothMark } from './components/MothLogo';
 import { AccountButton } from './components/AccountButton';
 import { ThemeToggle } from './components/ThemeToggle';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Bell, Boxes, CreditCard, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react';
+import { Bell, Boxes, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react';
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger,
@@ -19,7 +19,7 @@ import { organizationBalanceLabel } from './lib/usageDisplay';
 import { Home } from './views/Home';
 import { ProjectPage } from './views/Project';
 import { Models } from './views/Models';
-import { PlansAndUsage } from './views/PlansAndUsage';
+import { billingClient, extensionPages, hasFeature } from './extensions';
 import { AppSettings } from './views/AppSettings';
 import { Feedback } from './views/Feedback';
 import { Notifications } from './views/Notifications';
@@ -68,7 +68,10 @@ export function App({ admin = false, organizations, directory, scope, organizati
 
   const [section, id] = directory ? [] : route.path;
   const activeProject = section === 'p' ? id : null;
-  const needsKey = status.data && !status.data.key_configured && section !== 'settings' && section !== 'plans';
+  // Pages added by the billing provider (src/extensions), such as Plans & usage.
+  const addedPages = extensionPages(status.data);
+  const addedPage = addedPages.find((p) => p.section === section);
+  const needsKey = status.data && !status.data.key_configured && section !== 'settings' && !addedPage?.allowWithoutKey;
 
   let page;
   if (directory) page = children;
@@ -83,15 +86,17 @@ export function App({ admin = false, organizations, directory, scope, organizati
   else if (section === 'p' && id) page = <ProjectPage key={id} id={id} route={route} admin={admin} />;
   else if (section === 'models') page = <Models />;
   else if (section === 'settings') page = <AppSettings />;
-  else if (section === 'plans') page = <div className="max-w-[1100px]"><PlansAndUsage quota={status.data?.free_quota} organization={activeOrganization} /></div>;
+  else if (addedPage) page = addedPage.render({ organization: activeOrganization, status: status.data });
   else if (section === 'feedback') page = <Feedback />;
   else if (section === 'notifications') page = <Notifications onRead={() => status.reload(true)} />;
   else page = <Home onNew={() => setNewOpen(true)} />;
 
   const canViewProviderCosts = admin && status.data?.can_view_provider_costs === true;
+  const balanceSection = hasFeature(status.data, 'creditBalance') && addedPages.some((p) => p.section === billingClient().creditBalanceSection)
+    ? billingClient().creditBalanceSection : null;
   const team = directory?.view === 'team';
   const heading = directory ? (activeOrganization ? (team ? 'Team' : 'Overview') : 'Organizations') : section === 'p' ? (scopedProjects.find((p) => p.id === activeProject)?.name ?? projects.data?.find((p) => p.id === activeProject)?.name ?? 'Project')
-    : section ? ({ models: 'Models', settings: 'Settings', plans: 'Plans & usage', feedback: 'Feedback inbox', notifications: 'Alerts' } as Record<string, string>)[section] ?? section
+    : section ? ({ models: 'Models', settings: 'Settings', feedback: 'Feedback inbox', notifications: 'Alerts' } as Record<string, string>)[section] ?? addedPage?.label ?? section
     : activeOrganization ? 'Overview' : (orgNavigation ? 'Your organizations' : 'All projects');
 
   return (
@@ -157,14 +162,16 @@ export function App({ admin = false, organizations, directory, scope, organizati
                   <SidebarMenuButton render={<a href="/admin" />} tooltip="Admin"><ShieldCheck /><span>Admin</span></SidebarMenuButton>
                 </SidebarMenuItem>
               )}
-              <SidebarMenuItem>
-                <SidebarMenuButton isActive={section === 'plans'} render={<a href={appLink + "#/plans"} />} tooltip="Plans & usage"><CreditCard /><span>Plans &amp; usage</span></SidebarMenuButton>
-              </SidebarMenuItem>
+              {addedPages.map(({ section: added, label, icon: Icon }) => (
+                <SidebarMenuItem key={added}>
+                  <SidebarMenuButton isActive={section === added} render={<a href={appLink + '#/' + added} />} tooltip={label}><Icon /><span>{label}</span></SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
               <SidebarMenuItem>
                 <SidebarMenuButton isActive={section === 'settings'} render={<a href={appLink + "#/settings"} />} tooltip="Settings"><SettingsIcon /><span>Settings</span></SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
-            {!directory && <a href={appLink + "#/plans"} aria-label="Organization credit balance" className="px-2 pt-1 text-muted-foreground text-xs no-underline group-data-[collapsible=icon]:hidden">
+            {!directory && balanceSection && <a href={appLink + '#/' + balanceSection} aria-label="Organization credit balance" className="px-2 pt-1 text-muted-foreground text-xs no-underline group-data-[collapsible=icon]:hidden">
               <span className="block font-medium text-foreground">Organization credits</span>
               <span className="block tabular-nums">{organizationBalanceLabel(status.data?.org_check_credit_balance)}</span>
             </a>}

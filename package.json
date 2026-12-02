@@ -7,6 +7,9 @@
   "engines": {
     "node": ">=22.13"
   },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "build": "next build",
     "db:import-sqlite": "node lib/sqliteImport.js",
@@ -15,6 +18,7 @@
     "start": "next start -p 3737",
     "test": "bun test",
     "test:e2e": "playwright test",
+    "test:e2e:self-hosted": "E2E_SELF_HOSTED=1 playwright test --project self-hosted",
     "track": "node --no-warnings=ExperimentalWarning track.js",
     "typecheck": "tsgo --noEmit -p tsconfig.json || tsc --noEmit -p tsconfig.json",
     "mcp:credential": "node scripts/mcp-credential.cjs"
@@ -40,7 +44,6 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "0.35.6",
-    "stripe": "23.2.0",
     "tailwind-merge": "3.7.1",
     "workflow": "^5.8.0",
     "yazl": "3.3.1",

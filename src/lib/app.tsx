@@ -6,6 +6,8 @@ export type Status = {
   key_configured: boolean; key_source: string | null; key_hint: string | null; key: any; unread: number;
   can_view_provider_costs?: boolean;
   org_check_credit_balance?: number | null;
+  /** Feature switches from the billing provider (src/extensions). */
+  features?: Record<string, boolean>;
   free_quota?: FreeQuota | null; can_manage_key?: boolean; can_manage_free_quota?: boolean;
 };
 export type ProjectLite = { id: string; name: string; target_domain?: string; question_count: number; archived_at?: string | null; position?: number | null };

@@ -1,6 +1,6 @@
 import { currentAccess } from '../../../../../lib/currentAccess';
 import { billingEconomics } from '../../../../../lib/billingEconomics';
-import { BillingAdminError } from '../../../../../lib/orgBilling';
+import { AdminError } from '../../../../../lib/adminAccess';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ export async function GET() {
   try {
     return json(await billingEconomics(await currentAccess()));
   } catch (error) {
-    if (error instanceof BillingAdminError) return json({ error: error.message }, error.status);
+    if (error instanceof AdminError) return json({ error: error.message }, error.status);
     return json({ error: 'Could not load billing analytics.' }, 500);
   }
 }

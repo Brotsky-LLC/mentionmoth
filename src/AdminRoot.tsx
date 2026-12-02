@@ -7,7 +7,7 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { MothMark } from './components/MothLogo';
 import { ToastProvider } from './components/ui';
 import { FreeQuotaAdmin } from './views/FreeQuotaAdmin';
-import { OrgBillingAdmin } from './views/OrgBillingAdmin';
+import { billingClient } from './extensions';
 import { OwnedOrganizationsAdmin } from './views/OwnedOrganizationsAdmin';
 import { AiRequestEconomicsAdmin } from './views/AiRequestEconomicsAdmin';
 import { BillingEconomicsAdmin } from './views/BillingEconomicsAdmin';
@@ -31,7 +31,7 @@ export default function AdminRoot({ me, freeQuotaEnabled }: { me: string; freeQu
         <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
           {freeQuotaEnabled && <FreeQuotaAdmin />}
           <OwnedOrganizationsAdmin />
-          <OrgBillingAdmin />
+          {billingClient().adminSections?.map((section) => <div key={section.id}>{section.render()}</div>)}
           <BillingEconomicsAdmin />
           <AiRequestEconomicsAdmin />
           <section aria-label="Analysis export" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">

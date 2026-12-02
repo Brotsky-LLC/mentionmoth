@@ -2,7 +2,8 @@ const { test, expect } = require('bun:test');
 const { randomUUID } = require('node:crypto');
 const { bootstrapBrotskyOrganization, ownerEmail } = require('../../lib/brotskyOrganizationBootstrap');
 const { listUserOrganizations, listOrganizationProjects } = require('../../lib/organizationMembership');
-const { db, makeProject } = require('./helpers');
+const { db, makeProject, useTestBillingProvider } = require('./helpers');
+useTestBillingProvider();
 
 test('Brotsky bootstrap verifies identity, previews, copies settings, scopes projects and is idempotent', async () => {
   const other = randomUUID();

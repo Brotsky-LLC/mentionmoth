@@ -31,7 +31,6 @@ test('organizes an app-owned identity and atomically gives the verified creator 
       .toEqual([{ auth_user_id: winner === 0 ? 'user_First' : 'user_Second', role: 'owner' }]);
     expect((await listOwnedOrganizations(platform, 0)).organizations).toContainEqual(expect.objectContaining(org));
     expect(await db.prepare('SELECT COUNT(*) AS n FROM projects WHERE name=?').get(org.name)).toEqual({ n: 0 });
-    expect(await db.prepare('SELECT COUNT(*) AS n FROM org_billing_modes WHERE org_id=?').get(org.id)).toEqual({ n: 0 });
   } finally {
     await db.prepare('DELETE FROM owned_organizations WHERE slug=?').run('owned-fixture');
   }

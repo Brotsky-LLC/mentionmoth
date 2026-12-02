@@ -8,8 +8,12 @@ playwright-report/
 next-env.d.ts
 *.tsbuildinfo
 .next-e2e/
+.next-e2e-self-hosted/
 .next-build/
 /.swc
 
 # Workflow local world (next dev)
 .workflow-data/
+
+# Private billing provider (Brotsky-LLC/mentionmoth-billing), fetched by scripts/fetch-billing.mjs
+packages/mm-billing/

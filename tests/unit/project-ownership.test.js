@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'bun:test';
-import { db } from './helpers';
+import { db, useTestBillingProvider } from './helpers';
+useTestBillingProvider();
 import { dispatch } from '../../lib/api';
 import { assignOrphanedProjects, listOrphanedProjects } from '../../lib/projectOwnership';
 import { finalizeProjectOwnership } from '../../lib/finalizeProjectOwnership';

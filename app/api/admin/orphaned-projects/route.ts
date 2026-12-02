@@ -1,6 +1,6 @@
 import { auth } from '@clerk/nextjs/server';
 import { currentAccess } from '../../../../lib/currentAccess';
-import { assertAdmin, BillingAdminError } from '../../../../lib/orgBilling';
+import { assertAdmin, AdminError } from '../../../../lib/adminAccess';
 import { ProjectCapacityError } from '../../../../lib/projectPlan';
 import { assignOrphanedProjects, listOrphanedProjects } from '../../../../lib/projectOwnership';
 
@@ -12,7 +12,7 @@ async function respond(fn: () => Promise<unknown>) {
     return json(await fn());
   } catch (error) {
     if (error instanceof ProjectCapacityError) return json({ error: error.message, projectLimit: error.projectLimit }, error.status);
-    if (error instanceof BillingAdminError) return json({ error: error.message }, error.status);
+    if (error instanceof AdminError) return json({ error: error.message }, error.status);
     return json({ error: 'Could not manage unassigned projects.' }, 500);
   }
 }
@@ -29,11 +29,11 @@ export function POST(req: Request) {
   return respond(async () => {
     const access = await currentAccess();
     assertAdmin(access);
-    if (req.headers.get('origin') !== new URL(req.url).origin) throw new BillingAdminError(403, 'Use the MentionMoth Admin page to assign projects.');
-    if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') throw new BillingAdminError(415, 'Send a JSON request.');
+    if (req.headers.get('origin') !== new URL(req.url).origin) throw new AdminError(403, 'Use the MentionMoth Admin page to assign projects.');
+    if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') throw new AdminError(415, 'Send a JSON request.');
     const { userId } = await auth();
     const body = await req.json().catch(() => null);
-    if (!body || typeof body !== 'object' || Object.keys(body).length !== 2) throw new BillingAdminError(400, 'Choose an organization and unassigned projects.');
+    if (!body || typeof body !== 'object' || Object.keys(body).length !== 2) throw new AdminError(400, 'Choose an organization and unassigned projects.');
     return assignOrphanedProjects(access, userId, body.organizationId, body.projectIds);
   });
 }

@@ -2,6 +2,7 @@
 // Without Clerk keys (your localhost) the app runs in local mode and nothing is gated.
 import { clerkMiddleware } from '@clerk/nextjs/server';
 import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server';
+import { publicPaths as extensionPublicPaths } from './lib/extensions/manifest';
 
 const clerkOn = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY);
 // Pages and API routes also check access themselves (lib/currentAccess.ts); this only sends signed-out visitors to sign-in.
@@ -19,9 +20,9 @@ const gated = clerkMiddleware(async (auth, req) => {
 }, { signInUrl: '/sign-in', signUpUrl: '/sign-up' }); // our branded pages, not Clerk's hosted accounts.* portal
 
 export default function proxy(req: NextRequest, event: NextFetchEvent) {
-  // MCP and cron check bearer auth; Stripe's two exact webhook paths check raw-body signatures.
+  // MCP and cron check bearer auth; the billing provider's exact webhook paths check raw-body signatures.
   if (!clerkOn || req.nextUrl.pathname === '/api/mcp' || req.nextUrl.pathname === '/api/cron' ||
-      req.nextUrl.pathname === '/api/billing/sandbox/webhook' || req.nextUrl.pathname === '/api/billing/live/webhook') return NextResponse.next();
+      extensionPublicPaths.includes(req.nextUrl.pathname)) return NextResponse.next();
   return gated(req, event);
 }
 

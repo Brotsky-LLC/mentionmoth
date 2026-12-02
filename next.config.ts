@@ -1,11 +1,25 @@
 import type { NextConfig } from 'next';
+import path from 'node:path';
+import { createRequire } from 'node:module';
 import { withWorkflow } from 'workflow/next';
+
+// The billing provider is the optional `mm-billing` package (lib/extensions/billing.js). When it
+// is not installed, its entry points resolve to empty stand-ins so self-hosted builds still compile.
+const { billingInstalled, billingStandIns: standIns } = createRequire(path.join(process.cwd(), 'package.json'))('./lib/extensions/standIns.js');
+const billingStandIns: Record<string, string> = standIns();
 
 const config: NextConfig = {
   // Server code in lib/ uses pg; keep it as a real Node dependency rather than bundling it.
   serverExternalPackages: ['pg'],
-  // The Brotsky packages ship TypeScript sources.
-  transpilePackages: ['@brotskyllc/prompt-this-spot', '@brotskyllc/react-data-table'],
+  // The Brotsky packages and the billing provider ship TypeScript sources.
+  transpilePackages: ['@brotskyllc/prompt-this-spot', '@brotskyllc/react-data-table', ...(billingInstalled() ? ['mm-billing'] : [])],
+  turbopack: { resolveAlias: billingStandIns },
+  webpack(webpackConfig) {
+    for (const [name, target] of Object.entries(billingStandIns)) {
+      webpackConfig.resolve.alias[name + '$'] = path.join(process.cwd(), target);
+    }
+    return webpackConfig;
+  },
   // Type checking runs separately (npm run typecheck).
   typescript: { ignoreBuildErrors: true },
   poweredByHeader: false,
