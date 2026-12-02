@@ -42,6 +42,22 @@ function InvitationPanel({ organizationSlug }: { organizationSlug: string }) {
     } finally { setBusy(false); }
   }
 
+  async function resend(invitationId: string) {
+    if (busy) return;
+    setBusy(true);
+    setErrorMessage('');
+    setClipboard('');
+    setNewLink(null);
+    try {
+      const result = await api<{ invitation: Invitation; secret: string; emailed?: boolean }>(endpoint + '/resend', { body: { organizationSlug, invitationId } });
+      setNewLink({ id: result.invitation.id, url: location.origin + '/sign-in/organization-invite#' + result.secret,
+        email: result.invitation.email, emailed: result.emailed === true });
+      await reload();
+    } catch (cause) {
+      setErrorMessage(cause instanceof Error ? cause.message : 'Could not resend the invitation.');
+    } finally { setBusy(false); }
+  }
+
   async function revoke(invitationId: string) {
     if (busy) return;
     setBusy(true);
@@ -89,7 +105,7 @@ function InvitationPanel({ organizationSlug }: { organizationSlug: string }) {
         <p className="text-xs text-muted-foreground">{data.emailEnabled
           ? 'MentionMoth emails the invitation link. '
           : 'MentionMoth won’t send email here. Copy the link and send it yourself. '}
-          Role: Member. Links expire in 7 days and can be used only by the invited email.</p>
+          Role: Member. Links expire in 7 days and can be used only by the invited email. Resending issues a new link and the old one stops working.</p>
         {newLink && <div className="space-y-2 rounded-md border p-3">
           {newLink.emailed
             ? <p role="status" className="text-sm">Invitation emailed to <span className="break-all font-medium">{newLink.email}</span>. You can also copy the link below.</p>
@@ -105,7 +121,10 @@ function InvitationPanel({ organizationSlug }: { organizationSlug: string }) {
               <p className="break-all font-medium">{invite.email}</p>
               <p className="text-muted-foreground"><span className="capitalize">{invite.status}</span> · Expires <time dateTime={invite.expiresAt}>{invite.expiresAt.slice(0, 10)} UTC</time></p>
             </div>
-            {invite.status === 'pending' && <Button type="button" size="sm" disabled={busy} aria-label={`Revoke invitation for ${invite.email}`} onClick={() => void revoke(invite.id)}>Revoke</Button>}
+            {invite.status === 'pending' && <div className="flex gap-2">
+              <Button type="button" size="sm" disabled={busy} aria-label={`Resend invitation to ${invite.email}`} onClick={() => void resend(invite.id)}>Resend</Button>
+              <Button type="button" size="sm" disabled={busy} aria-label={`Revoke invitation for ${invite.email}`} onClick={() => void revoke(invite.id)}>Revoke</Button>
+            </div>}
           </li>)}
         </ul>}
         {(offset > 0 || data.nextOffset !== null) && <div className="flex gap-2">

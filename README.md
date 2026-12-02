@@ -474,7 +474,7 @@ that email arrived. Confirm actual delivery in Resend and at the authorized
 mailbox. Ambiguous or failed sends are not retried automatically; alerts stay
 in-app and an hour's digest is durably claimed before sending to avoid duplicates.
 
-### Team invitation email (Resend, opt-in)
+### Team invitation and approval email (Resend, opt-in)
 
 Owners and admins invite teammates from an organization's **Team** page. With
 Resend set up, MentionMoth emails the invited address a one-time accept link.
@@ -494,6 +494,16 @@ invitation still exists and the page shows the link with a warning.
 
 Each invitation is sent once with a Resend idempotency key. The email holds the
 organization name and link only. Check delivery in Resend's Emails log.
+
+**Resend** on a pending invitation issues a fresh link (the old one stops
+working), restarts its 7 days, and emails it when Resend is on. Each invitation
+can be resent 5 times, at most once every 10 minutes, and resends count toward
+the organization's 12-per-hour invitation limit.
+
+With the same settings, the "Your account isn't approved yet" page shows
+**Re-send approval request**, which emails everyone in `MM_ADMIN_EMAILS` a link
+to /admin. Each person can send it once every 10 minutes, and at most 20
+requests go out per hour across everyone.
 
 ### MentionMoth-owned organizations
 

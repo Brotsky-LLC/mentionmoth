@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import db from '../../lib/db';
 import schema from '../../lib/onboardingInvitationSchema';
 import { acceptOnboardingInvitation as accept, createOnboardingInvitation as create,
-  listOnboardingInvitations as list, normalizeInviteEmail, revokeOnboardingInvitation as revoke } from '../../lib/onboardingInvitations';
+  listOnboardingInvitations as list, normalizeInviteEmail, resendOnboardingInvitation as resend, revokeOnboardingInvitation as revoke } from '../../lib/onboardingInvitations';
 
 beforeAll(async () => {
   const existing = await db.prepare("SELECT to_regclass('owned_organization_invitations') AS name").get();
@@ -88,5 +88,37 @@ describe('onboarding invitations', () => {
     const results = await Promise.allSettled(Array.from({ length: 14 }, (_, i) => create(db, manager, slug, `team${i}@example.test`)));
     expect(results.filter(x => x.status === 'fulfilled')).toHaveLength(12);
     expect(results.filter(x => x.status === 'rejected').map(x => x.reason.status)).toEqual([429, 429]);
+  });
+
+  test('resend rotates the link, restarts expiry, and is limited per invitation', async () => {
+    const { slug, manager, member } = await fixture();
+    const first = await create(db, manager, slug, 'resend@example.test');
+    await expect(resend(db, member, slug, first.invitation.id)).rejects.toMatchObject({ status: 403 });
+    await expect(resend(db, manager, slug, first.invitation.id)).rejects.toMatchObject({ status: 429, message: expect.stringContaining('10 minutes') });
+    const age = (id) => db.prepare("UPDATE owned_organization_invitations SET created_at=created_at-interval '11 minutes', resent_at=resent_at-interval '11 minutes', expires_at=expires_at-interval '1 day' WHERE id=?").run(id);
+    await age(first.invitation.id);
+    const again = await resend(db, manager, slug, first.invitation.id);
+    expect(again).toMatchObject({ organizationName: 'Test team', sendNumber: 1, invitation: { id: first.invitation.id, email: 'resend@example.test', status: 'pending' } });
+    expect(again.secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(again.secret).not.toBe(first.secret);
+    expect(Date.parse(again.invitation.expiresAt) - Date.now()).toBeGreaterThan(6.99 * 86_400_000);
+    await expect(accept(db, actor('resend@example.test'), first.secret)).rejects.toMatchObject({ status: 404 });
+    for (let n = 2; n <= 5; n++) { await age(first.invitation.id); expect((await resend(db, manager, slug, first.invitation.id)).sendNumber).toBe(n); }
+    await age(first.invitation.id);
+    await expect(resend(db, manager, slug, first.invitation.id)).rejects.toMatchObject({ status: 429, message: expect.stringContaining('5 times') });
+    await revoke(db, manager, slug, first.invitation.id);
+    await expect(resend(db, manager, slug, first.invitation.id)).rejects.toMatchObject({ status: 409 });
+    await expect(resend(db, manager, slug, 'nope')).rejects.toMatchObject({ status: 400 });
+  });
+
+  test('resends count toward the hourly organization limit', async () => {
+    const { slug, manager } = await fixture();
+    const created = [];
+    for (let i = 0; i < 12; i++) created.push(await create(db, manager, slug, `hourly${i}@example.test`));
+    await db.prepare("UPDATE owned_organization_invitations SET created_at=created_at-interval '2 hours' WHERE id IN (?,?)")
+      .run(created[0].invitation.id, created[1].invitation.id);
+    await resend(db, manager, slug, created[0].invitation.id); // 10 recent creations + 1 resend
+    await create(db, manager, slug, 'thirteenth@example.test'); // the 12th this hour
+    await expect(resend(db, manager, slug, created[1].invitation.id)).rejects.toMatchObject({ status: 429, message: expect.stringContaining('hourly') });
   });
 });

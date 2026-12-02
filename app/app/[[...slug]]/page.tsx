@@ -10,6 +10,8 @@ import { AuthShell } from '../../_auth';
 import { AppMount } from './mount';
 import { getAppVersion } from '../../../lib/appVersion';
 import { DeployUpdateNotifier } from '../../../src/components/DeployUpdateNotifier';
+import { RequestApprovalButton } from '../../../src/components/RequestApprovalButton';
+import { approvalRequestConfig } from '../../../lib/approvalRequest';
 
 export const metadata: Metadata = { title: 'App', robots: { index: false } };
 export const dynamic = 'force-dynamic';
@@ -17,6 +19,7 @@ export const dynamic = 'force-dynamic';
 export default async function AppPage({ searchParams }: { searchParams: Promise<{ org?: string | string[] }> }) {
   const access = await currentAccess();
   if (!access.ok) {
+    const canRequest = !!access.email && !configuredOrg() && !!approvalRequestConfig();
     return (
       <AuthShell>
         <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-[#1B1729] shadow-xl">
@@ -27,7 +30,8 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
           </p>
           {configuredOrg() && access.reason === 'not-allowed' && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY
             && <div className="mt-3"><OrganizationSwitcher hidePersonal /></div>}
-          <SignOutButton redirectUrl="/sign-in"><button type="button" className="mt-5 h-10 w-full rounded-lg bg-[#6246CE] font-semibold text-sm text-white">Use a different account</button></SignOutButton>
+          {canRequest && <RequestApprovalButton />}
+          <SignOutButton redirectUrl="/sign-in"><button type="button" className={`${canRequest ? 'mt-3' : 'mt-5'} h-10 w-full rounded-lg bg-[#6246CE] font-semibold text-sm text-white`}>Use a different account</button></SignOutButton>
         </div>
       </AuthShell>
     );

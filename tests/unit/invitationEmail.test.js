@@ -58,3 +58,10 @@ test('reports failure without throwing for provider errors, timeouts, or malform
   for (const changes of [{ to: 'a@b.test, c@d.test' }, { secret: 'short' }, { invitationId: 'not-a-uuid' }])
     expect(await sendInvitationEmail({ ...invite, ...changes }, { env, send: never })).toBe('failed');
 });
+
+test('each resend gets its own idempotency key so Resend does not drop it as a duplicate', async () => {
+  const outgoing = [];
+  expect(await sendInvitationEmail({ ...invite, sendNumber: 2 }, { env, send: ok(outgoing) })).toBe('sent');
+  expect(outgoing[0][1].headers['Idempotency-Key']).toBe(`mentionmoth-invitation/${invite.invitationId}/resend-2`);
+  expect(await sendInvitationEmail({ ...invite, sendNumber: -1 }, { env, send: never })).toBe('failed');
+});
