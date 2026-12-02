@@ -32,7 +32,7 @@ import { organizationsHref, orgAppHref, type SidebarOrganization, type SidebarPr
 export type AppProps = {
   admin?: boolean;
   organizations?: SidebarOrganization[];
-  directory?: { activeSlug?: string; trackerAccess: boolean; projects: SidebarProject[]; view?: 'overview' | 'team' };
+  directory?: { activeSlug?: string; trackerAccess: boolean; projects: SidebarProject[] };
   scope?: { slug: string; projects: SidebarProject[] };
   organizationHome?: ReactNode;
   children?: ReactNode;
@@ -85,7 +85,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
   </div>;
   else if (section === 'p' && id) page = <ProjectPage key={id} id={id} route={route} admin={admin} />;
   else if (section === 'models') page = <Models />;
-  else if (section === 'settings') page = <AppSettings />;
+  else if (section === 'settings') page = <AppSettings tab={id} />;
   else if (addedPage) page = addedPage.render({ organization: activeOrganization, status: status.data });
   else if (section === 'feedback') page = <Feedback />;
   else if (section === 'notifications') page = <Notifications onRead={() => status.reload(true)} />;
@@ -94,8 +94,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
   const canViewProviderCosts = admin && status.data?.can_view_provider_costs === true;
   const balanceSection = hasFeature(status.data, 'creditBalance') && addedPages.some((p) => p.section === billingClient().creditBalanceSection)
     ? billingClient().creditBalanceSection : null;
-  const team = directory?.view === 'team';
-  const heading = directory ? (activeOrganization ? (team ? 'Team' : 'Overview') : 'Organizations') : section === 'p' ? (scopedProjects.find((p) => p.id === activeProject)?.name ?? projects.data?.find((p) => p.id === activeProject)?.name ?? 'Project')
+  const heading = directory ? (activeOrganization ? 'Overview' : 'Organizations') : section === 'p' ? (scopedProjects.find((p) => p.id === activeProject)?.name ?? projects.data?.find((p) => p.id === activeProject)?.name ?? 'Project')
     : section ? ({ models: 'Models', settings: 'Settings', feedback: 'Feedback inbox', notifications: 'Alerts' } as Record<string, string>)[section] ?? addedPage?.label ?? section
     : activeOrganization ? 'Overview' : (orgNavigation ? 'Your organizations' : 'All projects');
 
@@ -127,7 +126,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
               </SidebarMenu>
             </SidebarGroup>}
             {activeOrganization ? <OrganizationProjectSidebar key={activeOrganization.slug} organization={activeOrganization}
-              projects={scopedProjects} activeProject={activeProject} overview={!team && (!!directory || !section)} team={team}
+              projects={scopedProjects} activeProject={activeProject} overview={!!directory || !section}
               newProjectHref={trackerAccess && directory ? orgAppHref(activeOrganization.slug, 'new') : undefined}
               onNewProject={trackerAccess && !directory ? () => setNewOpen(true) : undefined}
             /> : organizations === undefined && <SidebarGroup>

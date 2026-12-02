@@ -3,7 +3,6 @@ import type { ProjectUsage } from './projectPlan';
 export type OrganizationRole = 'owner' | 'admin' | 'member';
 export type SidebarOrganization = { name: string; slug: string; role?: OrganizationRole; usage?: ProjectUsage };
 export const organizationsHref = (slug?: string) => '/app/organizations' + (slug ? '?' + new URLSearchParams({ org: slug }) : '');
-export const organizationTeamHref = (slug: string) => '/app/organizations/team?' + new URLSearchParams({ org: slug });
 
 export function organizationInScope<T extends { slug: string }>(organizations: T[], requested: string | string[] | undefined) {
   return typeof requested === 'string' ? organizations.find(org => org.slug === requested) : undefined;
@@ -11,6 +10,13 @@ export function organizationInScope<T extends { slug: string }>(organizations: T
 
 export const orgAppHref = (slug: string, ...parts: string[]) => '/app?' + new URLSearchParams({ org: slug }) + (parts.length ? '#/' + parts.map(encodeURIComponent).join('/') : '');
 export const orgProjectHref = (slug: string, id: string, ...parts: string[]) => orgAppHref(slug, 'p', id, ...parts);
+// Team lives in the organization's workspace settings, as a tab beside the general settings.
+export const organizationTeamHref = (slug: string) => orgAppHref(slug, 'settings', 'team');
+
+export type SettingsTab = 'general' | 'team';
+/** The settings tab for #/settings/<tab>. Team needs an organization; anything else falls back to general. */
+export const settingsTab = (tab: string | undefined, hasOrganization: boolean): SettingsTab =>
+  tab === 'team' && hasOrganization ? 'team' : 'general';
 
 export function filterSidebarOrganizations(organizations: SidebarOrganization[], query: string) {
   const term = query.trim().toLowerCase();

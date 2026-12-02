@@ -1,17 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { LayoutGrid, Plus, Search, UsersRound } from 'lucide-react';
+import { LayoutGrid, Plus, Search } from 'lucide-react';
 import { ProjectIcon } from './ProjectIcon';
 import { SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@coss/ui/components/sidebar';
-import { activeOrganizationProjects, filterOrganizationProjects, organizationsHref, organizationTeamHref, orgProjectHref, type SidebarOrganization, type SidebarProject } from '../lib/organizationNavigation';
+import { activeOrganizationProjects, filterOrganizationProjects, organizationsHref, orgProjectHref, type SidebarOrganization, type SidebarProject } from '../lib/organizationNavigation';
 
-export function OrganizationProjectSidebar({ organization, projects, activeProject, overview, team, newProjectHref, onNewProject }: {
+export function OrganizationProjectSidebar({ organization, projects, activeProject, overview, newProjectHref, onNewProject }: {
   organization: SidebarOrganization;
   projects: SidebarProject[];
   activeProject: string | null;
   overview: boolean;
-  team?: boolean;
   newProjectHref?: string;
   onNewProject?: () => void;
 }) {
@@ -25,18 +24,13 @@ export function OrganizationProjectSidebar({ organization, projects, activeProje
   };
   const createLabel = `New project in ${organization.name}`;
 
-  // Two blocks: the organization's own pages, then its projects (with "New project" at the head of the list).
+  // Two blocks: the organization overview, then its projects. Team lives in Settings → Team (with "New project" at the head of the list).
   return <div role="region" aria-label={`${organization.name} projects`} className="flex min-w-0 flex-col">
     <SidebarGroup>
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton isActive={overview} render={<a href={overviewHref} />} aria-current={overview ? 'page' : undefined}
             onClick={closeOnNavigation} tooltip="Organization overview"><LayoutGrid /><span>Organization overview</span></SidebarMenuButton>
-        </SidebarMenuItem>
-        <SidebarMenuItem>
-          <SidebarMenuButton isActive={team} aria-current={team ? 'page' : undefined}
-            render={<a href={organizationTeamHref(organization.slug)} />} onClick={closeOnNavigation} tooltip="Team and invitations">
-            <UsersRound /><span>Team</span></SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
     </SidebarGroup>

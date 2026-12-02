@@ -4,11 +4,13 @@ import { useApp } from '../lib/app';
 import { money } from '../lib/format';
 import { AI_FEATURE_MIN_QUARTERS } from '../../lib/checkCreditQuote';
 import { ModelPicker } from '../components/ModelPicker';
-import { Button, Card, CardHead, Check, Field, Input, PageHead, Pill, Select, useAction, useToast } from '../components/ui';
+import { Button, Card, CardHead, Check, Field, Input, PageHead, Pill, Select, Tabs, useAction, useToast } from '../components/ui';
+import { OrganizationTeamSettings } from '../components/OrganizationTeamSettings';
+import { settingsTab } from '../lib/organizationNavigation';
 import { billingClient } from '../extensions';
 
-export function AppSettings({ firstRun }: { firstRun?: boolean }) {
-  const { status, reloadStatus, canViewProviderCosts } = useApp();
+export function AppSettings({ firstRun, tab }: { firstRun?: boolean; tab?: string }) {
+  const { status, reloadStatus, canViewProviderCosts, organization } = useApp();
   const [key, setKey] = useState('');
   const toast = useToast();
   const { busy, run } = useAction();
@@ -17,9 +19,23 @@ export function AppSettings({ firstRun }: { firstRun?: boolean }) {
 
   const org = status?.free_quota;
   const canManageKey = status?.can_manage_key !== false;
+  const active = settingsTab(firstRun ? undefined : tab, !!organization);
+  // In an organization, Settings has a General tab and a Team tab (invitations).
+  const tabs = organization && !firstRun ? <Tabs active={active} items={[
+    { key: 'general', label: 'General', href: '#/settings' },
+    { key: 'team', label: 'Team', href: '#/settings/team' },
+  ]} /> : null;
+  if (active === 'team' && organization) return (
+    <>
+      <PageHead title="Settings" sub={<>Invite people to {organization.name} and manage their invitation links.</>} />
+      {tabs}
+      <OrganizationTeamSettings organization={organization} />
+    </>
+  );
   return (
     <>
       <PageHead title={firstRun ? 'Connect OpenRouter' : 'Settings'} sub={<>One OpenRouter key gives the tracker every model on OpenRouter. Create one at <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">openrouter.ai/keys</a>.</>} />
+      {tabs}
       <div className="grid max-w-[1100px] gap-4 xl:grid-cols-2">
         <Card>
           <CardHead title={org ? 'Organization OpenRouter key' : 'OpenRouter API key (global)'} sub={status?.key_configured ? <Pill tone={status.key?.error ? 'err' : 'ok'}>{status.key?.error ? 'error' : 'connected'}</Pill> : null} />
