@@ -5,7 +5,7 @@ import { api, useApi } from '../lib/api';
 import { Button, Input } from './ui';
 
 type Invitation = { id: string; email: string; status: 'pending' | 'accepted' | 'expired' | 'revoked'; expiresAt: string };
-type Directory = { canManage: boolean; invitations: Invitation[]; nextOffset: number | null };
+type Directory = { canManage: boolean; invitations: Invitation[]; nextOffset: number | null; emailEnabled?: boolean };
 const endpoint = '/onboarding/invitations';
 
 export function OnboardingTeam({ organizationSlug }: { organizationSlug: string }) {
@@ -19,7 +19,7 @@ function InvitationPanel({ organizationSlug }: { organizationSlug: string }) {
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [clipboard, setClipboard] = useState('');
-  const [newLink, setNewLink] = useState<{ id: string; url: string } | null>(null);
+  const [newLink, setNewLink] = useState<{ id: string; url: string; email: string; emailed: boolean } | null>(null);
   const { data, loading, error, reload } = useApi<Directory>(expanded
     ? endpoint + '?' + new URLSearchParams({ org: organizationSlug, offset: String(offset) })
     : null);
@@ -31,8 +31,9 @@ function InvitationPanel({ organizationSlug }: { organizationSlug: string }) {
     setClipboard('');
     setNewLink(null);
     try {
-      const result = await api<{ invitation: Invitation; secret: string }>(endpoint, { body: { organizationSlug, email: email.trim() } });
-      setNewLink({ id: result.invitation.id, url: location.origin + '/sign-in/organization-invite#' + result.secret });
+      const result = await api<{ invitation: Invitation; secret: string; emailed?: boolean }>(endpoint, { body: { organizationSlug, email: email.trim() } });
+      setNewLink({ id: result.invitation.id, url: location.origin + '/sign-in/organization-invite#' + result.secret,
+        email: result.invitation.email, emailed: result.emailed === true });
       setEmail('');
       if (offset === 0) await reload();
       else setOffset(0);
@@ -64,7 +65,7 @@ function InvitationPanel({ organizationSlug }: { organizationSlug: string }) {
 
   return <section className="mt-5 rounded-xl border bg-card p-4" aria-labelledby="onboarding-team-title">
     <h2 id="onboarding-team-title" className="text-lg font-semibold">Invite your team</h2>
-    <p className="mt-1 text-sm text-muted-foreground">Owners and admins can create a link for an approved teammate. MentionMoth won’t send email for you.</p>
+    <p className="mt-1 text-sm text-muted-foreground">Owners and admins can invite an approved teammate to this organization.</p>
     <Button type="button" size="sm" aria-expanded={expanded} aria-controls="onboarding-team-links" className="mt-3" onClick={() => {
       setExpanded(x => !x);
       setNewLink(null);
@@ -83,10 +84,16 @@ function InvitationPanel({ organizationSlug }: { organizationSlug: string }) {
             <Input id="onboarding-invite-email" type="email" value={email} required maxLength={254} autoComplete="off"
               onChange={event => setEmail(event.target.value)} />
           </label>
-          <Button type="submit" loading={busy} disabled={busy}>Create member invite</Button>
+          <Button type="submit" loading={busy} disabled={busy}>{data.emailEnabled ? 'Email member invite' : 'Create member invite'}</Button>
         </form>
-        <p className="text-xs text-muted-foreground">Role: Member. Links expire in 7 days and can be used only by the invited email.</p>
+        <p className="text-xs text-muted-foreground">{data.emailEnabled
+          ? 'MentionMoth emails the invitation link. '
+          : 'MentionMoth won’t send email here. Copy the link and send it yourself. '}
+          Role: Member. Links expire in 7 days and can be used only by the invited email.</p>
         {newLink && <div className="space-y-2 rounded-md border p-3">
+          {newLink.emailed
+            ? <p role="status" className="text-sm">Invitation emailed to <span className="break-all font-medium">{newLink.email}</span>. You can also copy the link below.</p>
+            : data.emailEnabled && <p role="alert" className="text-sm text-destructive">The invitation was created, but the email couldn’t be sent. Copy the link below and send it yourself.</p>}
           <label className="block text-sm" htmlFor="invite-copy-url">New invitation link (shown once)</label>
           <Input id="invite-copy-url" readOnly value={newLink.url} onFocus={event => event.currentTarget.select()} />
           <Button type="button" size="sm" onClick={() => void copyLink()}>Copy invitation link</Button>

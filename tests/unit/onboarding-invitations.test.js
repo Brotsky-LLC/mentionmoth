@@ -34,6 +34,7 @@ describe('onboarding invitations', () => {
     const a = await fixture(), b = await fixture();
     const created = await create(db, a.admin, a.slug, 'New.Person@Example.Test');
     expect(created.secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(created.organizationName).toBe('Test team');
     expect(created.invitation).toMatchObject({ email: 'new.person@example.test', status: 'pending' });
     expect(Date.parse(created.invitation.expiresAt) - Date.now()).toBeGreaterThan(6.99 * 86_400_000);
     const row = await db.prepare('SELECT secret_hash FROM owned_organization_invitations WHERE id=?').get(created.invitation.id);
