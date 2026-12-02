@@ -49,3 +49,11 @@ if (!existsSync(path.join(target, 'index.js'))) {
   process.exit(1);
 }
 console.log(`mm-billing: fetched ${ref}.`);
+
+// A node_modules restored from a build cache made before the package existed can look up to date
+// to bun, which then never links the workspace. Start that install from scratch.
+const modules = path.join(import.meta.dirname, '..', 'node_modules');
+if (existsSync(modules) && !existsSync(path.join(modules, 'mm-billing'))) {
+  rmSync(modules, { recursive: true, force: true });
+  console.log('mm-billing: cleared a cached node_modules without mm-billing so the install links it.');
+}
