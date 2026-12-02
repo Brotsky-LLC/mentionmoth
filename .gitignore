@@ -8,6 +8,7 @@ playwright-report/
 next-env.d.ts
 *.tsbuildinfo
 .next-e2e/
+.next-e2e-self-hosted/
 .next-build/
 /.swc
 

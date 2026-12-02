@@ -50,7 +50,7 @@ const env = {
 };
 const kids = [
   spawn(process.execPath, [path.join(root, 'tests', 'mock-openrouter.js')], { env, stdio: 'inherit' }),
-  spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '-p', PORT], { env: { ...env, NEXT_DIST_DIR: '.next-e2e' }, stdio: 'inherit', cwd: root }),
+  spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'dev', '-p', PORT], { env: { ...env, NEXT_DIST_DIR: process.env.E2E_DIST_DIR || '.next-e2e' }, stdio: 'inherit', cwd: root }),
 ];
 let stopping = false;
 const stop = async () => {

@@ -5,6 +5,7 @@ import { money } from '../lib/format';
 import { AI_FEATURE_MIN_QUARTERS } from '../../lib/checkCreditQuote';
 import { ModelPicker } from '../components/ModelPicker';
 import { Button, Card, CardHead, Check, Field, Input, PageHead, Pill, useAction, useToast } from '../components/ui';
+import { billingClient } from '../extensions';
 
 export function AppSettings({ firstRun }: { firstRun?: boolean }) {
   const { status, reloadStatus, canViewProviderCosts } = useApp();
@@ -34,6 +35,8 @@ export function AppSettings({ firstRun }: { firstRun?: boolean }) {
         </Card>
         {org && status?.can_manage_free_quota && <p className="self-center text-sm text-muted-foreground"><a href="/admin#free-run-allowance">Manage the free run allowance in Admin</a></p>}
         {!firstRun && <MoreSettings toast={toast} />}
+        {/* Settings blocks added by the billing provider (src/extensions). */}
+        {!firstRun && billingClient().settingsSections?.map((section) => <div key={section.id} className="contents">{section.render()}</div>)}
       </div>
     </>
   );

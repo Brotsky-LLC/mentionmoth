@@ -13,4 +13,15 @@ async function makeQuestion(projectId, text = 'What is the best tool?', fields =
   return id;
 }
 
-module.exports = { db, makeProject, makeQuestion };
+// Core tests must not depend on which billing provider is installed. This one gives the
+// organization plans fixed project limits for the rest of the test file, then restores the original.
+const testProjectLimits = Object.freeze({ free: 1, starter: 3, team: 10, agency: null });
+function useTestBillingProvider(limits = testProjectLimits) {
+  const { afterAll } = require('bun:test');
+  const billing = require('../../lib/extensions/billing');
+  const previous = billing.billingProvider();
+  billing.setBillingProvider({ id: 'test-billing', entitlements: { projectLimit: (plan) => Object.hasOwn(limits, plan) ? limits[plan] : 0 } });
+  afterAll(() => billing.setBillingProvider(previous));
+}
+
+module.exports = { db, makeProject, makeQuestion, useTestBillingProvider };

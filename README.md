@@ -176,8 +176,8 @@ Both suites need the Postgres from `npm run db:up` (or set `TEST_DATABASE_URL` t
 Each run creates its own throwaway database and drops it afterwards, so your data is never touched.
 
 ```bash
-bun test            # unit tests (tests/unit)
-bun run test:e2e    # Playwright: UI specs + a full tracking run against a mock OpenRouter (tests/e2e)
+bun test            # unit tests (tests/unit and packages/*/tests/unit)
+bun run test:e2e    # Playwright: UI specs + a full tracking run against a mock OpenRouter (tests/e2e and packages/*/tests/e2e)
 ```
 
 The e2e suite uses your installed Google Chrome (set `PW_CHROME_PATH` to use another binary). `tests/mock-openrouter.js` fakes
@@ -255,6 +255,14 @@ docker-compose.yml   local Postgres
 Data lives in Postgres (Docker volume `pgdata`); back it up with `docker exec mentionmoth-db pg_dump -U mentionmoth mentionmoth > backup.sql`.
 Screenshots stay in `data/screenshots`, which is ignored by git.
 
+### Billing extension
+
+Billing is an optional provider, not part of the app. Stripe subscriptions, plan limits, the Plans &
+usage page, billing webhooks and billing admin live in `packages/mm-billing`, which the app loads
+through `lib/extensions/billing.js` and `src/extensions`. Without it (or with
+`MM_BILLING_PROVIDER=none`) the app runs self-hosted: unlimited projects and no billing UI or
+routes. See [docs/extensions.md](docs/extensions.md).
+
 ### Competitor history
 
 Completed runs show competitors named across all saved models and samples, with links to example answers. **Reports → Competitor history** charts how often each competitor appears by the UTC run date and lists its first and latest appearance. An observation means a model named the competitor, not that it independently verified the business. Historical tool-only observations are marked as candidates. Answers without scoring contribute tracked-name matches only; these reports do not rerun models.
@@ -291,8 +299,8 @@ credit packs. It is not ready to enable paid subscriptions on a production site.
    no path; on Vercel Production use `https://app.mentionmoth.com`),
    `STRIPE_SANDBOX_SECRET_KEY` (test key only),
    and `STRIPE_SANDBOX_WEBHOOK_SECRET`. Price IDs are versioned in
-   `lib/stripePriceCatalog.js`, not Vercel environment variables. Before checkout,
-   the app checks Stripe for fixed per-unit USD monthly prices of $39 and $99. Live price IDs live only in `lib/stripeLiveOrgConfig.js`. Old price variables are ignored
+   `packages/mm-billing/server/stripePriceCatalog.js`, not Vercel environment variables. Before checkout,
+   the app checks Stripe for fixed per-unit USD monthly prices of $39 and $99. Live price IDs live only in `packages/mm-billing/server/stripeLiveOrgConfig.js`. Old price variables are ignored
    and may be removed after updating every deployment that used them. A
    restricted key needs Checkout Sessions read/write and Prices and Subscriptions read.
 3. Point **only the Stripe sandbox** webhook at
@@ -350,7 +358,7 @@ Products, Subscriptions, Invoices and Account read, plus Customer Portal
 configuration read and session write. The portal uses the live account's default
 portal configuration, whose plan changes may only offer the Starter and Team prices.
 
-Live price IDs are versioned in `lib/stripeLiveOrgConfig.js` (Starter USD $39
+Live price IDs are versioned in `packages/mm-billing/server/stripeLiveOrgConfig.js` (Starter USD $39
 monthly, Team USD $99 monthly). Checkout also requires each live Product to carry
 `mm_projects` and `mm_monthly_check_credits` metadata matching that file. Credit
 packs have no live prices yet.
@@ -484,7 +492,7 @@ over. No billing account, payment, credits, or historical usage record is reassi
 
 ### Organization project limits
 
-Project capacity belongs to the MentionMoth organization and includes both active and archived projects: Free **1**, Starter **3**, Team **10**, Agency **unlimited**. Create, duplicate, import, MCP creation, admin assignment, and incoming transfers share the same limit. Existing projects stay accessible after a downgrade; only additions are blocked. Deleting or transferring out a project frees a slot. Archiving or restoring does not change capacity.
+Project capacity belongs to the MentionMoth organization and includes both active and archived projects. With the billing provider installed: Free **1**, Starter **3**, Team **10**, Agency **unlimited** (`packages/mm-billing/server/plans.js`); self-hosted installs are unlimited. Create, duplicate, import, MCP creation, admin assignment, and incoming transfers share the same limit. Existing projects stay accessible after a downgrade; only additions are blocked. Deleting or transferring out a project frees a slot. Archiving or restoring does not change capacity.
 
 Until live billing is connected to MentionMoth-owned organizations, **Admin → MentionMoth organizations → Project plan** is the source of truth. Signup creates a Free organization. Migration 26 keeps all existing projects and records Free by default because this app has never granted a live Stripe subscription. Before rollout, review any agreements outside the app and prepare a list keyed by the verified MentionMoth organization slug; do not infer payment from project count or Stripe sandbox. Once the migration and Admin screen are available, set each verified organization’s plan before asking it to create or transfer projects. Changing the plan here is audited and changes capacity only; it does not create or cancel Stripe subscriptions. An active live subscription raises project capacity (see Stripe live webhook), and so does a Brotsky test subscription in the app-owned sandbox; the legacy Clerk sandbox never does. A plan set here is never lowered by Stripe. Owners upgrade from Plans & usage.
 
