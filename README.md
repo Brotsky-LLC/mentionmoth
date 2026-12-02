@@ -259,10 +259,11 @@ Screenshots stay in `data/screenshots`, which is ignored by git.
 ### Billing extension
 
 Billing is an optional provider, not part of the app. Stripe subscriptions, plan limits, the Plans &
-usage page, billing webhooks and billing admin live in `packages/mm-billing`, which the app loads
-through `lib/extensions/billing.js` and `src/extensions`. Without it (or with
+usage page, billing webhooks and billing admin live in the private package `mm-billing`
+(Brotsky-LLC/mentionmoth-billing), which the app loads through `lib/extensions/billing.js` and
+`src/extensions` when it is at `packages/mm-billing`. Without it (or with
 `MM_BILLING_PROVIDER=none`) the app runs self-hosted: unlimited projects and no billing UI or
-routes. See [docs/extensions.md](docs/extensions.md).
+routes. Deploys fetch it with `MM_BILLING_GITHUB_TOKEN`. See [docs/extensions.md](docs/extensions.md).
 
 ### Competitor history
 
@@ -493,7 +494,7 @@ over. No billing account, payment, credits, or historical usage record is reassi
 
 ### Organization project limits
 
-Project capacity belongs to the MentionMoth organization and includes both active and archived projects. With the billing provider installed: Free **1**, Starter **3**, Team **10**, Agency **unlimited** (`packages/mm-billing/server/plans.js`); self-hosted installs are unlimited. Create, duplicate, import, MCP creation, admin assignment, and incoming transfers share the same limit. Existing projects stay accessible after a downgrade; only additions are blocked. Deleting or transferring out a project frees a slot. Archiving or restoring does not change capacity.
+Project capacity belongs to the MentionMoth organization and includes both active and archived projects. With the billing provider installed: Free **1**, Starter **3**, Team **10**, Agency **unlimited** (`server/plans.js` in mm-billing); self-hosted installs are unlimited. Create, duplicate, import, MCP creation, admin assignment, and incoming transfers share the same limit. Existing projects stay accessible after a downgrade; only additions are blocked. Deleting or transferring out a project frees a slot. Archiving or restoring does not change capacity.
 
 Until live billing is connected to MentionMoth-owned organizations, **Admin → MentionMoth organizations → Project plan** is the source of truth. Signup creates a Free organization. Migration 26 keeps all existing projects and records Free by default because this app has never granted a live Stripe subscription. Before rollout, review any agreements outside the app and prepare a list keyed by the verified MentionMoth organization slug; do not infer payment from project count or Stripe sandbox. Once the migration and Admin screen are available, set each verified organization’s plan before asking it to create or transfer projects. Changing the plan here is audited and changes capacity only; it does not create or cancel Stripe subscriptions. An active live subscription raises project capacity (see Stripe live webhook), and so does a Brotsky test subscription in the app-owned sandbox; the legacy Clerk sandbox never does. A plan set here is never lowered by Stripe. Owners upgrade from Plans & usage.
 

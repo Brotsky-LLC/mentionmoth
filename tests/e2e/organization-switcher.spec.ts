@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { build } from 'esbuild';
+import { build } from './fixtureBuild';
 
 let script: string;
 test.beforeAll(async () => {

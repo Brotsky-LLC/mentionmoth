@@ -2,6 +2,21 @@
 // created on the server from TEST_DATABASE_URL (default: the docker-compose Postgres) and dropped afterwards.
 import { afterAll } from 'bun:test';
 import pg from 'pg';
+import { plugin } from 'bun';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+
+// Without the optional mm-billing package, resolve its entry points to the self-hosted stand-ins.
+const standIns = require('../../lib/extensions/standIns.js').absoluteBillingStandIns();
+if (Object.keys(standIns).length) {
+  plugin({ name: 'mm-billing-stand-ins', setup(build) {
+    // Virtual modules: bun's runtime onResolve does not fire for bare specifiers that fail to resolve.
+    // The server entry point stays missing, so lib/extensions/billing.js takes its not-installed path.
+    for (const [specifier, file] of Object.entries(standIns)) {
+      if (specifier !== 'mm-billing') build.module(specifier, () => { const m = require(file); return { exports: { default: m.default ?? m, ...m }, loader: 'object' }; });
+    }
+  } });
+}
 
 const admin = process.env.TEST_DATABASE_URL || 'postgres://mentionmoth:mentionmoth@127.0.0.1:5433/postgres';
 const name = `aqt_test_${process.pid}_${Date.now().toString(36)}`;

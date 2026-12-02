@@ -14,3 +14,6 @@ next-env.d.ts
 
 # Workflow local world (next dev)
 .workflow-data/
+
+# Private billing provider (Brotsky-LLC/mentionmoth-billing), fetched by scripts/fetch-billing.mjs
+packages/mm-billing/

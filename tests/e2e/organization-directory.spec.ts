@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { build } from 'esbuild';
+import { build } from './fixtureBuild';
 
 test('organization inventory requires a verified account and guesses do not expose project names', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
