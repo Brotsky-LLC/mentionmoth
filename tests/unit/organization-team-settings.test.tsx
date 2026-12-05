@@ -6,6 +6,7 @@ import { AppSettings } from '../../src/views/AppSettings';
 import { OrganizationProjectSidebar } from '../../src/components/OrganizationProjectSidebar';
 import { organizationInScope, organizationTeamHref, settingsTab } from '../../src/lib/organizationNavigation';
 import TeamPage from '../../app/app/organizations/team/page';
+import { OrganizationMemberList } from '../../src/components/OrganizationMembers';
 
 const org = { slug: 'brotsky', name: 'Brotsky', role: 'owner' as const };
 const status = { key_configured: true, key_source: 'organization', key_hint: null, key: null, unread: 0 };
@@ -47,6 +48,7 @@ test('organization settings show General and Team tabs, and the Team tab holds i
   expect(team).toContain('>Team</h2>');
   expect(team).toContain('Your role: <span class="capitalize">owner</span>');
   expect(team).toContain('Manage invitation links');
+  expect(team).toContain('>Members</h2>');
   expect(team).not.toContain('OpenRouter API key');
 
   const general = settings(undefined, org);
@@ -75,4 +77,18 @@ test('the old Team page redirects to Settings → Team and 404s without one orga
   expect(await redirectFor('aegis')).toContain(';/app?org=aegis#/settings/team;');
   expect(await redirectFor('team+x&y')).toContain(';/app?org=team%2Bx%26y#/settings/team;');
   for (const org of [undefined, '', ['aegis', 'other']]) expect(await redirectFor(org)).toContain('NEXT_HTTP_ERROR_FALLBACK;404');
+});
+
+test('the member list shows everyone, marks you, and falls back to email when there is no name', () => {
+  const html = renderToStaticMarkup(<OrganizationMemberList roster={{ total: 3, members: [
+    { id: 'user_a', role: 'owner', joinedAt: '2026-11-01T00:00:00Z', name: 'Brandon B', email: 'b@example.test', imageUrl: null, self: true },
+    { id: 'user_b', role: 'admin', joinedAt: '2026-11-02T00:00:00Z', name: null, email: 'admin@example.test', imageUrl: null },
+    { id: 'user_c', role: 'member', joinedAt: '2026-11-03T00:00:00Z', name: null, email: null, imageUrl: null },
+  ] }} />);
+  expect(html).toContain('Brandon B<span class="font-normal text-muted-foreground"> (you)</span>');
+  expect(html).toContain('b@example.test');
+  expect(html).toContain('admin@example.test');
+  expect(html).toContain('Team member');
+  for (const role of ['owner', 'admin', 'member']) expect(html).toContain(`>${role}</p>`);
+  expect(html).not.toContain('Showing the first');
 });

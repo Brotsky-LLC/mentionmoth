@@ -29,7 +29,7 @@ export function AppSettings({ firstRun, tab }: { firstRun?: boolean; tab?: strin
   ]} /> : null;
   if (active === 'team' && organization) return (
     <>
-      <PageHead title="Settings" sub={<>Invite people to {organization.name} and manage their invitation links.</>} />
+      <PageHead title="Settings" sub={<>See who belongs to {organization.name} and invite new teammates.</>} />
       {tabs}
       <OrganizationTeamSettings organization={organization} />
     </>
