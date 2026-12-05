@@ -6,7 +6,7 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Bell, Boxes, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react';
 import {
-  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarSeparator,
   SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger,
 } from '@coss/ui/components/sidebar';
 import { Separator } from '@coss/ui/components/separator';
@@ -156,11 +156,6 @@ export function App({ admin = false, organizations, directory, scope, organizati
               <SidebarMenuItem>
                 <SidebarMenuButton isActive={section === 'models'} render={<a href={appLink + "#/models"} />} tooltip="Models"><Boxes /><span>Models</span></SidebarMenuButton>
               </SidebarMenuItem>
-              {admin && (
-                <SidebarMenuItem>
-                  <SidebarMenuButton render={<a href="/admin" />} tooltip="Admin"><ShieldCheck /><span>Admin</span></SidebarMenuButton>
-                </SidebarMenuItem>
-              )}
               {addedPages.map(({ section: added, label, icon: Icon }) => (
                 <SidebarMenuItem key={added}>
                   <SidebarMenuButton isActive={section === added} render={<a href={appLink + '#/' + added} />} tooltip={label}><Icon /><span>{label}</span></SidebarMenuButton>
@@ -174,6 +169,17 @@ export function App({ admin = false, organizations, directory, scope, organizati
               <span className="block font-medium text-foreground">Organization credits</span>
               <span className="block tabular-nums">{organizationBalanceLabel(status.data?.org_check_credit_balance)}</span>
             </a>}
+            {/* Platform admin is MentionMoth-wide, not part of this organization's workspace, so it sits apart, next to the account. */}
+            {admin && <>
+              <SidebarSeparator className="mx-0 my-1" />
+              <SidebarMenu aria-label="Platform">
+                <SidebarMenuItem>
+                  <SidebarMenuButton render={<a href="/admin" />} tooltip="Admin console (all of MentionMoth)" className="text-muted-foreground">
+                    <ShieldCheck /><span>Admin console</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </>}
             <AccountButton />
           </SidebarFooter>
           <SidebarRail />

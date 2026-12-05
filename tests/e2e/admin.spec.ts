@@ -4,7 +4,8 @@ import { expect, test } from '@playwright/test';
 test('admins manage people at /admin', async ({ page }) => {
   const email = `e2e-${Date.now()}@client.test`;
   await page.goto('/app');
-  await expect(page.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
+  await expect(page.getByRole('list', { name: 'Workspace' }).getByRole('link', { name: /Admin/ })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Platform' }).getByRole('link', { name: 'Admin console' })).toHaveAttribute('href', '/admin');
 
   await page.goto('/admin');
   await expect(page.getByRole('navigation', { name: 'Admin sections' }).getByRole('link', { name: 'Organizations' })).toHaveAttribute('aria-current', 'page');

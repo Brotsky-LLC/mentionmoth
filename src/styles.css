@@ -4,6 +4,8 @@
 /* Tailwind must see classes used inside the Brotsky packages (vendored coss ui lives in src/coss and is scanned by default) */
 @source "../node_modules/@brotskyllc/prompt-this-spot/src";
 @source "../node_modules/@brotskyllc/react-data-table/src";
+/* The optional billing provider (packages/mm-billing) ships its own admin and Plans UI. */
+@source "../packages/mm-billing/client";
 
 /* ===== Motion tokens: transitions.dev shared scale (https://transitions.dev) ===== */
 :root {
