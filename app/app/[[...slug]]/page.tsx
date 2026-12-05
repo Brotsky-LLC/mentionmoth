@@ -8,7 +8,7 @@ import { currentAccess } from '../../../lib/currentAccess';
 import { configuredOrg } from '../../../lib/freeQuota';
 import { AuthShell } from '../../_auth';
 import { AppMount } from './mount';
-import { getAppVersion } from '../../../lib/appVersion';
+import { getAppDeployment } from '../../../lib/appDeployment';
 import { DeployUpdateNotifier } from '../../../src/components/DeployUpdateNotifier';
 import { RequestApprovalButton } from '../../../src/components/RequestApprovalButton';
 import { approvalRequestConfig } from '../../../lib/approvalRequest';
@@ -48,7 +48,7 @@ export default async function AppPage({ params, searchParams }: { params: Promis
     verified={!!userId} trackerAccess backLink={!!current} />;
   const app = <>
     <AppMount admin={access.admin} organizations={organizations} scope={scope} organizationHome={organizationHome} />
-    <DeployUpdateNotifier loadedVersion={getAppVersion()} />
+    <DeployUpdateNotifier deployment={getAppDeployment()} />
   </>;
   // The bare main dashboard (/app) with only one organization goes to that organization's overview.
   const only = organizations?.length === 1 && requested === undefined && !(await params).slug?.length ? organizations[0] : undefined;
