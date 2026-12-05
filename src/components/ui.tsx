@@ -183,7 +183,7 @@ export function Tabs({ items, active }: { items: { key: string; label: ReactNode
   return (
     <CossTabs value={active} className="mb-6">
       <TabsList variant="underline" className="w-full justify-start overflow-x-auto border-b">
-        {items.map((t) => <TabsTab key={t.key} value={t.key} className="grow-0 no-underline" render={<a href={t.href} />}>{t.label}</TabsTab>)}
+        {items.map((t) => <TabsTab key={t.key} value={t.key} className="grow-0 no-underline" nativeButton={false} render={<a href={t.href} />}>{t.label}</TabsTab>)}
       </TabsList>
     </CossTabs>
   );
