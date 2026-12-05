@@ -5,6 +5,7 @@ export { api, qs, useApi } from './lib/api';
 export { AppCtx, useApp } from './lib/app';
 export { cn } from './lib/cn';
 export { fmtDay } from './lib/format';
+export { Table, type Col } from './components/Table';
 export { projectPlanNames, type ProjectPlan, type ProjectUsage } from './lib/projectPlan';
 export { orgAppHref, type SidebarOrganization } from './lib/organizationNavigation';
 export type { BillingClientExtension, ExtensionPage, ExtensionPageProps, ExtensionSection } from './extensions/types';
