@@ -6,6 +6,7 @@ import { api, useApi } from '../lib/api';
 import { fmtDate } from '../lib/format';
 import { Button, Card, CardHead, ErrorBox, Loading, Modal, Notice, Pill, Select, useAction } from '../components/ui';
 import { accessLabel, EditPerson, type Member } from './AdminUsers';
+import { Table, type Col } from '../components/Table';
 
 type Role = 'owner' | 'admin' | 'member';
 type Membership = { id: string; name: string; slug: string; role: Role; created_at: string };
@@ -77,24 +78,20 @@ export function AdminPerson({ email, me }: { email: string; me: string }) {
         <CardHead title={<span id="person-organizations">Organizations</span>}
           sub={`${person.memberships.length} ${person.memberships.length === 1 ? 'organization' : 'organizations'}`} />
 
-        {person.memberships.length ? (
-          <ul className="divide-y rounded-lg border" aria-label={`Organizations for ${person.email}`}>
-            {person.memberships.map((m) => (
-              <li key={m.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
-                <span className="grid size-8 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground"><Building2 className="size-4" /></span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium text-sm">{m.name}</div>
-                  <div className="truncate text-muted-foreground text-xs">{m.slug} · joined {fmtDate(m.created_at)}</div>
-                </div>
-                <Select size="sm" aria-label={`Role in ${m.name}`} value={m.role}
-                  onChange={(e) => setMembership(m.id, e.target.value as Role, `${person.email} is now ${roleLabel[e.target.value as Role].toLowerCase()} in ${m.name}`)}>
-                  {(Object.keys(roleLabel) as Role[]).map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}
-                </Select>
-                <Button size="sm" variant="ghost" aria-label={`Remove from ${m.name}`} loading={busy === `remove-${m.id}`} onClick={() => setRemoving(m)}><Trash2 className="size-3.5" /></Button>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="text-muted-foreground text-sm">Not in any organization yet.</p>}
+        <Table label={`Organizations for ${person.email}`} rows={person.memberships} columns={[
+          { key: 'name', header: 'Organization', sortable: true, render: (_v, m) => <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground"><Building2 className="size-4" /></span>
+            <div className="min-w-0"><div className="truncate font-medium">{m.name}</div><div className="truncate text-muted-foreground text-xs">{m.slug}</div></div>
+          </div> },
+          { key: 'created_at', header: 'Joined', sortable: true, width: 130, render: (v) => fmtDate(String(v)) },
+          { key: 'role', header: 'Role', sortable: true, width: 150, render: (_v, m) => <div onClick={(e) => e.stopPropagation()}>
+            <Select size="sm" aria-label={`Role in ${m.name}`} value={m.role}
+              onChange={(e) => setMembership(m.id, e.target.value as Role, `${person.email} is now ${roleLabel[e.target.value as Role].toLowerCase()} in ${m.name}`)}>
+              {(Object.keys(roleLabel) as Role[]).map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}
+            </Select>
+          </div> },
+          { key: 'id', header: '', width: 60, render: (_v, m) => <Button size="sm" variant="ghost" aria-label={`Remove from ${m.name}`} loading={busy === `remove-${m.id}`} onClick={() => setRemoving(m)}><Trash2 className="size-3.5" /></Button> },
+        ] satisfies Col<Membership>[]} empty={<div className="py-6 text-center text-muted-foreground text-sm">Not in any organization yet.</div>} />
 
         <div className="mt-4 border-t pt-4">
           <h3 className="mb-2 font-medium text-sm">Add to an organization</h3>

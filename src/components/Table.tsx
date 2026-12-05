@@ -8,7 +8,7 @@ export type Col<T> = TableColumn<T>;
  * owns client-side sort state and (optionally) selection, so pages just pass rows + columns.
  */
 export function Table<T extends { id: string }>({
-  rows, columns, label, onRowClick, empty, selectable, selected, onSelectedChange, expand, rowClassName, initialSort, loading,
+  rows, columns, label, onRowClick, empty, selectable, selected, onSelectedChange, expand, expandLabel, rowClassName, initialSort, loading,
 }: {
   rows: T[];
   columns: Col<T>[];
@@ -19,6 +19,8 @@ export function Table<T extends { id: string }>({
   selected?: string[];
   onSelectedChange?: (ids: string[]) => void;
   expand?: (row: T) => ReactNode;
+  /** Accessible name of a row's expand button (default: Expand / Collapse). */
+  expandLabel?: (row: T, open: boolean) => string;
   rowClassName?: (row: T) => string;
   initialSort?: { field: string; order: 'asc' | 'desc' };
   loading?: boolean;
@@ -53,7 +55,7 @@ export function Table<T extends { id: string }>({
           renderExpandedContent: expand,
           expandedRowIds: expanded,
           onToggleExpandedRowId: (id) => setExpanded((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }),
-          getToggleAriaLabel: (_r, open) => (open ? 'Collapse' : 'Expand'),
+          getToggleAriaLabel: (r, open) => expandLabel?.(r, open) ?? (open ? 'Collapse' : 'Expand'),
         } : undefined}
         emptyState={empty ?? <div className="py-8 text-center text-muted-foreground">Nothing here yet</div>}
       />

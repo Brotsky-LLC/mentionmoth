@@ -18,8 +18,9 @@ const respond = async (fn: () => Promise<unknown>, status = 200) => {
 export function GET(req: Request) {
   return respond(async () => {
     const access = await currentAccess();
-    const offset = new URL(req.url).searchParams.get('offset') ?? '0';
-    return listOwnedOrganizations(access, /^\d{1,6}$/.test(offset) ? Number(offset) : NaN);
+    const params = new URL(req.url).searchParams;
+    const offset = params.get('offset') ?? '0';
+    return listOwnedOrganizations(access, /^\d{1,6}$/.test(offset) ? Number(offset) : NaN, params.get('status') ?? 'active');
   });
 }
 

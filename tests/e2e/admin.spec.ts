@@ -92,3 +92,26 @@ test('each person has a detail page with their organizations', async ({ page, re
   await page.getByRole('link', { name: 'All people' }).click();
   await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
 });
+
+test('admins set the default access on the People page', async ({ page }) => {
+  let saved: unknown = null;
+  await page.route('**/api/admin/access-policy', (route) => {
+    if (route.request().method() === 'PUT') {
+      saved = route.request().postDataJSON();
+      return route.fulfill({ json: { ...(saved as object), source: 'admin' } });
+    }
+    return route.fulfill({ json: { mode: 'list', entries: ['@brotskydesigns.com'], source: 'environment', environment: ['@brotskydesigns.com'] } });
+  });
+  await page.goto('/admin#/people');
+  const access = page.getByRole('region', { name: 'Default access' });
+  await expect(access.getByText('From MM_ALLOWED_EMAILS')).toBeVisible();
+  await expect(access.getByRole('radio', { name: /Approved emails and domains/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(access.getByLabel('Approved emails and domains')).toHaveValue('@brotskydesigns.com');
+  await access.getByLabel('Approved emails and domains').fill('@brotskydesigns.com\nfriend@example.com');
+  await access.getByRole('button', { name: 'Save default access' }).click();
+  await expect.poll(() => saved).toEqual({ mode: 'list', entries: ['@brotskydesigns.com', 'friend@example.com'] });
+  await access.getByRole('radio', { name: /Invite only/ }).click();
+  await access.getByRole('button', { name: 'Save default access' }).click();
+  await expect.poll(() => saved).toEqual({ mode: 'invite_only', entries: ['@brotskydesigns.com', 'friend@example.com'] });
+  await expect(access.getByText('From MM_ALLOWED_EMAILS')).toHaveCount(0);
+});

@@ -7,6 +7,7 @@ import { api, useApi } from '../lib/api';
 import { useLive } from '../lib/realtime';
 import { fmtDate } from '../lib/format';
 import { Table, type Col } from '../components/Table';
+import { AccessPolicyAdmin } from './AccessPolicyAdmin';
 import { Button, Check, ErrorBox, Field, Input, Loading, Modal, Pill, Select, useAction } from '../components/ui';
 
 export type Member = {
@@ -17,7 +18,7 @@ export type Member = {
 };
 type Row = Member & { id: string };
 
-export const accessLabel = { rule: 'Domain rule', allowed: 'Allowed', blocked: 'Blocked' } as const;
+export const accessLabel = { rule: 'Default access', allowed: 'Allowed', blocked: 'Blocked' } as const;
 const enc = encodeURIComponent;
 export const personHref = (email: string) => `#/people/${enc(email)}`;
 
@@ -67,7 +68,7 @@ export function AdminUsers({ me }: { me: string }) {
           </Select>
         )}
         <span className={m.can_sign_in ? 'text-success-foreground text-xs' : 'text-destructive-foreground text-xs'}>
-          {m.can_sign_in ? 'Can use MentionMoth' : m.access === 'blocked' ? 'Blocked' : 'No access (not on the domain rule)'}
+          {m.can_sign_in ? 'Can use MentionMoth' : m.access === 'blocked' ? 'Blocked' : 'No access (not covered by default access)'}
         </span>
       </div>
     ) },
@@ -98,6 +99,7 @@ export function AdminUsers({ me }: { me: string }) {
   const admins = data.filter((m) => m.admin).length;
   return (
     <>
+      <AccessPolicyAdmin onSaved={() => reload(true)} />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-semibold text-xl tracking-tight">People</h1>
@@ -115,7 +117,7 @@ export function AdminUsers({ me }: { me: string }) {
       <Table label="People" rows={rows} columns={columns} onRowClick={(m) => { location.hash = personHref(m.email); }} initialSort={{ field: 'last_seen_at', order: 'desc' }}
         empty={<div className="py-8 text-center text-muted-foreground">{q ? 'Nobody matches that search.' : 'Nobody yet.'}</div>} />
       <p className="mt-3 text-muted-foreground text-xs">
-        Domain rule: anyone with a verified email in MM_ALLOWED_EMAILS can sign in. Allowed and Blocked override it for one person.
+        Default access (above) decides who gets in by default; Allowed and Blocked override it for one person.
         Owners come from MM_ADMIN_EMAILS on Vercel and can't be changed here. Changes apply within a minute.
       </p>
 
@@ -172,7 +174,7 @@ export function EditPerson({ m, me, onClose, onSaved }: { m: Member; me: string;
         <Field label="Name"><Input aria-label="Name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="No name" /></Field>
         {m.owner ? <p className="text-muted-foreground text-sm">Owners always have access and admin rights (MM_ADMIN_EMAILS on Vercel).</p> : (
           <>
-            <Field label="Access" hint={self ? "You can't block yourself." : 'Domain rule follows MM_ALLOWED_EMAILS.'}>
+            <Field label="Access" hint={self ? "You can't block yourself." : 'Default access follows the setting at the top of People.'}>
               <Select value={access} onChange={(e) => setAccess(e.target.value)} aria-label="Access">
                 <option value="rule">{accessLabel.rule}</option>
                 <option value="allowed">{accessLabel.allowed}</option>
