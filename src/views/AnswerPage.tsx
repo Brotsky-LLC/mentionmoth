@@ -17,6 +17,7 @@ import { AnswerShareDialog } from '../components/AnswerShareDialog';
 import { MothMark } from '../components/MothLogo';
 import { PENDING_PILL } from './Runs';
 import { Button, Card, CardHead, Check, Crumbs, ErrorBox, Loading, Modal, Pill, Select, useAction, useToast } from '../components/ui';
+import { ownsHost, projectDomains } from '../lib/projectDomains';
 
 export function AnswerPage({ id, rid }: { id: string; rid: string }) {
   const { canViewProviderCosts } = useApp();
@@ -36,7 +37,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
   const p = r.project;
   const brand = p.brand_terms;
   const comps = p.competitor_terms.flatMap((c: any) => c.terms);
-  const domain = (p.target_domain || '').replace(/^www\./, '');
+  const ownDomains = projectDomains(p);
   const j = r.judge;
 
   return (
@@ -148,7 +149,7 @@ export function AnswerPage({ id, rid }: { id: string; rid: string }) {
               <CardHead title="Sources cited" sub={`${r.citations.length}`} />
               <ol className="flex flex-col gap-2">
                 {r.citations.map((c: any, i: number) => {
-                  const own = domain && hostOf(c.url).endsWith(domain);
+                  const own = ownsHost(hostOf(c.url), ownDomains);
                   const target = r.target_url && c.url.replace(/\/$/, '') === r.target_url.replace(/\/$/, '');
                   return (
                     <li key={i} className="flex gap-2 text-sm">
