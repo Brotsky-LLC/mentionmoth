@@ -13,11 +13,13 @@ export type Member = {
   email: string; name: string | null; image_url: string | null; admin: boolean; owner: boolean;
   access: 'allowed' | 'blocked' | null; can_sign_in: boolean; by_domain: boolean;
   created_at: string | null; last_seen_at: string | null; added_by: string | null; signed_in: boolean;
+  organizations?: { name: string; slug: string; role: 'owner' | 'admin' | 'member' }[];
 };
 type Row = Member & { id: string };
 
-const accessLabel = { rule: 'Domain rule', allowed: 'Allowed', blocked: 'Blocked' } as const;
+export const accessLabel = { rule: 'Domain rule', allowed: 'Allowed', blocked: 'Blocked' } as const;
 const enc = encodeURIComponent;
+export const personHref = (email: string) => `#/people/${enc(email)}`;
 
 export function AdminUsers({ me }: { me: string }) {
   const { data, error, reload, setData } = useApi<Member[]>('/admin/users');
@@ -49,7 +51,7 @@ export function AdminUsers({ me }: { me: string }) {
           ? <img src={m.image_url} alt="" className="size-8 shrink-0 rounded-full" />
           : <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary font-medium text-muted-foreground text-xs" aria-hidden>{(m.name || m.email).slice(0, 1).toUpperCase()}</span>}
         <div className="min-w-0">
-          <div className="truncate font-medium">{m.name || <span className="text-muted-foreground">No name</span>}{m.email === me && <span className="text-muted-foreground"> (you)</span>}</div>
+          <a href={personHref(m.email)} aria-label={`Open ${m.email}`} onClick={(e) => e.stopPropagation()} className="block truncate font-medium text-foreground no-underline hover:underline">{m.name || <span className="text-muted-foreground">No name</span>}{m.email === me && <span className="text-muted-foreground"> (you)</span>}</a>
           <div className="truncate text-muted-foreground text-xs">{m.email}</div>
         </div>
       </div>
@@ -75,6 +77,11 @@ export function AdminUsers({ me }: { me: string }) {
           onCheckedChange={(v: boolean) => save(m, { admin: v }, v ? `${m.email} is now an admin` : `${m.email} is no longer an admin`)} />
         {m.owner && <Pill tone="ai" title="Set in MM_ADMIN_EMAILS on Vercel"><ShieldCheck className="size-3" />Owner</Pill>}
       </div>
+    ) },
+    { key: 'organizations', header: 'Organizations', width: 200, render: (_v, m) => (
+      m.organizations?.length
+        ? <div className="flex flex-wrap gap-1">{m.organizations.map((o) => <Pill key={o.slug} title={`${o.role} in ${o.name}`}>{o.name}</Pill>)}</div>
+        : <span className="text-muted-foreground">—</span>
     ) },
     { key: 'last_seen_at', header: 'Last seen', sortable: true, width: 150, render: (v) => (v ? fmtDate(v) : <span className="text-muted-foreground">Never signed in</span>) },
     { key: 'created_at', header: 'Added', sortable: true, width: 150, render: (v, m) => (
@@ -105,7 +112,7 @@ export function AdminUsers({ me }: { me: string }) {
         </div>
       </div>
 
-      <Table label="People" rows={rows} columns={columns} initialSort={{ field: 'last_seen_at', order: 'desc' }}
+      <Table label="People" rows={rows} columns={columns} onRowClick={(m) => { location.hash = personHref(m.email); }} initialSort={{ field: 'last_seen_at', order: 'desc' }}
         empty={<div className="py-8 text-center text-muted-foreground">{q ? 'Nobody matches that search.' : 'Nobody yet.'}</div>} />
       <p className="mt-3 text-muted-foreground text-xs">
         Domain rule: anyone with a verified email in MM_ALLOWED_EMAILS can sign in. Allowed and Blocked override it for one person.
@@ -149,7 +156,7 @@ function AddPerson({ onClose, onAdded }: { onClose: () => void; onAdded: (m: Mem
   );
 }
 
-function EditPerson({ m, me, onClose, onSaved }: { m: Member; me: string; onClose: () => void; onSaved: (m: Member) => void }) {
+export function EditPerson({ m, me, onClose, onSaved }: { m: Member; me: string; onClose: () => void; onSaved: (m: Member) => void }) {
   const [name, setName] = useState(m.name || '');
   const [admin, setAdmin] = useState(m.admin);
   const [access, setAccess] = useState<string>(m.access || 'rule');
