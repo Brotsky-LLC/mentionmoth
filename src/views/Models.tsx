@@ -67,8 +67,18 @@ export function Models() {
         actions={<>
           <Button icon={<RefreshCw className="size-4" />} onClick={() => api('/catalog?refresh=1').then(() => cat.reload())}>Refresh</Button>
           <Button variant="ai" icon={<InfinityIcon className="size-4" />} onClick={() => setSel(new Map(cat.data.latest.map((m: any) => [m.id, { ...m, enabled: 1 }])))}>Use always-latest set</Button>
-          <Button variant="primary" onClick={save} loading={busy === 'save'} disabled={!dirty}>Save</Button>
         </>} />
+
+      {/* Save stays pinned under the app header while you scroll the long catalog. */}
+      <div className="sticky top-12 z-[5] mb-4 bg-background pt-2">
+      <div data-testid="models-save-bar" className="flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-2.5 shadow-sm">
+        <p className="min-w-0 truncate text-sm">
+          <span className="font-medium">Tracking {selected.size} {selected.size === 1 ? 'model' : 'models'}</span>
+          <span className="text-muted-foreground"> · {dirty ? 'Unsaved changes' : 'All changes saved'}</span>
+        </p>
+        <Button variant="primary" onClick={save} loading={busy === 'save'} disabled={!dirty}>Save</Button>
+      </div>
+      </div>
 
       <Card className="mb-4" data-testid="quick-sets">
         <CardHead title="Quick add" sub="Curated from the live catalog: one model per major AI company." />
@@ -132,7 +142,7 @@ export function Models() {
           </div>
           <Table label="OpenRouter catalog" rows={rows} columns={columns} onRowClick={toggle} />
         </div>
-        <Card className="xl:sticky xl:top-4">
+        <Card className="xl:sticky xl:top-32 xl:max-h-[calc(100dvh-9rem)] xl:overflow-y-auto">
           <CardHead title={<>Tracking <span className="text-muted-foreground">{selected.size}</span></>} sub={dirty ? <Pill tone="warn">unsaved</Pill> : canViewProviderCosts ? 'price per 1M in/out' : undefined} />
           {[...selected.values()].map((m) => {
             const comparable = canCompareWebTool({ ...byId[m.id], ...m });
