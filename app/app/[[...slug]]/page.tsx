@@ -12,11 +12,13 @@ import { getAppVersion } from '../../../lib/appVersion';
 import { DeployUpdateNotifier } from '../../../src/components/DeployUpdateNotifier';
 import { RequestApprovalButton } from '../../../src/components/RequestApprovalButton';
 import { approvalRequestConfig } from '../../../lib/approvalRequest';
+import { SingleOrganizationRedirect } from '../../../src/components/SingleOrganizationRedirect';
+import { organizationsHref } from '../../../src/lib/organizationNavigation';
 
 export const metadata: Metadata = { title: 'App', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-export default async function AppPage({ searchParams }: { searchParams: Promise<{ org?: string | string[] }> }) {
+export default async function AppPage({ params, searchParams }: { params: Promise<{ slug?: string[] }>; searchParams: Promise<{ org?: string | string[] }> }) {
   const access = await currentAccess();
   if (!access.ok) {
     const canRequest = !!access.email && !configuredOrg() && !!approvalRequestConfig();
@@ -44,8 +46,11 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
   const scope = current && userId ? { slug: current.slug, projects: await listOrganizationProjects(userId, current.slug) } : undefined;
   const organizationHome = organizations && <OrganizationDirectory organizations={organizations} active={current} projects={scope?.projects ?? []}
     verified={!!userId} trackerAccess backLink={!!current} />;
-  return <>
+  const app = <>
     <AppMount admin={access.admin} organizations={organizations} scope={scope} organizationHome={organizationHome} />
     <DeployUpdateNotifier loadedVersion={getAppVersion()} />
   </>;
+  // The bare main dashboard (/app) with only one organization goes to that organization's overview.
+  const only = organizations?.length === 1 && requested === undefined && !(await params).slug?.length ? organizations[0] : undefined;
+  return only ? <SingleOrganizationRedirect href={organizationsHref(only.slug)}>{app}</SingleOrganizationRedirect> : app;
 }
