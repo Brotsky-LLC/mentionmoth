@@ -11,7 +11,7 @@ test('admin request history shows per-request economics, unknowns, filters and o
     return route.fulfill({ json: { entries: [answer], nextCursor: 'old-page' } });
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/admin');
+  await page.goto('/admin#/ai-requests');
   const history = page.getByRole('region', { name: 'AI request history' });
   const row = history.getByRole('row').filter({ hasText: 'Fixture project' });
   await expect(row).toContainText('Run #3');

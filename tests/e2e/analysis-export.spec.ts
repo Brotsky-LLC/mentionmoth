@@ -22,7 +22,7 @@ test('download analysis ZIPs for one project or all projects without sending any
   expect(readJsonLines(contents['data/projects.jsonl']).map((p) => p.id)).toEqual([one.id]);
   expect(readJsonLines(contents['data/questions.jsonl']).map((q) => q.text)).toContain('Which products provide useful citations?');
 
-  await page.goto('/admin');
+  await page.goto('/admin#/export');
   await page.getByRole('button', { name: 'Export all projects for AI' }).click();
   const [second] = await Promise.all([
     page.waitForEvent('download'),

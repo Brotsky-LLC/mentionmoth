@@ -7,6 +7,9 @@ test('admins manage people at /admin', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
 
   await page.goto('/admin');
+  await expect(page.getByRole('navigation', { name: 'Admin sections' }).getByRole('link', { name: 'Organizations' })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('navigation', { name: 'Admin sections' }).getByRole('link', { name: 'People' }).click();
+  await expect(page).toHaveURL(/\/admin#\/people$/);
   await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
   const table = page.getByRole('region', { name: 'People' }).or(page.locator('table')).first();
   await expect(table.getByText('brandon@brotskydesigns.com')).toBeVisible();
@@ -55,7 +58,7 @@ test('admins manage people at /admin', async ({ page }) => {
 });
 
 test('owners are locked in the table', async ({ page }) => {
-  await page.goto('/admin');
+  await page.goto('/admin#/people');
   const owner = page.getByRole('row').filter({ hasText: 'brandon@brotskydesigns.com' });
   await expect(owner.getByRole('switch')).toBeDisabled();
   await expect(owner.getByRole('button', { name: /Remove/ })).toBeDisabled();
@@ -67,7 +70,7 @@ test('billing analytics distinguishes unattributed model costs from unknown org 
   await page.route('**/api/admin/billing/economics', (route) => route.fulfill({
     json: { currency: 'USD', windowDays: 30, unattributedModelCost: 12.34, orgRevenue: null, orgProviderCost: null },
   }));
-  await page.goto('/admin');
+  await page.goto('/admin#/billing');
   const analytics = page.getByRole('region', { name: 'Billing analytics' });
   await expect(analytics.getByText('Recorded model costs without an organization', { exact: false })).toBeVisible();
   await expect(analytics.getByText('$12.34', { exact: true })).toBeVisible();
