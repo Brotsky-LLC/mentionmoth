@@ -29,7 +29,7 @@ const humanize = (id: string) => id.replace(/[-_]+/g, ' ').replace(/^\w/, (c) =>
 
 function adminGroups(me: string, freeQuotaEnabled: boolean): AdminGroup[] {
   const extensionPages: AdminPage[] = (billingClient().adminSections ?? []).map((section) => ({
-    id: section.id, label: section.label ?? humanize(section.id), icon: CreditCard, render: section.render,
+    id: section.id, label: section.label ?? humanize(section.id), icon: section.icon ?? CreditCard, render: section.render,
   }));
   return [
     { label: 'Organizations', pages: [

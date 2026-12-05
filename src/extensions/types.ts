@@ -22,6 +22,8 @@ export type ExtensionSection = {
   id: string;
   /** Sidebar label on /admin; defaults to the id in words. */
   label?: string;
+  /** Sidebar icon on /admin; defaults to a card. */
+  icon?: ComponentType<{ className?: string }>;
   render: () => ReactNode;
 };
 
