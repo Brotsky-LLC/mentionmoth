@@ -77,3 +77,17 @@ test('billing analytics distinguishes unattributed model costs from unknown org 
   await expect(analytics.getByText(/margin aren’t available/)).toBeVisible();
   await expect(analytics.getByText(/not our provider bill/)).toBeVisible();
 });
+
+test('each person has a detail page with their organizations', async ({ page, request }) => {
+  const email = `e2e-detail-${Date.now()}@client.test`;
+  await request.post('/api/admin/users', { data: { email, name: 'Dana Detail', access: 'allowed' } });
+  await page.goto('/admin#/people');
+  await page.getByRole('link', { name: `Open ${email}` }).click();
+  await expect(page).toHaveURL(new RegExp(`/admin#/people/${encodeURIComponent(email).replace(/[.+]/g, '\\$&')}$`));
+  await expect(page.getByRole('heading', { name: 'Dana Detail' })).toBeVisible();
+  const orgs = page.getByRole('region', { name: 'Organizations' });
+  await expect(orgs.getByText('Not in any organization yet.')).toBeVisible();
+  await expect(orgs.getByText(/needs to sign in to MentionMoth once/)).toBeVisible();
+  await page.getByRole('link', { name: 'All people' }).click();
+  await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
+});

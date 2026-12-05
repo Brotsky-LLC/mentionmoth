@@ -1,7 +1,7 @@
 'use client';
 // /admin (app/admin/page.tsx checks admin on the server; the API checks again).
 // One section at a time, picked from a grouped sidebar. The section lives in the URL hash (#/people),
-// so links and the browser's back button work; a bare #people works too.
+// so links and the browser's back button work; a bare #people works too. A page can take a sub-path: #/people/<email>.
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Activity, ArrowLeft, BarChart3, Building2, CreditCard, Download, Gauge, Users } from 'lucide-react';
 import {
@@ -20,8 +20,9 @@ import { OwnedOrganizationsAdmin } from './views/OwnedOrganizationsAdmin';
 import { AiRequestEconomicsAdmin } from './views/AiRequestEconomicsAdmin';
 import { BillingEconomicsAdmin } from './views/BillingEconomicsAdmin';
 import { AdminUsers } from './views/AdminUsers';
+import { AdminPerson } from './views/AdminPerson';
 
-type AdminPage = { id: string; label: string; icon: ComponentType<{ className?: string }>; render: () => ReactNode };
+type AdminPage = { id: string; label: string; icon: ComponentType<{ className?: string }>; render: (sub: string) => ReactNode };
 type AdminGroup = { label: string; pages: AdminPage[] };
 
 const humanize = (id: string) => id.replace(/[-_]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
@@ -41,12 +42,13 @@ function adminGroups(me: string, freeQuotaEnabled: boolean): AdminGroup[] {
       { id: 'ai-requests', label: 'AI requests', icon: Activity, render: () => <AiRequestEconomicsAdmin /> },
     ] },
     { label: 'People & data', pages: [
-      { id: 'people', label: 'People', icon: Users, render: () => <AdminUsers me={me} /> },
+      { id: 'people', label: 'People', icon: Users, render: (email) => (email ? <AdminPerson key={email} email={email} me={me} /> : <AdminUsers me={me} />) },
       { id: 'export', label: 'Analysis export', icon: Download, render: () => <AnalysisExport /> },
     ] },
   ];
 }
 
+const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 const hashSection = () => (typeof window === 'undefined' ? '' : window.location.hash.replace(/^#\/?/, ''));
 
 function useHashSection() {
@@ -62,11 +64,12 @@ function useHashSection() {
 export default function AdminRoot({ me, freeQuotaEnabled }: { me: string; freeQuotaEnabled: boolean }) {
   const groups = adminGroups(me, freeQuotaEnabled);
   const pages = groups.flatMap((group) => group.pages);
-  const section = useHashSection();
+  const [section, ...rest] = useHashSection().split('/');
   const page = pages.find((p) => p.id === section) ?? pages[0];
+  const sub = page.id === section ? safeDecode(rest.join('/')) : '';
   const group = groups.find((g) => g.pages.includes(page));
 
-  useEffect(() => { document.title = `${page.label} · Admin · MentionMoth`; }, [page.label]);
+  useEffect(() => { document.title = `${sub || page.label} · Admin · MentionMoth`; }, [page.label, sub]);
 
   return (
     <ToastProvider>
@@ -108,11 +111,15 @@ export default function AdminRoot({ me, freeQuotaEnabled }: { me: string; freeQu
               <span className="hidden shrink-0 text-muted-foreground text-sm sm:inline">{group.label}</span>
             </>}
             <span aria-hidden="true" className="text-muted-foreground">/</span>
-            <span className="truncate font-medium text-foreground text-sm" aria-current="page">{page.label}</span>
+            {sub ? <>
+              <a href={`#/${page.id}`} className="shrink-0 text-muted-foreground text-sm no-underline hover:text-foreground">{page.label}</a>
+              <span aria-hidden="true" className="text-muted-foreground">/</span>
+              <span className="truncate font-medium text-foreground text-sm" aria-current="page">{sub}</span>
+            </> : <span className="truncate font-medium text-foreground text-sm" aria-current="page">{page.label}</span>}
             <ThemeToggle className="ms-auto" />
           </header>
           <main className="mx-auto w-full min-w-0 max-w-6xl px-4 pt-6 pb-16 sm:px-6 lg:px-8">
-            <div key={page.id}>{page.render()}</div>
+            <div key={page.id}>{page.render(sub)}</div>
           </main>
         </SidebarInset>
       </SidebarProvider>
