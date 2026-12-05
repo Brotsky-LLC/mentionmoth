@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import db from '../../lib/db';
 import schema from '../../lib/onboardingInvitationSchema';
 import { acceptOnboardingInvitation as accept, createOnboardingInvitation as create,
-  listOnboardingInvitations as list, normalizeInviteEmail, resendOnboardingInvitation as resend, revokeOnboardingInvitation as revoke } from '../../lib/onboardingInvitations';
+  listOnboardingInvitations as list, listOrganizationMembers as roster, normalizeInviteEmail, resendOnboardingInvitation as resend, revokeOnboardingInvitation as revoke } from '../../lib/onboardingInvitations';
 
 beforeAll(async () => {
   const existing = await db.prepare("SELECT to_regclass('owned_organization_invitations') AS name").get();
@@ -24,6 +24,27 @@ async function fixture() {
 }
 
 describe('onboarding invitations', () => {
+  test('every member sees the whole organization, with sign-in names and emails, owners first', async () => {
+    const a = await fixture(), b = await fixture();
+    const stamp = randomUUID().slice(0, 8);
+    await db.prepare('INSERT INTO members (email, name, clerk_user_id, last_seen_at) VALUES (?,?,?, now() - interval \'1 day\')')
+      .run(`old-${stamp}@example.test`, 'Old Name', a.member.userId);
+    await db.prepare('INSERT INTO members (email, name, clerk_user_id, last_seen_at) VALUES (?,?,?, now())')
+      .run(`new-${stamp}@example.test`, 'Member Person', a.member.userId);
+    for (const who of [a.manager, a.admin, a.member]) {
+      const result = await roster(db, who, a.slug);
+      expect(result.total).toBe(3);
+      expect(result.members.map(m => [m.id, m.role])).toEqual([[a.manager.userId, 'owner'], [a.admin.userId, 'admin'], [a.member.userId, 'member']]);
+      expect(result.members.filter(m => m.self).map(m => m.id)).toEqual([who.userId]);
+    }
+    const member = (await roster(db, a.manager, a.slug)).members[2];
+    expect(member).toMatchObject({ name: 'Member Person', email: `new-${stamp}@example.test` });
+    expect(member.joinedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+    expect((await roster(db, a.manager, a.slug)).members[0]).toMatchObject({ name: null, email: null });
+    await expect(roster(db, b.manager, a.slug)).rejects.toMatchObject({ status: 404 });
+    await expect(roster(db, a.manager, 'Not A Slug')).rejects.toMatchObject({ status: 400 });
+  });
+
   test('normalize one address and reject malformed domains and whitespace', () => {
     expect(normalizeInviteEmail('  Person+Docs@EXAMPLE.TEST  ')).toBe('person+docs@example.test');
     for (const value of ['a..b@x.test', 'a@-x.test', 'a@x-.test', 'a @x.test', 'a\nb@x.test', 'a@localhost', 'a@x.test, b@x.test', undefined])
