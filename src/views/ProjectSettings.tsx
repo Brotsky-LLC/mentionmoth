@@ -40,7 +40,7 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
   useEffect(() => {
     if (!data) return;
     const p = data.project;
-    setV({ ...p, brand: p.brand_terms.join(', '), comps: formatCompetitors(p.competitor_terms), exclude: p.exclude_terms.join(', '),
+    setV({ ...p, extra: (p.extra_domains || []).join(', '), brand: p.brand_terms.join(', '), comps: formatCompetitors(p.competitor_terms), exclude: p.exclude_terms.join(', '),
       // New schedules use your browser's time zone; older ones without one keep running in UTC until you save.
       schedule: { freq: 'off', hour: 9, minute: 0, dow: 1, days: [1], every: 4, dom: 1, web: false, samples: 1, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, ...p.schedule }, alerts: { drop_pts: 10, new_competitor: true, inaccuracy: true, run_complete: false, ...p.alerts } });
   }, [data]);
@@ -61,7 +61,7 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
   });
 
   const save = () => run('save', () => api<any>(`/projects/${id}`, { method: 'PUT', body: {
-    name: v.name, description: v.description, target_domain: v.target_domain, system_prompt: v.system_prompt, facts: v.facts,
+    name: v.name, description: v.description, target_domain: v.target_domain, extra_domains: String(v.extra || '').split(/[\s,]+/), system_prompt: v.system_prompt, facts: v.facts,
     brand_terms: v.brand.split(','), competitor_terms: parseCompetitors(v.comps), exclude_terms: v.exclude.split(','),
     personas: v.personas, schedule: v.schedule, alerts: v.alerts, budget_run: v.budget_run, budget_month: v.budget_month,
   } }), (r: any) => (r.rescored ? `Saved · re-scored ${r.rescored} stored answers` : 'Saved')).then((r) => { if (r) { onSaved(); reloadProjects(); } });
@@ -75,7 +75,8 @@ export function ProjectSettings({ id, onSaved }: { id: string; onSaved: () => vo
           return <>
             <Field label="Project name"><Input aria-label="Project name" value={v.name} onChange={(e) => up({ name: e.target.value })} /></Field>
             <SuggestField {...s('description', 'description', 'Description')}>{(a) => <Input {...a} value={v.description} onChange={(e) => up({ description: e.target.value })} />}</SuggestField>
-            <Field label="Your domain" hint="for 'your page' citations, e.g. prlane.com"><Input aria-label="Your domain" value={v.target_domain} onChange={(e) => up({ target_domain: e.target.value })} placeholder="example.com" /></Field>
+            <Field label="Your domain" hint="your main site, for 'your page' citations, e.g. prlane.com"><Input aria-label="Your domain" value={v.target_domain} onChange={(e) => up({ target_domain: e.target.value })} placeholder="example.com" /></Field>
+            <Field label="Other domains" hint="comma-separated; also count as your pages, e.g. docs.prlane.com, prlane.io"><Input aria-label="Other domains" value={v.extra ?? ''} onChange={(e) => up({ extra: e.target.value })} placeholder="example.io, help.example.com" /></Field>
             <SuggestField {...s('brand_terms', 'brand', 'Brand terms')} hint="comma-separated; spacing/hyphen variants match automatically">{(a) => <Input {...a} value={v.brand} onChange={(e) => up({ brand: e.target.value })} />}</SuggestField>
             <SuggestField {...s('exclude_terms', 'exclude', 'Exclude phrases')} hint="text that should NOT count as a mention">{(a) => <Input {...a} value={v.exclude} onChange={(e) => up({ exclude: e.target.value })} placeholder="e.g. pr lane change, fast lane" />}</SuggestField>
             <SuggestField {...s('competitors', 'comps', 'Competitors')} hint="one per line; aliases after a colon — Acme: Acme Corp, acme.com">{(a) => <Textarea {...a} rows={7} value={v.comps} onChange={(e) => up({ comps: e.target.value })} />}</SuggestField>
