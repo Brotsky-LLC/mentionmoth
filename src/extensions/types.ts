@@ -15,6 +15,8 @@ export type ExtensionPage = {
   allowWithoutKey?: boolean;
   /** Only shown when /api/status reports this feature switch from the provider. */
   feature?: string;
+  /** Billing pages are hidden from organization members (owners and admins only; src/lib/billingAccess.ts). */
+  billing?: boolean;
 };
 
 /** A block on /admin or on the Settings page. */

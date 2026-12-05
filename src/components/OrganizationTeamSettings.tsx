@@ -13,7 +13,7 @@ export function OrganizationTeamSettings({ organization }: { organization: Sideb
         <p className="break-words text-sm text-muted-foreground">{organization.name}{organization.role && <> · Your role: <span className="capitalize">{organization.role}</span></>}</p>
       </div>
     </header>
-    <OrganizationMembers organizationSlug={organization.slug} />
+    <OrganizationMembers organizationSlug={organization.slug} organizationName={organization.name} />
     <OnboardingTeam organizationSlug={organization.slug} />
   </section>;
 }

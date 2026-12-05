@@ -22,7 +22,7 @@ test('new-project form requires a destination when a member has several organiza
   await expect(form).toBeHidden();
 });
 
-test('a full organization blocks creation and points members to organization-scoped upgrade options', async ({ page }) => {
+test('a full organization blocks creation; members are told to ask an owner or admin, managers get upgrade options', async ({ page }) => {
   const full = { id: '8dca2c2d-ea38-4e86-8973-08cfc241e081', name: 'Full org', slug: 'full-org', role: 'member',
     usage: { plan: 'free', used: 2, limit: 1 } };
   const ready = { id: '99a430aa-9851-48de-bfbc-51d71589736e', name: 'Available org', slug: 'ready-org', role: 'owner',
@@ -43,8 +43,8 @@ test('a full organization blocks creation and points members to organization-sco
   await name.fill('Draft is preserved');
   await combobox.selectOption(full.id);
   await expect(form.getByText('Project limit reached')).toBeVisible();
-  await expect(form.getByText('Ask an organization owner to upgrade.')).toBeVisible();
-  await expect(form.getByRole('link', { name: 'Compare upgrade options' })).toHaveAttribute('href', '/app?org=full-org#/plans');
+  await expect(form.getByText('Only owners and admins can change this organization’s plan. Ask one of them to upgrade.')).toBeVisible();
+  await expect(form.getByRole('link', { name: 'Compare upgrade options' })).toHaveCount(0);
   await expect(create).toBeDisabled();
   expect(writes).toBe(0);
   await combobox.selectOption(ready.id);
