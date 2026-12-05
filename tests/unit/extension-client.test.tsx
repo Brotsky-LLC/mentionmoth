@@ -1,4 +1,5 @@
 // Client side of the billing extension point (src/extensions). Fixture extensions only.
+import { organizationBalanceLabel } from '../../src/lib/usageDisplay';
 import { afterEach, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { billingClient, extensionPages, hasFeature, setBillingClientExtension } from '../../src/extensions';
@@ -45,4 +46,9 @@ test('the provider decides where limit notices send owners to upgrade', () => {
   const ownerHtml = renderToStaticMarkup(<ProjectLimitNotice organizationSlug="acme" usage={usage} role="owner" />);
   expect(ownerHtml).toContain('Compare upgrade options');
   expect(ownerHtml).not.toContain('Ask an organization owner');
+});
+
+test('the sidebar balance reads the plan allowance when no ledger balance is reported', () => {
+  expect(organizationBalanceLabel(null ?? 100)).toBe('100 check credits remaining');
+  expect(organizationBalanceLabel(undefined)).toBe('Balance not available yet');
 });
