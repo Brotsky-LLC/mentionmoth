@@ -4,7 +4,7 @@ import { MothMark } from './components/MothLogo';
 import { AccountButton } from './components/AccountButton';
 import { ThemeToggle } from './components/ThemeToggle';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Bell, Boxes, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react';
+import { Bell, Home as HomeIcon, MessageSquareText, Plus, Settings as SettingsIcon, ShieldCheck } from 'lucide-react';
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarSeparator,
   SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger,
@@ -21,7 +21,7 @@ import { ProjectPage } from './views/Project';
 import { Models } from './views/Models';
 import { billingClient, extensionPages, hasFeature } from './extensions';
 import { canManageBilling } from './lib/billingAccess';
-import { AppSettings } from './views/AppSettings';
+import { AppSettings, type SettingsPage } from './views/AppSettings';
 import { Feedback } from './views/Feedback';
 import { Notifications } from './views/Notifications';
 import { NewProjectModal } from './views/ProjectSettings';
@@ -75,6 +75,11 @@ export function App({ admin = false, organizations, directory, scope, organizati
   const addedPage = addedPages.find((p) => p.section === section);
   const needsKey = status.data && !status.data.key_configured && section !== 'settings' && !addedPage?.allowWithoutKey;
 
+  const settingsPages: SettingsPage[] = [
+    { key: 'models', label: 'Models', href: '#/models', render: () => <Models /> },
+    ...addedPages.map((p) => ({ key: p.section, label: p.label, href: '#/' + p.section, render: () => p.render({ organization: activeOrganization, status: status.data }) })),
+  ];
+  const inSettings = section === 'settings' || settingsPages.some((p) => p.key === section);
   let page;
   if (directory) page = children;
   else if (!section && organizationHome) page = organizationHome;
@@ -86,9 +91,8 @@ export function App({ admin = false, organizations, directory, scope, organizati
     <a href={orgAppHref(scope.slug)} className="mt-3 inline-block text-sm underline">Back to organization projects</a>
   </div>;
   else if (section === 'p' && id) page = <ProjectPage key={id} id={id} route={route} admin={admin} />;
-  else if (section === 'models') page = <Models />;
-  else if (section === 'settings') page = <AppSettings tab={id} />;
-  else if (addedPage) page = addedPage.render({ organization: activeOrganization, status: status.data });
+  // Models and the billing provider's pages (Plans & usage) are tabs in Settings; their links (#/models, #/plans) still work.
+  else if (section === 'settings' || section === 'models' || addedPage) page = <AppSettings tab={section === 'settings' ? id : section} pages={settingsPages} />;
   else if (section === 'feedback') page = <Feedback />;
   else if (section === 'notifications') page = <Notifications onRead={() => status.reload(true)} />;
   else page = <Home onNew={() => setNewOpen(true)} />;
@@ -97,7 +101,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
   const balanceSection = hasFeature(status.data, 'creditBalance') && addedPages.some((p) => p.section === billingClient().creditBalanceSection)
     ? billingClient().creditBalanceSection : null;
   const heading = directory ? (activeOrganization ? 'Overview' : 'Organizations') : section === 'p' ? (scopedProjects.find((p) => p.id === activeProject)?.name ?? projects.data?.find((p) => p.id === activeProject)?.name ?? 'Project')
-    : section ? ({ models: 'Models', settings: 'Settings', feedback: 'Feedback inbox', notifications: 'Alerts' } as Record<string, string>)[section] ?? addedPage?.label ?? section
+    : section ? (inSettings ? 'Settings' : ({ feedback: 'Feedback inbox', notifications: 'Alerts' } as Record<string, string>)[section] ?? section)
     : activeOrganization ? 'Overview' : (orgNavigation ? 'Your organizations' : 'All projects');
 
   return (
@@ -145,7 +149,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
             </SidebarGroup>}
           </SidebarContent>
 
-          <SidebarFooter className="pb-24">
+          <SidebarFooter className="pb-4">
             <SidebarGroupLabel className="px-2">Workspace</SidebarGroupLabel>
             <SidebarMenu aria-label="Workspace">
               <SidebarMenuItem>
@@ -156,15 +160,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
                 <SidebarMenuButton isActive={section === 'feedback'} render={<a href={appLink + "#/feedback"} />} tooltip="Feedback inbox"><MessageSquareText /><span>Feedback inbox</span></SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton isActive={section === 'models'} render={<a href={appLink + "#/models"} />} tooltip="Models"><Boxes /><span>Models</span></SidebarMenuButton>
-              </SidebarMenuItem>
-              {addedPages.map(({ section: added, label, icon: Icon }) => (
-                <SidebarMenuItem key={added}>
-                  <SidebarMenuButton isActive={section === added} render={<a href={appLink + '#/' + added} />} tooltip={label}><Icon /><span>{label}</span></SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-              <SidebarMenuItem>
-                <SidebarMenuButton isActive={section === 'settings'} render={<a href={appLink + "#/settings"} />} tooltip="Settings"><SettingsIcon /><span>Settings</span></SidebarMenuButton>
+                <SidebarMenuButton isActive={inSettings} render={<a href={appLink + "#/settings"} />} tooltip="Settings"><SettingsIcon /><span>Settings</span></SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
             {!directory && balanceSection && <a href={appLink + '#/' + balanceSection} aria-label="Organization credit balance" className="px-2 pt-1 text-muted-foreground text-xs no-underline group-data-[collapsible=icon]:hidden">
