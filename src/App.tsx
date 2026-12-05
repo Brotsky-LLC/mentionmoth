@@ -20,6 +20,7 @@ import { Home } from './views/Home';
 import { ProjectPage } from './views/Project';
 import { Models } from './views/Models';
 import { billingClient, extensionPages, hasFeature } from './extensions';
+import { canManageBilling } from './lib/billingAccess';
 import { AppSettings } from './views/AppSettings';
 import { Feedback } from './views/Feedback';
 import { Notifications } from './views/Notifications';
@@ -69,7 +70,8 @@ export function App({ admin = false, organizations, directory, scope, organizati
   const [section, id] = directory ? [] : route.path;
   const activeProject = section === 'p' ? id : null;
   // Pages added by the billing provider (src/extensions), such as Plans & usage.
-  const addedPages = extensionPages(status.data);
+  // Billing pages are for owners and admins only: members get no link, and the URL falls back to the dashboard.
+  const addedPages = extensionPages(status.data).filter((p) => !p.billing || canManageBilling(activeOrganization?.role));
   const addedPage = addedPages.find((p) => p.section === section);
   const needsKey = status.data && !status.data.key_configured && section !== 'settings' && !addedPage?.allowWithoutKey;
 

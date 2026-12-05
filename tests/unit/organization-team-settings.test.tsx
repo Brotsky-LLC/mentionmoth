@@ -92,3 +92,21 @@ test('the member list shows everyone, marks you, and falls back to email when th
   for (const role of ['owner', 'admin', 'member']) expect(html).toContain(`>${role}</p>`);
   expect(html).not.toContain('Showing the first');
 });
+
+test('owners get role pickers and Make owner for everyone else; other viewers see roles only', () => {
+  const members = [
+    { id: 'user_a', role: 'owner' as const, joinedAt: '2026-11-01T00:00:00Z', name: 'Olive Owner', email: null, imageUrl: null, self: true as const },
+    { id: 'user_b', role: 'admin' as const, joinedAt: '2026-11-02T00:00:00Z', name: 'Ada Admin', email: null, imageUrl: null },
+    { id: 'user_c', role: 'member' as const, joinedAt: '2026-11-03T00:00:00Z', name: 'Max Member', email: null, imageUrl: null },
+  ];
+  const noop = () => {};
+  const owner = renderToStaticMarkup(<OrganizationMemberList roster={{ total: 3, viewerRole: 'owner', members }} onRoleChange={noop} onTransfer={noop} />);
+  for (const name of ['Ada Admin', 'Max Member']) {
+    expect(owner).toContain(`aria-label="Role for ${name}"`);
+    expect(owner).toContain(`aria-label="Make ${name} the owner"`);
+  }
+  expect(owner).not.toContain('Role for Olive Owner');
+  const admin = renderToStaticMarkup(<OrganizationMemberList roster={{ total: 3, viewerRole: 'admin', members }} onRoleChange={noop} onTransfer={noop} />);
+  expect(admin).not.toContain('Make ');
+  expect(admin).not.toContain('Role for');
+});

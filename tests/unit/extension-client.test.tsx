@@ -35,17 +35,23 @@ test('pages wait for their feature switch and cannot replace core sections', () 
   expect(extensionPages(status({ billing: true })).map((p) => p.section)).toEqual(['plans', 'usage']);
 });
 
-test('the provider decides where limit notices send owners to upgrade', () => {
+test('limit notices send owners and admins to upgrade; members get no billing link', () => {
   setUpgradeSection('plans');
   expect(upgradeHref('acme')).toBe('/app?org=acme#/plans');
   const html = renderToStaticMarkup(<ProjectLimitNotice organizationSlug="acme" usage={usage} role="member" />);
-  expect(html).toContain('href="/app?org=acme#/plans"');
-  expect(html).toContain('Ask an organization owner to upgrade.');
-  expect(html).toContain('View plans');
-  expect(html).not.toContain('Compare upgrade options');
-  const ownerHtml = renderToStaticMarkup(<ProjectLimitNotice organizationSlug="acme" usage={usage} role="owner" />);
-  expect(ownerHtml).toContain('Compare upgrade options');
-  expect(ownerHtml).not.toContain('Ask an organization owner');
+  expect(html).not.toContain('#/plans');
+  expect(html).toContain('Only owners and admins can change this organization’s plan.');
+  for (const role of ['owner', 'admin'] as const) {
+    const managerHtml = renderToStaticMarkup(<ProjectLimitNotice organizationSlug="acme" usage={usage} role={role} />);
+    expect(managerHtml).toContain('href="/app?org=acme#/plans"');
+    expect(managerHtml).toContain('Compare upgrade options');
+    expect(managerHtml).not.toContain('Only owners and admins');
+  }
+});
+
+test('billing pages are for owners and admins only', () => {
+  const { canManageBilling } = require('../../src/lib/billingAccess');
+  expect([undefined, 'owner', 'admin', 'member'].map((role) => canManageBilling(role))).toEqual([true, true, true, false]);
 });
 
 test('the sidebar balance reads the plan allowance when no ledger balance is reported', () => {
