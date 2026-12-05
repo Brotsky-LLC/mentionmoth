@@ -40,4 +40,9 @@ test('the provider decides where limit notices send owners to upgrade', () => {
   const html = renderToStaticMarkup(<ProjectLimitNotice organizationSlug="acme" usage={usage} role="member" />);
   expect(html).toContain('href="/app?org=acme#/plans"');
   expect(html).toContain('Ask an organization owner to upgrade.');
+  expect(html).toContain('View plans');
+  expect(html).not.toContain('Compare upgrade options');
+  const ownerHtml = renderToStaticMarkup(<ProjectLimitNotice organizationSlug="acme" usage={usage} role="owner" />);
+  expect(ownerHtml).toContain('Compare upgrade options');
+  expect(ownerHtml).not.toContain('Ask an organization owner');
 });
