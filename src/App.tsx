@@ -145,7 +145,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
             </SidebarGroup>}
           </SidebarContent>
 
-          <SidebarFooter className="pb-24">
+          <SidebarFooter className="pb-4">
             <SidebarGroupLabel className="px-2">Workspace</SidebarGroupLabel>
             <SidebarMenu aria-label="Workspace">
               <SidebarMenuItem>
