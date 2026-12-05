@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api, useApi } from '../lib/api';
 import { useApp } from '../lib/app';
 import { money } from '../lib/format';
@@ -10,7 +10,10 @@ import { settingsTab } from '../lib/organizationNavigation';
 import { billingClient } from '../extensions';
 import { openRouterKeyCard } from '../lib/openrouterKeyCard';
 
-export function AppSettings({ firstRun, tab }: { firstRun?: boolean; tab?: string }) {
+/** A tab beside General and Team: Models, and pages the billing provider adds (Plans & usage). */
+export type SettingsPage = { key: string; label: string; href: string; render: () => ReactNode };
+
+export function AppSettings({ firstRun, tab, pages = [] }: { firstRun?: boolean; tab?: string; pages?: SettingsPage[] }) {
   const { status, reloadStatus, canViewProviderCosts, organization } = useApp();
   const [key, setKey] = useState('');
   const toast = useToast();
@@ -21,12 +24,21 @@ export function AppSettings({ firstRun, tab }: { firstRun?: boolean; tab?: strin
   const org = status?.free_quota;
   const keyCard = openRouterKeyCard(status);
   const canManageKey = status?.can_manage_key !== false;
-  const active = settingsTab(firstRun ? undefined : tab, !!organization);
-  // In an organization, Settings has a General tab and a Team tab (invitations).
-  const tabs = organization && !firstRun ? <Tabs active={active} items={[
+  const page = firstRun ? undefined : pages.find((p) => p.key === tab);
+  const active = page ? page.key : settingsTab(firstRun ? undefined : tab, !!organization);
+  // Settings: General, Team (in an organization), Models, and the billing provider's Plans & usage.
+  const tabs = !firstRun ? <Tabs active={active} items={[
     { key: 'general', label: 'General', href: '#/settings' },
-    { key: 'team', label: 'Team', href: '#/settings/team' },
+    ...(organization ? [{ key: 'team', label: 'Team', href: '#/settings/team' }] : []),
+    ...pages.map(({ key, label, href }) => ({ key, label, href })),
   ]} /> : null;
+  if (page) return (
+    <>
+      <PageHead title="Settings" />
+      {tabs}
+      {page.render()}
+    </>
+  );
   if (active === 'team' && organization) return (
     <>
       <PageHead title="Settings" sub={<>See who belongs to {organization.name} and invite new teammates.</>} />

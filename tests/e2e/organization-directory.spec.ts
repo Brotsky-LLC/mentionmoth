@@ -24,7 +24,10 @@ test('Organizations shares the desktop sidebar, and sidebar links leave the dire
   // With no memberships the sidebar's Organizations link is the only way home, so the duplicate is gone.
   await expect(page.getByRole('link', { name: 'All organizations' })).toHaveCount(0);
   expect(globalProjectRequests).toEqual([]);
-  await page.getByRole('link', { name: 'Models', exact: true }).click();
+  // Models is a tab in Settings now, not a sidebar link.
+  await expect(page.getByRole('list', { name: 'Workspace' }).getByRole('link', { name: 'Models', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Models' }).click();
   await expect(page).toHaveURL(/\/app#\/models$/);
 });
 
