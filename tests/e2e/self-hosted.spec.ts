@@ -28,7 +28,7 @@ test('without a billing provider the app has no billing UI or billing API', asyn
   await expect(page.getByRole('heading', { name: 'Plans & usage' })).toHaveCount(0);
 
   // Core admin sections stay; the billing provider's organization billing section is gone.
-  await page.goto('/admin');
+  await page.goto('/admin#/billing');
   await expect(page.getByRole('region', { name: 'Billing analytics' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Organization billing' })).toHaveCount(0);
 });

@@ -18,7 +18,12 @@ export type ExtensionPage = {
 };
 
 /** A block on /admin or on the Settings page. */
-export type ExtensionSection = { id: string; render: () => ReactNode };
+export type ExtensionSection = {
+  id: string;
+  /** Sidebar label on /admin; defaults to the id in words. */
+  label?: string;
+  render: () => ReactNode;
+};
 
 /** Everything the billing provider's client code may add to the app. Every field is optional. */
 export type BillingClientExtension = {
