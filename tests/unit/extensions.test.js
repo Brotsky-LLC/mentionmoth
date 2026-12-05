@@ -128,3 +128,13 @@ test('extension migrations run once, after core, and adopt tables a database alr
     await client.end();
   }
 });
+
+test('a provider sets monthly check credits per plan, and organization usage carries them', () => {
+  billing.setBillingProvider({ id: 'fixture', entitlements: { projectLimit: () => 1, monthlyCredits: (plan) => ({ free: 100, starter: 400, team: -5 })[plan] ?? null } });
+  expect(billing.monthlyCredits('free')).toBe(100);
+  expect(billing.monthlyCredits('team')).toBeNull();
+  expect(projectUsage({ project_plan: 'free', project_total: 0 })).toEqual({ plan: 'free', used: 0, limit: 1, credits: 100 });
+  expect(projectUsage({ project_plan: 'agency', project_total: 0 })).toEqual({ plan: 'agency', used: 0, limit: 1 });
+  billing.setBillingProvider(null);
+  expect(billing.monthlyCredits('free')).toBeNull();
+});

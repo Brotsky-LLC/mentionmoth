@@ -172,7 +172,7 @@ export function App({ admin = false, organizations, directory, scope, organizati
             </SidebarMenu>
             {!directory && balanceSection && <a href={appLink + '#/' + balanceSection} aria-label="Organization credit balance" className="px-2 pt-1 text-muted-foreground text-xs no-underline group-data-[collapsible=icon]:hidden">
               <span className="block font-medium text-foreground">Organization credits</span>
-              <span className="block tabular-nums">{organizationBalanceLabel(status.data?.org_check_credit_balance)}</span>
+              <span className="block tabular-nums">{organizationBalanceLabel(status.data?.org_check_credit_balance ?? activeOrganization?.usage?.credits)}</span>
             </a>}
             <AccountButton />
           </SidebarFooter>
